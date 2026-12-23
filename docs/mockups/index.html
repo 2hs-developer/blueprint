@@ -3,15 +3,15 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<meta name="color-scheme" content="light dark" />
-<title>Blueprint · Screen Mockups v0.1 — 전체 화면 시안 보드</title>
+<meta name="color-scheme" content="light" />
+<title>Blueprint · Screen Mockups v0.2 — 전체 화면 시안 보드</title>
 <script>
   (function () {
     try {
       var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      document.documentElement.dataset.appTheme = dark ? 'dark' : 'light';
     } catch (e) {
-      document.documentElement.dataset.theme = 'light';
+      document.documentElement.dataset.appTheme = 'light';
     }
   })();
 </script>
@@ -44,6 +44,8 @@
     --ok-soft: rgba(30, 158, 106, 0.12);
     --warn: #A85F0A;
     --warn-soft: rgba(180, 105, 14, 0.10);
+    --danger: #D92D20;
+    --danger-soft: rgba(217, 45, 32, 0.10);
 
     --bezel: #0D0F13;
     --bezel-line: rgba(255, 255, 255, 0.10);
@@ -59,13 +61,9 @@
     --chrome-track: #FFFFFF;
   }
 
-  :root[data-theme="dark"] {
-    --studio: #07090D;
-    --studio-dot: rgba(255, 255, 255, 0.07);
-    --panel: #141820;
-    --panel-line: rgba(255, 255, 255, 0.08);
-    --panel-2: #1B202B;
-
+  /* Dark theme applies ONLY inside phone mockup screens (.pscreen) — the outer
+     studio canvas, toolbar, captions and spec drawer always stay light. */
+  .pscreen[data-theme="dark"] {
     --bg: #0F1115;
     --surface: #171A21;
     --surface-2: #1E222D;
@@ -84,19 +82,10 @@
     --ok-soft: rgba(78, 211, 154, 0.14);
     --warn: #F0A64C;
     --warn-soft: rgba(240, 166, 76, 0.12);
+    --danger: #F97066;
+    --danger-soft: rgba(249, 112, 102, 0.13);
 
-    --bezel: #000000;
-    --bezel-line: rgba(255, 255, 255, 0.12);
     --shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
-    --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.55);
-
-    --chrome: #11151C;
-    --chrome-active: #2B3242;
-    --chrome-pill: rgba(255, 255, 255, 0.07);
-    --chrome-ink: #F2F4F8;
-    --chrome-sub: #A2A9B8;
-    --chrome-line: rgba(255, 255, 255, 0.09);
-    --chrome-track: #11151C;
   }
 
   /* Area tints — 8 areas + core */
@@ -110,19 +99,20 @@
   .a8 { --ac: #4E7A4A; --abg: rgba(78, 122, 74, 0.13); }
   .core { --ac: var(--accent); --abg: var(--accent-soft); }
 
-  :root[data-theme="dark"] .a1 { --ac: #4ED39A; --abg: rgba(78, 211, 154, 0.15); }
-  :root[data-theme="dark"] .a2 { --ac: #6E8FFF; --abg: rgba(110, 143, 255, 0.16); }
-  :root[data-theme="dark"] .a3 { --ac: #F0A64C; --abg: rgba(240, 166, 76, 0.15); }
-  :root[data-theme="dark"] .a4 { --ac: #A48BFF; --abg: rgba(164, 139, 255, 0.15); }
-  :root[data-theme="dark"] .a5 { --ac: #4CC9E0; --abg: rgba(76, 201, 224, 0.14); }
-  :root[data-theme="dark"] .a6 { --ac: #F0789F; --abg: rgba(240, 120, 159, 0.14); }
-  :root[data-theme="dark"] .a7 { --ac: #F08A4C; --abg: rgba(240, 138, 76, 0.14); }
-  :root[data-theme="dark"] .a8 { --ac: #8FC48A; --abg: rgba(143, 196, 138, 0.15); }
+  .pscreen[data-theme="dark"] .a1 { --ac: #4ED39A; --abg: rgba(78, 211, 154, 0.15); }
+  .pscreen[data-theme="dark"] .a2 { --ac: #6E8FFF; --abg: rgba(110, 143, 255, 0.16); }
+  .pscreen[data-theme="dark"] .a3 { --ac: #F0A64C; --abg: rgba(240, 166, 76, 0.15); }
+  .pscreen[data-theme="dark"] .a4 { --ac: #A48BFF; --abg: rgba(164, 139, 255, 0.15); }
+  .pscreen[data-theme="dark"] .a5 { --ac: #4CC9E0; --abg: rgba(76, 201, 224, 0.14); }
+  .pscreen[data-theme="dark"] .a6 { --ac: #F0789F; --abg: rgba(240, 120, 159, 0.14); }
+  .pscreen[data-theme="dark"] .a7 { --ac: #F08A4C; --abg: rgba(240, 138, 76, 0.14); }
+  .pscreen[data-theme="dark"] .a8 { --ac: #8FC48A; --abg: rgba(143, 196, 138, 0.15); }
 
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   [hidden] { display: none !important; }
   html { scroll-behavior: smooth; }
   html, body { margin: 0; padding: 0; }
+  html { color-scheme: light; }
   body {
     background-color: var(--studio);
     background-image: radial-gradient(var(--studio-dot) 1px, transparent 1.3px);
@@ -394,8 +384,29 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
     gap: 18px;
-    padding: 16px 0 calc(48px + env(safe-area-inset-bottom));
+    padding: 12px 0 4px;
   }
+  #boardView .wrap { padding-bottom: calc(44px + env(safe-area-inset-bottom)); }
+  .art-section { padding-top: 4px; }
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 20px 4px 2px;
+  }
+  .sec-num {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--accent);
+    background: var(--accent-soft);
+    padding: 3px 7px;
+    border-radius: 999px;
+  }
+  .sec-title { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); }
+  .sec-desc { font-size: 11px; color: var(--ink-muted); }
+  .sec-rule { flex: 1 1 30px; height: 1px; background: var(--line-strong); }
   @media (max-width: 800px) {
     .wrap { padding: 0 12px; }
     .canvas-head { padding-top: 18px; }
@@ -430,9 +441,6 @@
     transform: translateY(-3px);
     border-color: var(--accent-line);
     box-shadow: 0 14px 34px rgba(17, 19, 24, 0.12);
-  }
-  :root[data-theme="dark"] .artboard:hover {
-    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
   }
 
   .frame-label {
@@ -567,7 +575,6 @@
     border-radius: 5px;
     white-space: nowrap;
   }
-  :root[data-theme="dark"] .req { background: rgba(255, 255, 255, 0.06); }
   .cap-note {
     margin-top: 7px;
     font-size: 11px;
@@ -738,7 +745,6 @@
     white-space: nowrap;
     border: 1px solid transparent;
   }
-  :root[data-theme="dark"] .chip { background: rgba(255, 255, 255, 0.07); }
   .chip.req {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 9.5px;
@@ -1002,7 +1008,7 @@
   .field {
     display: flex;
     align-items: center;
-    min-height: 40px;
+    min-height: 44px;
     padding: 8px 11px;
     border: 1px solid var(--line-strong);
     border-radius: 12px;
@@ -1015,25 +1021,43 @@
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-soft);
   }
+  /* Unified button system — ONE strict spec across every artboard:
+     min-height 44px · padding 0 16px · radius 14px · 13px/800 · line-height 1.2 */
   .btn {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    height: 42px;
-    border-radius: 13px;
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 14px;
+    border: 1px solid transparent;
     background: var(--accent);
     color: var(--on-accent);
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 800;
+    line-height: 1.2;
     letter-spacing: -0.01em;
+    text-align: center;
+    white-space: nowrap;
     flex: 0 0 auto;
   }
   .btn.sec {
     background: var(--surface);
     color: var(--ink);
-    border: 1px solid var(--line-strong);
+    border-color: var(--line-strong);
   }
+  .btn.ghost {
+    background: transparent;
+    color: var(--accent);
+    border-color: var(--accent-line);
+  }
+  .btn.danger {
+    background: #D92D20;
+    color: #FFFFFF;
+  }
+  .pscreen[data-theme="dark"] .btn.danger { background: #F04438; color: #1A0A08; }
+  .btn.block { width: 100%; }
   .card {
     background: var(--surface);
     border: 1px solid var(--line);
@@ -1054,20 +1078,6 @@
   }
   .divider { height: 1px; background: var(--line); margin: 8px 0; flex: 0 0 auto; }
   .link { color: var(--accent); font-size: 10px; font-weight: 700; }
-  .sbtn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    height: 30px;
-    padding: 0 14px;
-    border-radius: 10px;
-    background: var(--accent);
-    color: var(--on-accent);
-    font-size: 10.5px;
-    font-weight: 800;
-    white-space: nowrap;
-    flex: 0 0 auto;
-  }
   .chip2 {
     display: inline-flex;
     align-items: center;
@@ -1719,7 +1729,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .share-strip .sbtn { height: 26px; padding: 0 10px; font-size: 9.5px; border-radius: 8px; }
 
   /* ============================================================
      SCREEN-SPECIFIC: S-06 SETTINGS
@@ -1803,7 +1812,6 @@
     color: var(--ink);
     letter-spacing: 0.01em;
   }
-  .tokenbox .sbtn { height: 24px; padding: 0 9px; font-size: 9px; border-radius: 7px; }
   .toggle {
     width: 34px;
     height: 20px;
@@ -1844,113 +1852,332 @@
   }
 
   /* ============================================================
-     SCREEN-SPECIFIC: W-01 NATIVE WIDGETS (always dark surface)
+     v0.2 — AUTH / ONBOARDING / BILLING PRIMITIVES (scoped under .pscreen)
      ============================================================ */
-  .pscreen.w01 {
+  .sheet.short { top: auto; height: 336px; }
+  .gate-title { font-size: 16px; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); }
+  .check-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 30px;
+    font-size: 10px;
+    line-height: 1.4;
+    color: var(--ink-sub);
+  }
+  .check-row b { color: var(--ink); font-weight: 700; }
+  .cb {
+    width: 17px;
+    height: 17px;
+    border-radius: 5px;
+    flex: 0 0 auto;
+    border: 1.5px solid var(--line-strong);
+    background: var(--surface);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 800;
+    color: transparent;
+  }
+  .cb.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .cb.red { border-color: var(--danger); }
+  .cb.on.red { background: var(--danger); border-color: var(--danger); color: #FFFFFF; }
+  .choice-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 9px 11px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface);
+  }
+  .choice-row.on { border-color: var(--accent-line); background: var(--accent-soft); }
+  .radio {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 1.5px solid var(--line-strong);
+    flex: 0 0 auto;
+    position: relative;
+  }
+  .choice-row.on .radio { border-color: var(--accent); }
+  .choice-row.on .radio::after {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .choice-t { font-size: 10.5px; font-weight: 800; color: var(--ink); }
+  .choice-s { font-size: 8.5px; color: var(--ink-muted); margin-top: 1px; line-height: 1.4; }
+  .plan-card {
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--surface);
+    padding: 12px;
+  }
+  .plan-card.pro { border-color: var(--accent-line); background: var(--accent-soft); }
+  .plan-head { display: flex; align-items: center; gap: 6px; }
+  .plan-name { font-size: 12px; font-weight: 800; color: var(--ink); }
+  .plan-tag {
+    margin-left: auto;
+    font-size: 8px;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--ink-sub);
+    white-space: nowrap;
+  }
+  .plan-card.pro .plan-tag { background: var(--accent); color: var(--on-accent); }
+  .plan-price { margin-top: 4px; display: flex; align-items: baseline; gap: 4px; }
+  .plan-price b { font-size: 16px; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .plan-price span { font-size: 9px; font-weight: 600; color: var(--ink-muted); }
+  .plan-list { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+  .plan-list li { position: relative; padding-left: 13px; font-size: 9.5px; color: var(--ink-sub); line-height: 1.45; }
+  .plan-list li::before { content: "✓"; position: absolute; left: 0; top: 0; font-size: 8px; font-weight: 800; color: var(--accent); }
+  .sum-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 0;
+    font-size: 10px;
+    color: var(--ink-sub);
+  }
+  .sum-row + .sum-row { border-top: 1px dashed var(--line); }
+  .sum-row b { color: var(--ink); font-weight: 800; font-variant-numeric: tabular-nums; }
+  .succ {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--on-accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    font-weight: 800;
+    box-shadow: 0 8px 20px var(--accent-soft);
+  }
+  .danger-box {
+    padding: 9px 10px;
+    border-radius: 12px;
+    background: var(--danger-soft);
+    color: var(--danger);
+    font-size: 9.5px;
+    line-height: 1.5;
+    font-weight: 600;
+  }
+  .danger-box b { font-weight: 800; }
+  .note-box {
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    color: var(--ink-sub);
+    font-size: 9px;
+    line-height: 1.55;
+  }
+  .note-box b { color: var(--ink); font-weight: 800; }
+  .mini-link { font-size: 10px; font-weight: 800; color: var(--accent); white-space: nowrap; }
+  .onb-tag { font-weight: 500; }
+
+  /* ============================================================
+     NATIVE WIDGETS W-01~W-04 (always dark wallpaper surface)
+     One padding grid: 16px padding · 24px radius
+     ============================================================ */
+  .pscreen.wall {
     background: linear-gradient(165deg, #1C2438 0%, #0B0E15 58%, #0D1322 100%);
     color: #FFFFFF;
   }
-  .pscreen.w01 .sb { color: #FFFFFF; }
-  .pscreen.w01 .pbody { padding: 4px 12px 12px; }
-  .w-clock { padding: 2px 4px 6px; color: #FFFFFF; }
-  .w-time { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.05; }
-  .w-date { font-size: 9.5px; font-weight: 600; opacity: 0.62; margin-top: 1px; }
+  .pscreen.wall .sb { color: #FFFFFF; }
+  .pscreen.wall .pbody { padding: 6px 16px 16px; }
+  .w-clock { padding: 2px 2px 10px; color: #FFFFFF; }
+  .w-time { font-size: 32px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.05; }
+  .w-date { font-size: 10px; font-weight: 600; opacity: 0.64; margin-top: 3px; }
   .w-os {
     display: flex;
     align-items: center;
-    gap: 5px;
-    font-size: 8.5px;
+    gap: 6px;
+    margin: 0 2px 8px;
+    font-size: 9px;
     font-weight: 700;
-    color: rgba(255, 255, 255, 0.58);
-    margin: 0 2px 5px;
     letter-spacing: 0.01em;
+    color: rgba(255, 255, 255, 0.6);
   }
-  .w-row { display: flex; gap: 8px; align-items: stretch; }
-  .w-med {
-    flex: 1.55;
-    min-width: 0;
+  .w-os .w-size {
+    margin-left: auto;
+    font-size: 8px;
+    font-weight: 800;
+    color: rgba(255, 255, 255, 0.8);
+    background: rgba(255, 255, 255, 0.12);
+    padding: 2px 6px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .w-tile {
+    --wp: 16px;
     background: var(--surface);
     color: var(--ink);
-    border-radius: 22px;
-    padding: 10px 10px 8px;
+    border-radius: 24px;
+    padding: var(--wp);
     border: 1px solid var(--line);
     display: flex;
     flex-direction: column;
-  }
-  .w-sml {
-    flex: 1;
     min-width: 0;
-    background: var(--surface);
-    color: var(--ink);
-    border-radius: 22px;
-    padding: 9px 6px 7px;
-    border: 1px solid var(--line);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 1px;
+    box-shadow: 0 10px 24px rgba(3, 5, 10, 0.28);
   }
-  .w-bt { font-size: 9px; font-weight: 800; color: var(--ink); letter-spacing: -0.01em; white-space: nowrap; }
-  .w-bp { font-size: 12px; font-weight: 800; color: var(--accent); letter-spacing: -0.02em; }
-  .w-goal { display: flex; align-items: center; gap: 5px; margin-top: 5px; }
+  .w-row { display: flex; gap: 12px; align-items: stretch; }
+  .w-sml { align-items: center; justify-content: center; text-align: center; gap: 3px; }
+  .w-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .w-bt {
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--ink);
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .w-bp {
+    margin-left: auto;
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--accent);
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .w-sub { font-size: 8.5px; font-weight: 600; color: var(--ink-muted); margin-top: 2px; }
+  .w-goal { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
   .w-ck {
-    width: 12px;
-    height: 12px;
+    width: 16px;
+    height: 16px;
     border-radius: 50%;
-    border: 1.4px solid var(--line-strong);
+    border: 1.5px solid var(--line-strong);
     flex: 0 0 auto;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 7px;
+    font-size: 8px;
     font-weight: 800;
     color: transparent;
   }
   .w-ck.done { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-  .w-gt { font-size: 8.5px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .w-gp { font-size: 8.5px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ink-sub); }
-  .w-sp { font-size: 10px; font-weight: 800; color: var(--ink); line-height: 1.1; }
-  .w-lock {
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 22px;
-    padding: 9px 12px 10px;
-    color: #FFFFFF;
+  .w-gt { font-size: 9.5px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .w-gp { font-size: 9.5px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ink-sub); }
+  .w-sp { font-size: 14px; font-weight: 800; color: var(--ink); line-height: 1.1; margin-top: 4px; }
+  .w-ring { display: block; }
+  .w-meta { margin-top: auto; padding-top: 10px; font-size: 8px; color: var(--ink-muted); }
+
+  .w-lg { padding: var(--wp); }
+  .w-sect { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .w-sect-h {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 9px;
+    font-weight: 800;
+    color: var(--ink-sub);
+    margin-bottom: 8px;
   }
-  .w-ltime { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; line-height: 1; }
-  .w-lrow { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .w-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+  .w-day { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 7.5px; font-weight: 700; color: var(--ink-muted); }
+  .w-day i {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1.4px solid var(--line-strong);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-style: normal;
+    font-size: 8px;
+    font-weight: 800;
+    color: transparent;
+  }
+  .w-day.on i { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .w-areas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .w-area { border-radius: 10px; background: var(--abg); padding: 6px 7px; min-width: 0; }
+  .w-area b { display: block; font-size: 8px; font-weight: 800; color: var(--ac); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .w-area span { display: block; font-size: 8px; font-weight: 700; color: var(--ink-sub); margin-top: 1px; font-variant-numeric: tabular-nums; }
+  .w-area .bar { height: 3px; margin-top: 4px; }
+  .w-area .bar > i { background: var(--ac); }
+
+  .w-lock-clock { text-align: center; padding: 10px 0 14px; }
+  .w-lclock { font-size: 46px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; color: #FFFFFF; }
+  .w-ldate { margin-top: 5px; font-size: 10px; font-weight: 600; color: rgba(255, 255, 255, 0.68); }
+  .w-lrow { display: flex; align-items: stretch; gap: 12px; justify-content: center; }
+  .w-circ {
+    width: 74px;
+    height: 74px;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  .w-cnum {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 800;
+    color: #FFFFFF;
+    letter-spacing: -0.02em;
+  }
   .w-rect {
     flex: 1;
     min-width: 0;
     background: rgba(255, 255, 255, 0.13);
-    border-radius: 14px;
-    padding: 7px 9px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 16px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
   }
-  .w-rt { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-size: 11px; font-weight: 800; }
-  .w-rsub { font-size: 7.5px; font-weight: 600; opacity: 0.65; }
-  .w-rs { font-size: 9px; font-weight: 600; opacity: 0.86; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .w-ann {
-    margin-top: 10px;
-    padding: 7px 9px;
-    border-radius: 14px;
+  .w-rt { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 11px; font-weight: 800; color: #FFFFFF; }
+  .w-rsub { font-size: 8px; font-weight: 600; opacity: 0.66; }
+  .w-rs { font-size: 9.5px; font-weight: 600; color: rgba(255, 255, 255, 0.88); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .w-inline {
+    margin-top: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    font-size: 9.5px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.9);
+  }
+  .w-inline b { color: #FFFFFF; font-weight: 800; }
+  .w-note {
+    margin-top: 14px;
+    padding: 10px 12px;
+    border-radius: 16px;
     background: rgba(8, 11, 18, 0.55);
     border: 1px solid rgba(255, 255, 255, 0.12);
     color: #FFFFFF;
   }
-  .w-ar {
+  .w-nr {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    font-size: 8.5px;
+    font-size: 9px;
     line-height: 1.5;
-    padding: 2.5px 0;
+    padding: 3px 0;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   }
-  .w-ar:last-of-type { border-bottom: 0; }
-  .w-ar b { font-weight: 800; white-space: nowrap; }
-  .w-ar span { opacity: 0.72; white-space: nowrap; }
+  .w-nr:last-of-type { border-bottom: 0; }
+  .w-nr b { font-weight: 800; white-space: nowrap; }
+  .w-nr span { opacity: 0.72; white-space: nowrap; }
+
 </style>
 </head>
 <body>
@@ -1972,7 +2199,7 @@
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="16" height="16"><g fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="2" width="20" height="20" rx="4"/><path d="M8.7 2v20M15.3 2v20M2 8.7h20M2 15.3h20"/></g><rect x="9.6" y="9.6" width="4.8" height="4.8" fill="currentColor" rx="1"/></svg>
         </span>
-        <span class="brand-txt"><b>Blueprint</b><span class="bt-long"> · Screen Mockups</span> <em>v0.1</em></span>
+        <span class="brand-txt"><b>Blueprint</b><span class="bt-long"> · Screen Mockups</span> <em>v0.2</em></span>
       </div>
 
       <div class="view-wrap">
@@ -1980,7 +2207,7 @@
           <button type="button" class="on" data-view="board" aria-pressed="true">보드 보기</button>
           <button type="button" data-view="focus" aria-pressed="false">한 장 보기</button>
         </div>
-        <button type="button" class="theme-btn" id="themeToggle" aria-label="라이트/다크 테마 바꾸기">
+        <button type="button" class="theme-btn" id="themeToggle" aria-label="시안 화면(폰) 테마 바꾸기" title="폰 시안 화면에만 적용 · 보드 캔버스는 항상 라이트">
           <span class="tglyph" aria-hidden="true">◐</span><span id="themeLabel">라이트</span>
         </button>
       </div>
@@ -1990,11 +2217,12 @@
       <div class="filters-wrap">
         <div class="seg" id="filterSeg" role="group" aria-label="화면 필터">
           <button type="button" class="on" data-filter="all" aria-pressed="true">전체</button>
-          <button type="button" data-filter="must" aria-pressed="false">핵심(Must)</button>
-          <button type="button" data-filter="should" aria-pressed="false">확장(Should)</button>
+          <button type="button" data-filter="auth" aria-pressed="false">온보딩·인증</button>
+          <button type="button" data-filter="core" aria-pressed="false">핵심 계획</button>
+          <button type="button" data-filter="billing" aria-pressed="false">결제·계정</button>
           <button type="button" data-filter="widget" aria-pressed="false">위젯</button>
         </div>
-        <span class="tb-count" id="countLabel">9개 아트보드</span>
+        <span class="tb-count" id="countLabel">19개 아트보드</span>
       </div>
     </div>
   </div>
@@ -2006,19 +2234,27 @@
 <main id="boardView">
   <div class="wrap">
     <div class="canvas-head">
-      <div class="ch-eyebrow">BLUEPRINT · 2027 AI 계획 OS · SCREEN SPEC v0.1</div>
-      <h1 class="ch-title">전체 화면 시안 보드 <span class="ch-ver">v0.1</span></h1>
+      <div class="ch-eyebrow">BLUEPRINT · 2027 AI 계획 OS · SCREEN SPEC v0.2</div>
+      <h1 class="ch-title">전체 화면 시안 보드 <span class="ch-ver">v0.2</span></h1>
       <p class="ch-sub">
-        <b>docs/screen-spec.md</b>의 <b>S-01~S-07 + W-01</b>을 한 장에 담은 Figma식 아트보드 보드입니다.
+        <b>생각을 구조로, 목표를 실행으로</b> — 온보딩·인증부터 핵심 계획, 결제·구독·계정, 네이티브 위젯까지
+        <b>19개 아트보드</b>를 4개 섹션으로 담은 Figma식 시안 보드입니다.
         뉴트럴 캔버스 + <b>Blueprint Cobalt</b> 절제 · 한 화면에 할 일 하나 · 실제 한국어 샘플 문구.
         아트보드를 탭하면 <b>필수 요소 · 숨기는 요소 · 상태(빈/오류)</b> 명세가 열립니다.
       </p>
-      <div class="ch-notice"><i>●</i> S-02의 A(스텝형) · C(한 장 캔버스)는 <u>1차 후보 (미확정 · OD-01)</u>이고, B(순수 챗봇형)는 제외했습니다.</div>
+      <div class="ch-notice"><i>●</i> S-02 A·C는 <u>1차 후보(미확정 · OD-01)</u> · B 제외 · 가격·경계·결제 수단은 <u>OD-02·03</u> · 온보딩·저장 방식은 <u>OD-10</u> 미확정 · <b>◐ 토글은 폰 시안 화면에만 적용</b>됩니다.</div>
 
       <div class="flow" aria-label="화면 흐름">
-        <span class="flow-label">흐름</span>
-        <button type="button" class="flow-id" data-goto="S-07">S-07 온보딩</button>
+        <span class="flow-label">인증</span>
+        <button type="button" class="flow-id" data-goto="S-07G">S-07G 둘러보기</button>
+        <span class="flow-slash">→</span>
+        <button type="button" class="flow-id" data-goto="S-07L">S-07L 로그인</button>
+        <span class="flow-slash">/</span>
+        <button type="button" class="flow-id" data-goto="S-07S">S-07S 가입</button>
         <span class="flow-arrow">→</span>
+        <button type="button" class="flow-id" data-goto="S-08">S-08 프로필</button>
+        <span class="flow-sep" aria-hidden="true"></span>
+        <span class="flow-label">계획</span>
         <button type="button" class="flow-id" data-goto="S-01">S-01 홈</button>
         <span class="flow-arrow">→</span>
         <button type="button" class="flow-id" data-goto="S-02A">S-02A</button>
@@ -2033,34 +2269,101 @@
         <span class="flow-slash">/</span>
         <button type="button" class="flow-id" data-goto="S-06">S-06 설정</button>
         <span class="flow-sep" aria-hidden="true"></span>
-        <button type="button" class="flow-id" data-goto="W-01">W-01 위젯</button>
+        <span class="flow-label">결제</span>
+        <button type="button" class="flow-id" data-goto="S-09">S-09 요금제</button>
         <span class="flow-arrow">→</span>
-        <button type="button" class="flow-id" data-goto="S-03">S-03</button>
-        <span class="flow-note">위젯·알림 딥링크는 S-04 자동 오픈</span>
+        <button type="button" class="flow-id" data-goto="S-09P">S-09P 결제</button>
+        <span class="flow-arrow">→</span>
+        <button type="button" class="flow-id" data-goto="S-10">S-10 구독 관리</button>
+        <span class="flow-slash">/</span>
+        <button type="button" class="flow-id" data-goto="S-11">S-11 탈퇴</button>
+        <span class="flow-sep" aria-hidden="true"></span>
+        <span class="flow-label">위젯</span>
+        <button type="button" class="flow-id" data-goto="W-01">W-01</button>
+        <span class="flow-slash">/</span>
+        <button type="button" class="flow-id" data-goto="W-02">W-02</button>
+        <span class="flow-slash">/</span>
+        <button type="button" class="flow-id" data-goto="W-03">W-03</button>
+        <span class="flow-slash">/</span>
+        <button type="button" class="flow-id" data-goto="W-04">W-04</button>
+        <span class="flow-note">탭 → S-03 · S-04 딥링크</span>
       </div>
     </div>
 
-    <div class="board" id="boardGrid">
-      <!-- ================= S-07 온보딩 & 로그인 ================= -->
-      <article class="artboard" data-id="S-07" data-tags="must" tabindex="0" role="button" aria-label="S-07 온보딩 & 로그인 — 필수 요소와 상태 명세 열기">
-        <div class="frame-label"><span class="fid">S-07</span><span class="fname">온보딩 &amp; 로그인</span></div>
+    <section class="art-section" data-section="auth">
+      <div class="sec-head"><span class="sec-num">01</span><span class="sec-title">온보딩 &amp; 인증</span><span class="sec-desc">둘러보기 · 로그인 · 회원가입 · 첫 프로필 (OD-05 · OD-10)</span><span class="sec-rule"></span></div>
+      <div class="board">
+      <!-- ================= S-07G 둘러보기(게스트) & 로그인 유도 게이트 ================= -->
+      <article class="artboard" data-id="S-07G" data-tags="auth" tabindex="0" role="button" aria-label="S-07G 둘러보기 &amp; 로그인 유도 게이트 — 필수 요소와 상태 명세 열기">
+        <div class="frame-label"><span class="fid">S-07G</span><span class="fname">둘러보기 · 로그인 유도 게이트</span></div>
+        <div class="phone" aria-hidden="true">
+          <div class="pscreen s04 auto-sb">
+            <div class="sheet-bg">
+              <div class="row" style="height:44px;padding:0 14px;margin-top:4px">
+                <div class="brand-mini"><span class="bm-mark"></span>Blueprint</div>
+                <div class="grow"></div>
+                <span class="pill" style="height:24px">둘러보기 중</span>
+              </div>
+              <div class="bcard" style="margin:10px 14px 0">
+                <div class="row"><div class="bc-title">예시 보드 · 2027 청사진</div><div class="grow"></div><span class="fmt">예시</span></div>
+                <div class="bc-meta"><span class="fmt">만다라트</span><span>2027 · 73칸</span></div>
+                <div class="bc-prog"><span class="bc-pct">42%</span><div class="bar"><i style="width:42%"></i></div></div>
+              </div>
+              <div class="mgrid" style="margin:12px 14px 0">
+                <i class="a1">건강</i><i class="a2">커리어</i><i class="a3">재테크</i>
+                <i class="a4">독서</i><i class="core">2027</i><i class="a5">습관</i>
+                <i class="a6">관계</i><i class="a7">경험</i><i class="a8">휴식</i>
+              </div>
+              <div class="btn block" style="margin:14px 14px 0">＋ 새 계획</div>
+            </div>
+            <div class="sheet short">
+              <div class="sheet-handle"></div>
+              <div class="gate-title">저장하려면 로그인이 필요해요</div>
+              <div class="tiny" style="margin-top:5px;font-size:10px">둘러보기는 로그인 없이 계속 볼 수 있어요.<br>내 계획으로 저장하고 편집·위젯까지 이어가려면<br>로그인해 주세요.</div>
+              <div class="note-box" style="margin-top:10px">
+                이메일 매직링크로 로그인해요 <b>· 소셜 로그인 미확정 (OD-05)</b>
+              </div>
+              <div class="btn block" style="margin-top:12px">로그인하고 계속하기</div>
+              <div class="btn sec block" style="margin-top:8px">회원가입</div>
+              <div class="row" style="justify-content:center;margin-top:10px"><span class="mini-link">계속 둘러보기 (저장 안 됨)</span></div>
+              <div class="tiny" style="text-align:center;margin-top:8px">둘러보기 저장 범위는 OD-10 미확정<br>옵션 1 로그인 후 DB 단일화 · 옵션 2 로컬 체험 후 병합</div>
+            </div>
+          </div>
+        </div>
+        <div class="caption" aria-hidden="true">
+          <div class="cap-top"><span class="cap-id">S-07G</span><span class="cap-title">둘러보기 · 로그인 유도 게이트</span><span class="phase p1">Phase 1</span></div>
+          <div class="cap-reqs"><span class="req">REQ-01</span><span class="req">REQ-14</span><span class="req">OD-05</span><span class="req">OD-10</span></div>
+          <div class="cap-note">비로그인 읽기 전용 둘러보기 + 저장·편집·새 계획을 누를 때 로그인 유도 바텀시트. 로그인 후 보던 보드와 행동으로 복귀합니다. 게스트 저장 범위는 OD-10에 따라 달라집니다.</div>
+          <div class="cap-more">명세·상태 보기 →</div>
+        </div>
+      </article>
+
+      <!-- ================= S-07L 로그인 ================= -->
+      <article class="artboard" data-id="S-07L" data-tags="auth" tabindex="0" role="button" aria-label="S-07L 로그인 — 필수 요소와 상태 명세 열기">
+        <div class="frame-label"><span class="fid">S-07L</span><span class="fname">로그인</span></div>
         <div class="phone" aria-hidden="true">
           <div class="pscreen auto-sb">
             <div class="pbody">
-              <div class="onb">
+              <div class="onb" style="padding-top:14px">
                 <div class="onb-mark">
                   <svg viewBox="0 0 24 24" width="24" height="24"><g fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="2" width="20" height="20" rx="4"/><path d="M8.7 2v20M15.3 2v20M2 8.7h20M2 15.3h20"/></g><rect x="9.5" y="9.5" width="5" height="5" fill="currentColor" rx="1"/></svg>
                 </div>
                 <div class="onb-name">Blueprint</div>
-                <div class="onb-tag">말로 짜고, 원하는 포맷으로 보고,<br>벽에도 붙이는 AI 계획 OS</div>
+                <div class="onb-tag">생각을 구조로, 목표를 실행으로<br>AI와 함께 이어가는 계획</div>
               </div>
-              <div class="onb-form">
+              <div class="onb-form" style="margin-top:26px">
                 <div class="label">이메일 주소</div>
                 <div class="field focus" style="margin-top:6px">2hs@example.com</div>
-                <div class="btn" style="margin-top:10px;height:44px">계속</div>
+                <div class="btn block" style="margin-top:10px">이메일로 계속하기</div>
                 <div class="onb-note">
                   로그인 수단: 이메일 매직링크 <b>(가정)</b><br>
-                  소셜 로그인: <b>미확정</b> · OD-05
+                  소셜 로그인(Google · Apple · Kakao): <b>미확정 · OD-05</b>
+                </div>
+                <div class="row" style="justify-content:center;margin-top:14px">
+                  <span class="tiny">계정이 없나요?</span><span class="mini-link">회원가입</span>
+                </div>
+                <div class="row" style="justify-content:center;margin-top:6px">
+                  <span class="mini-link" style="color:var(--ink-sub)">둘러보기로 먼저 볼게요</span>
                 </div>
               </div>
               <div class="onb-legal">계속하면 <u>약관</u> · <u>개인정보처리방침</u>에<br>동의한 것으로 봅니다.</div>
@@ -2068,15 +2371,112 @@
           </div>
         </div>
         <div class="caption" aria-hidden="true">
-          <div class="cap-top"><span class="cap-id">S-07</span><span class="cap-title">온보딩 &amp; 로그인</span><span class="phase p1">Phase 1</span></div>
-          <div class="cap-reqs"><span class="req">REQ-01</span><span class="req">REQ-12</span><span class="req">REQ-14</span><span class="req">OD-05</span></div>
-          <div class="cap-note">1화면으로 가치 전달 + 이메일 매직링크(가정) 로그인 → S-01. 기능 투어·캐러셀 없음, 로그인 수단은 미확정 표기.</div>
+          <div class="cap-top"><span class="cap-id">S-07L</span><span class="cap-title">로그인</span><span class="phase p1">Phase 1</span></div>
+          <div class="cap-reqs"><span class="req">REQ-01</span><span class="req">REQ-12</span><span class="req">REQ-14</span><span class="req">OD-05</span><span class="req">OD-10</span></div>
+          <div class="cap-note">한 화면 로그인 — “생각을 구조로, 목표를 실행으로” 카피, 이메일 입력 1개 + 이메일로 계속하기(매직링크 가정). 소셜 로그인은 확정 전(OD-05)이라 버튼이 아닌 안내로만 표기합니다.</div>
           <div class="cap-more">명세·상태 보기 →</div>
         </div>
       </article>
 
+      <!-- ================= S-07S 회원가입 ================= -->
+      <article class="artboard" data-id="S-07S" data-tags="auth" tabindex="0" role="button" aria-label="S-07S 회원가입 — 필수 요소와 상태 명세 열기">
+        <div class="frame-label"><span class="fid">S-07S</span><span class="fname">회원가입</span></div>
+        <div class="phone" aria-hidden="true">
+          <div class="pscreen auto-sb">
+            <div class="pbody" style="padding-top:2px">
+              <div class="row" style="height:32px">
+                <span class="icon-btn">‹</span>
+                <span class="tiny" style="font-weight:800;color:var(--ink-sub);font-size:10.5px">회원가입</span>
+                <div class="grow"></div>
+                <span class="step-dots"><i class="on"></i><i></i></span>
+              </div>
+              <div class="h1" style="margin-top:8px;font-size:17px">계정을 만들고<br>계획을 시작해요</div>
+              <div class="tiny" style="margin-top:6px">가입 후 내 정보를 알려 주면 포맷 추천이 더 정확해져요</div>
+              <div class="label" style="color:var(--ink);margin-top:14px">이름</div>
+              <div class="field" style="margin-top:5px">2hs</div>
+              <div class="label" style="color:var(--ink);margin-top:10px">이메일 주소</div>
+              <div class="field focus" style="margin-top:5px">2hs@example.com</div>
+              <div class="note-box" style="margin-top:10px">비밀번호 없이 <b>이메일 링크(매직링크)</b>로 로그인해요 · <b>OD-05 미확정</b></div>
+              <div class="card" style="margin-top:12px;padding:8px 12px">
+                <div class="check-row"><span class="cb on">✓</span><b>전체 동의</b></div>
+                <div class="divider" style="margin:4px 0"></div>
+                <div class="check-row"><span class="cb on">✓</span><span>[필수] 서비스 이용약관</span></div>
+                <div class="check-row"><span class="cb on">✓</span><span>[필수] 개인정보 수집·이용 (이름 · 이메일)</span></div>
+                <div class="check-row"><span class="cb"></span><span>[선택] 업데이트·소식 받기</span></div>
+              </div>
+              <div class="grow"></div>
+              <div class="btn block">가입하고 시작하기</div>
+              <div class="row" style="justify-content:center;margin-top:8px"><span class="tiny">이미 계정이 있나요?</span><span class="mini-link">로그인</span></div>
+              <div class="tiny" style="text-align:center;margin-top:6px">가입 완료 → 내 정보(선택) → 홈 · 노출 순서는 OD-10 미확정</div>
+            </div>
+          </div>
+        </div>
+        <div class="caption" aria-hidden="true">
+          <div class="cap-top"><span class="cap-id">S-07S</span><span class="cap-title">회원가입</span><span class="phase p1">Phase 1</span></div>
+          <div class="cap-reqs"><span class="req">REQ-01</span><span class="req">REQ-12</span><span class="req">REQ-14</span><span class="req">OD-05</span><span class="req">OD-10</span></div>
+          <div class="cap-note">이름·이메일 + 약관 동의(필수 2 · 선택 1, 전체 동의 1탭) → 가입 완료. 완료 후 S-08 프로필 또는 S-01 홈으로 — 완료 진입 순서는 OD-10 미확정입니다.</div>
+          <div class="cap-more">명세·상태 보기 →</div>
+        </div>
+      </article>
+
+      <!-- ================= S-08 첫 사용자 프로필 · 성향 온보딩 ================= -->
+      <article class="artboard" data-id="S-08" data-tags="auth" tabindex="0" role="button" aria-label="S-08 첫 사용자 프로필 · 성향 온보딩 — 필수 요소와 상태 명세 열기">
+        <div class="frame-label"><span class="fid">S-08</span><span class="fname">첫 사용자 프로필 · 성향 온보딩</span></div>
+        <div class="phone" aria-hidden="true">
+          <div class="pscreen auto-sb">
+            <div class="pbody" style="padding-top:2px">
+              <div class="row" style="height:34px">
+                <span class="icon-btn">‹</span>
+                <span class="tiny" style="font-weight:800;color:var(--ink-sub);font-size:10.5px">내 정보</span>
+                <div class="grow"></div>
+                <span class="step-dots"><i class="on"></i><i class="on"></i></span>
+                <span class="mini-link" style="color:var(--ink-sub)">건너뛰기</span>
+              </div>
+              <div class="h1" style="margin-top:6px;font-size:17px">어떤 계획을<br>자주 세우나요?</div>
+              <div class="tiny" style="margin-top:6px">직업·스타일·주기를 알려 주면 포맷 추천과<br>AI 리마인드 맥락에 활용해요</div>
+              <div class="label" style="color:var(--ink);margin-top:14px">직업 · 역할</div>
+              <div class="row" style="gap:5px;flex-wrap:wrap;margin-top:6px">
+                <span class="pill active">직장인</span>
+                <span class="pill">프리랜서</span>
+                <span class="pill">학생</span>
+                <span class="pill">사업가</span>
+                <span class="pill">주부</span>
+                <span class="pill">기타</span>
+              </div>
+              <div class="label" style="color:var(--ink);margin-top:14px">계획 스타일</div>
+              <div class="row" style="gap:5px;flex-wrap:wrap;margin-top:6px">
+                <span class="pill active">단계별 실행 ✓</span>
+                <span class="pill">큰 그림 먼저</span>
+                <span class="pill">매일 루틴</span>
+              </div>
+              <div class="label" style="color:var(--ink);margin-top:14px">선호 주기</div>
+              <div class="seg3" style="margin-top:6px"><span>매일</span><span class="on">주간</span><span>월간</span></div>
+              <div class="note-box" style="margin-top:14px">
+                이 정보는 언제든 <b>설정</b>에서 바꿀 수 있고, 추천과 리마인드 맥락으로만 쓰여요.<br>
+                보여 주는 시점은 <b>OD-10 미확정</b> — 로그인 직후(옵션 1) / 로컬 체험 후 로그인 시(옵션 2)
+              </div>
+              <div class="grow"></div>
+              <div class="btn block">시작하기</div>
+              <div class="row" style="justify-content:center;margin-top:8px"><span class="mini-link" style="color:var(--ink-sub)">나중에 설정할게요</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="caption" aria-hidden="true">
+          <div class="cap-top"><span class="cap-id">S-08</span><span class="cap-title">첫 사용자 프로필 · 성향 온보딩</span><span class="phase p1">Phase 1</span></div>
+          <div class="cap-reqs"><span class="req">REQ-01</span><span class="req">REQ-03</span><span class="req">REQ-11</span><span class="req">REQ-16</span><span class="req">OD-10</span></div>
+          <div class="cap-note">직업·역할, 계획 스타일, 선호 주기를 선택 — 포맷 추천과 AI 리마인드 맥락에 활용합니다. 건너뛸 수 있고 설정에서 언제든 수정. <b>보여 주는 시점은 OD-10 미확정</b>.</div>
+          <div class="cap-more">명세·상태 보기 →</div>
+        </div>
+      </article>
+
+      </div>
+    </section>
+
+    <section class="art-section" data-section="core">
+      <div class="sec-head"><span class="sec-num">02</span><span class="sec-title">핵심 계획</span><span class="sec-desc">S-01 · S-02A · S-02C · S-03 · S-04 · S-05</span><span class="sec-rule"></span></div>
+      <div class="board">
       <!-- ================= S-01 홈 / 내 보드 보관함 ================= -->
-      <article class="artboard" data-id="S-01" data-tags="must" tabindex="0" role="button" aria-label="S-01 홈 / 내 보드 보관함 — 필수 요소와 상태 명세 열기">
+      <article class="artboard" data-id="S-01" data-tags="core" tabindex="0" role="button" aria-label="S-01 홈 / 내 보드 보관함 — 필수 요소와 상태 명세 열기">
         <div class="frame-label"><span class="fid">S-01</span><span class="fname">홈 / 내 보드 보관함</span></div>
         <div class="phone" aria-hidden="true">
           <div class="pscreen auto-sb">
@@ -2117,7 +2517,7 @@
       </article>
 
       <!-- ================= S-02A 새 계획 · A 스텝형 (1차 후보 · 미확정) ================= -->
-      <article class="artboard" data-id="S-02A" data-tags="must" tabindex="0" role="button" aria-label="S-02A 새 계획 A 스텝형, 1차 후보 미확정 — 필수 요소와 상태 명세 열기">
+      <article class="artboard" data-id="S-02A" data-tags="core" tabindex="0" role="button" aria-label="S-02A 새 계획 A 스텝형, 1차 후보 미확정 — 필수 요소와 상태 명세 열기">
         <div class="frame-label"><span class="fid">S-02A</span><span class="fname">새 계획 · A 스텝형</span><span class="cand-badge">1차 후보 · 미확정</span></div>
         <div class="phone" aria-hidden="true">
           <div class="pscreen auto-sb">
@@ -2136,7 +2536,7 @@
               <div class="row" style="margin-top:6px">
                 <span class="tiny">24자</span>
                 <div class="grow"></div>
-                <span class="sbtn">다음</span>
+                <span class="btn" style="min-width:88px">다음</span>
               </div>
               <div class="row" style="margin-top:5px">
                 <span class="link">예시 문장 보기</span>
@@ -2165,7 +2565,7 @@
                 </div>
                 <div class="tiny" style="text-align:center;margin-top:5px">미리보기 · 73칸 (핵심 1 + 세부 8 + 실행 64)</div>
               </div>
-              <div class="btn" style="margin-top:9px;height:40px">이걸로 시작하기</div>
+              <div class="btn block" style="margin-top:10px">이걸로 시작하기</div>
               <div style="text-align:center;margin-top:7px"><span class="link">다른 포맷 고르기</span></div>
             </div>
           </div>
@@ -2179,7 +2579,7 @@
       </article>
 
       <!-- ================= S-02C 새 계획 · C 한 장 캔버스 (1차 후보 · 미확정) ================= -->
-      <article class="artboard" data-id="S-02C" data-tags="must" tabindex="0" role="button" aria-label="S-02C 새 계획 C 한 장 캔버스, 1차 후보 미확정 — 필수 요소와 상태 명세 열기">
+      <article class="artboard" data-id="S-02C" data-tags="core" tabindex="0" role="button" aria-label="S-02C 새 계획 C 한 장 캔버스, 1차 후보 미확정 — 필수 요소와 상태 명세 열기">
         <div class="frame-label"><span class="fid">S-02C</span><span class="fname">새 계획 · C 한 장 캔버스</span><span class="cand-badge">1차 후보 · 미확정</span></div>
         <div class="phone" aria-hidden="true">
           <div class="pscreen auto-sb">
@@ -2230,7 +2630,7 @@
       </article>
 
       <!-- ================= S-03 보드 상세 & 포맷 전환 ================= -->
-      <article class="artboard" data-id="S-03" data-tags="must" tabindex="0" role="button" aria-label="S-03 보드 상세 &amp; 포맷 전환 — 필수 요소와 상태 명세 열기">
+      <article class="artboard" data-id="S-03" data-tags="core" tabindex="0" role="button" aria-label="S-03 보드 상세 &amp; 포맷 전환 — 필수 요소와 상태 명세 열기">
         <div class="frame-label"><span class="fid">S-03</span><span class="fname">보드 상세 &amp; 포맷 전환</span></div>
         <div class="phone" aria-hidden="true">
           <div class="pscreen auto-sb">
@@ -2277,7 +2677,7 @@
       </article>
 
       <!-- ================= S-04 목표 편집 바텀시트 ================= -->
-      <article class="artboard" data-id="S-04" data-tags="must" tabindex="0" role="button" aria-label="S-04 목표 편집 바텀시트 — 필수 요소와 상태 명세 열기">
+      <article class="artboard" data-id="S-04" data-tags="core" tabindex="0" role="button" aria-label="S-04 목표 편집 바텀시트 — 필수 요소와 상태 명세 열기">
         <div class="frame-label"><span class="fid">S-04</span><span class="fname">목표 편집 바텀시트</span></div>
         <div class="phone" aria-hidden="true">
           <div class="pscreen s04 auto-sb">
@@ -2298,7 +2698,7 @@
                 <div class="grow tiny">세부 목표 · 건강 <span class="lvl">세부</span></div>
                 <div class="icon-btn">✕</div>
               </div>
-              <div class="field" style="margin-top:5px;font-weight:800;font-size:13px;min-height:38px">주 3회 운동하기</div>
+              <div class="field" style="margin-top:5px;font-weight:800;font-size:13px;min-height:44px">주 3회 운동하기</div>
               <div class="row" style="margin-top:10px">
                 <span class="label" style="color:var(--ink)">진행률</span>
                 <div class="grow"></div>
@@ -2340,7 +2740,7 @@
       </article>
 
       <!-- ================= S-05 인쇄 · 공유 내보내기 ================= -->
-      <article class="artboard" data-id="S-05" data-tags="should" tabindex="0" role="button" aria-label="S-05 인쇄 · 공유 내보내기 — 필수 요소와 상태 명세 열기">
+      <article class="artboard" data-id="S-05" data-tags="core" tabindex="0" role="button" aria-label="S-05 인쇄 · 공유 내보내기 — 필수 요소와 상태 명세 열기">
         <div class="frame-label"><span class="fid">S-05</span><span class="fname">인쇄 · 공유 내보내기</span></div>
         <div class="phone" aria-hidden="true">
           <div class="pscreen auto-sb">
@@ -2390,8 +2790,8 @@
                 <span class="chip2" style="min-height:28px">테마&nbsp;&nbsp;<b>라이트 ▾</b></span>
               </div>
               <div class="row" style="margin-top:7px;gap:6px">
-                <div class="btn grow" style="height:37px">PDF로 저장</div>
-                <div class="btn sec grow" style="height:37px">PNG로 저장</div>
+                <div class="btn grow">PDF로 저장</div>
+                <div class="btn sec grow">PNG로 저장</div>
               </div>
               <div class="err-banner" style="margin-top:7px">
                 <span class="eic">!</span>
@@ -2403,7 +2803,7 @@
                   <div class="tiny">읽기 전용 링크 · 만료 30일 · 철회 가능</div>
                   <div class="url">blueprint.app/share/8Kp2••••</div>
                 </div>
-                <span class="sbtn">복사</span>
+                <span class="btn">복사</span>
               </div>
             </div>
           </div>
@@ -2411,13 +2811,19 @@
         <div class="caption" aria-hidden="true">
           <div class="cap-top"><span class="cap-id">S-05</span><span class="cap-title">인쇄 · 공유 내보내기</span><span class="phase p2">Phase 2</span></div>
           <div class="cap-reqs"><span class="req">REQ-19</span><span class="req">REQ-20</span><span class="req">REQ-21</span><span class="req">REQ-22</span><span class="req">REQ-23</span><span class="req">REQ-25</span><span class="req">REQ-14</span><span class="req">PP-09</span></div>
-          <div class="cap-note">프리셋 7종 · PDF/PNG 저장 · QR 코드 SVG · 실패 시 인라인 오류 + <b>다시 시도</b> · 만료/철회 가능한 읽기 전용 공유 링크.</div>
+          <div class="cap-note">프리셋 7종 · <b>PDF로 저장 / PNG로 저장</b>(전 화면 공통 버튼 규격) · QR 코드 SVG · 실패 시 인라인 오류 + <b>다시 시도</b> · 만료/철회 가능한 읽기 전용 공유 링크.</div>
           <div class="cap-more">명세·상태 보기 →</div>
         </div>
       </article>
 
+      </div>
+    </section>
+
+    <section class="art-section" data-section="billing">
+      <div class="sec-head"><span class="sec-num">03</span><span class="sec-title">결제 · 구독 · 계정</span><span class="sec-desc">S-06 · S-09 · S-09P · S-10 · S-11</span><span class="sec-rule"></span></div>
+      <div class="board">
       <!-- ================= S-06 설정 · 위젯 · AI/MCP 연동 ================= -->
-      <article class="artboard" data-id="S-06" data-tags="must should" tabindex="0" role="button" aria-label="S-06 설정 · 위젯 · AI/MCP 연동 — 필수 요소와 상태 명세 열기">
+      <article class="artboard" data-id="S-06" data-tags="billing" tabindex="0" role="button" aria-label="S-06 설정 · 위젯 · AI/MCP 연동 — 필수 요소와 상태 명세 열기">
         <div class="frame-label"><span class="fid">S-06</span><span class="fname">설정 · 위젯 · AI/MCP 연동</span></div>
         <div class="phone" aria-hidden="true">
           <div class="pscreen auto-sb">
@@ -2441,9 +2847,9 @@
               </div>
               <div class="tokenbox">
                 <div class="grow"><div class="tiny">새 토큰 · Remote MCP · 원문은 <b>1회만</b> 표시</div><div class="mono">bp_live_7Kf2••••••••</div></div>
-                <span class="sbtn">복사</span>
+                <span class="btn">복사</span>
               </div>
-              <div class="btn sec" style="margin-top:6px;height:30px;font-size:10px;border-radius:10px">＋ 새 토큰 만들기</div>
+              <div class="btn sec block" style="margin-top:6px">＋ 새 토큰 만들기</div>
               <div class="divider" style="margin:9px 0 4px"></div>
               <div class="lrow" style="border-bottom:0;min-height:25px"><b>위젯</b><span class="tiny">Android 홈 · iOS 홈·잠금</span><span class="chev">›</span></div>
               <div class="lrow" style="min-height:40px">
@@ -2457,86 +2863,428 @@
                 <div class="tiny">알림 — 맥락형 리마인드에만 사용</div>
                 <div class="tiny">캘린더 — 꺼짐</div>
               </div>
-              <div class="lrow" style="margin-top:4px;min-height:30px"><b>플랜</b><span class="planb">Free</span><span class="tiny">무료/유료 경계</span><span class="chev">›</span></div>
+              <div class="lrow" style="margin-top:4px;min-height:30px"><b>플랜</b><span class="planb">Free</span><span class="tiny">업그레이드 · 구독 관리</span><span class="chev">›</span></div>
             </div>
           </div>
         </div>
         <div class="caption" aria-hidden="true">
           <div class="cap-top"><span class="cap-id">S-06</span><span class="cap-title">설정 · 위젯 · AI/MCP 연동</span><span class="phase p12">Phase 1~2</span></div>
           <div class="cap-reqs"><span class="req">REQ-11</span><span class="req">REQ-12</span><span class="req">REQ-14</span><span class="req">REQ-15</span><span class="req">REQ-16</span><span class="req">REQ-23</span><span class="req">REQ-24</span><span class="req">PP-07·08·10</span></div>
-          <div class="cap-note">테마 3모드(시스템/다크/라이트) · MCP 토큰 <b>1회 표시</b> · 위젯 안내 · 리마인드 옵트인(기본 OFF) · <b>최소 권한 안내</b> · 플랜.</div>
+          <div class="cap-note">테마 3모드(시스템/다크/라이트) · MCP 토큰 <b>1회 표시</b> · 위젯 안내 · 리마인드 옵트인(기본 OFF) · <b>최소 권한 안내</b> · 플랜(→ S-09 요금제 · S-10 구독 관리 · S-11 회원탈퇴).</div>
           <div class="cap-more">명세·상태 보기 →</div>
         </div>
       </article>
 
-      <!-- ================= W-01 네이티브 위젯 ================= -->
-      <article class="artboard" data-id="W-01" data-tags="should widget" tabindex="0" role="button" aria-label="W-01 네이티브 위젯 — 필수 요소와 상태 명세 열기">
-        <div class="frame-label"><span class="fid">W-01</span><span class="fname">네이티브 위젯</span><span class="cand-badge" style="background:var(--accent-soft);color:var(--accent)">Widget</span></div>
+      <!-- ================= S-09 요금제 · 업그레이드 ================= -->
+      <article class="artboard" data-id="S-09" data-tags="billing" tabindex="0" role="button" aria-label="S-09 요금제 · 업그레이드 — 필수 요소와 상태 명세 열기">
+        <div class="frame-label"><span class="fid">S-09</span><span class="fname">요금제 · 업그레이드</span></div>
         <div class="phone" aria-hidden="true">
-          <div class="pscreen w01 auto-sb">
+          <div class="pscreen auto-sb">
+            <div class="pbody" style="padding-top:2px">
+              <div class="row" style="height:32px">
+                <span class="icon-btn">‹</span>
+                <span class="h2" style="font-size:13px">요금제</span>
+                <div class="grow"></div>
+                <span class="tiny">복원</span>
+              </div>
+              <div class="h1" style="margin-top:6px;font-size:16.5px">내 계획에 맞는 플랜을<br>골라 보세요</div>
+              <div class="seg2" style="margin-top:9px"><span class="on">월간</span><span>연간 · 2개월 할인</span></div>
+              <div class="plan-card" style="margin-top:8px">
+                <div class="plan-head"><span class="plan-name">Free</span><span class="plan-tag">현재 플랜</span></div>
+                <div class="plan-price"><b>0원</b><span>영구 무료</span></div>
+                <ul class="plan-list">
+                  <li>만다라트 보드 1~2개</li>
+                  <li>기본 MCP 연결 · AI 읽기</li>
+                  <li>저해상도 · 워터마크 미리보기</li>
+                </ul>
+              </div>
+              <div class="plan-card pro" style="margin-top:8px">
+                <div class="plan-head"><span class="plan-name">Blueprint Pro</span><span class="plan-tag">추천</span></div>
+                <div class="plan-price"><b>월 4,900원</b><span>예시 가격 · OD-02</span></div>
+                <ul class="plan-list">
+                  <li>모든 View — 로드맵 · OKR · 루틴</li>
+                  <li>고해상도 인쇄 · 워터마크 제거</li>
+                  <li>맥락형 리마인드 · 위젯 고급</li>
+                  <li>AI 포맷 추천 · MCP 코칭</li>
+                </ul>
+              </div>
+              <div class="tiny" style="margin-top:8px">가격·혜택 경계는 확정 전(OD-02) · 결제 수단 미확정(OD-03)</div>
+              <div class="grow"></div>
+              <div class="btn block">Pro로 업그레이드</div>
+              <div class="row" style="justify-content:center;margin-top:7px"><span class="tiny">언제든 해지할 수 있어요 · 환불 기준 보기</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="caption" aria-hidden="true">
+          <div class="cap-top"><span class="cap-id">S-09</span><span class="cap-title">요금제 · 업그레이드</span><span class="phase p2">Phase 2</span></div>
+          <div class="cap-reqs"><span class="req">REQ-23</span><span class="req">REQ-14</span><span class="req">OD-02</span><span class="req">OD-03</span></div>
+          <div class="cap-note">Free vs Pro 비교 카드 + 월간/연간 전환 + 혜택 요약 + 결제 진행 버튼. <b>가격·혜택 경계는 OD-02, 결제 수단은 OD-03 미확정</b>이라 예시 가격임을 화면에 명시합니다.</div>
+          <div class="cap-more">명세·상태 보기 →</div>
+        </div>
+      </article>
+
+      <!-- ================= S-09P 결제 진행 & 완료 ================= -->
+      <article class="artboard" data-id="S-09P" data-tags="billing" tabindex="0" role="button" aria-label="S-09P 결제 진행 &amp; 완료 — 필수 요소와 상태 명세 열기">
+        <div class="frame-label"><span class="fid">S-09P</span><span class="fname">결제 진행 &amp; 완료</span></div>
+        <div class="phone" aria-hidden="true">
+          <div class="pscreen auto-sb">
+            <div class="pbody" style="padding-top:2px">
+              <div class="row" style="height:32px">
+                <span class="icon-btn">✕</span>
+                <span class="tiny" style="font-weight:800;color:var(--ink-sub);font-size:10.5px">결제</span>
+                <div class="grow"></div>
+                <span class="tiny">안전한 결제</span>
+              </div>
+              <div style="display:flex;flex-direction:column;align-items:center;text-align:center;margin-top:12px">
+                <span class="succ">✓</span>
+                <div class="h1" style="margin-top:10px;font-size:17px">결제가 완료됐어요</div>
+                <div class="tiny" style="margin-top:5px">Blueprint Pro가 지금부터 시작돼요</div>
+              </div>
+              <div class="card" style="margin-top:14px;padding:10px 12px">
+                <div class="sum-row"><span>플랜</span><b>Blueprint Pro · 연간</b></div>
+                <div class="sum-row"><span>결제 금액</span><b>₩49,000</b></div>
+                <div class="sum-row"><span>결제 수단</span><b>카드 •••• 4821 (예시)</b></div>
+                <div class="sum-row"><span>영수증</span><b>이메일로 받기 ›</b></div>
+              </div>
+              <div class="card" style="margin-top:8px;padding:10px 12px">
+                <div class="row"><span class="label" style="color:var(--ink)">다음 결제일</span><div class="grow"></div><span class="strong" style="font-size:11px">2027-12-23</span></div>
+                <div class="tiny" style="margin-top:4px">결제 3일 전에 알려 드려요. 언제든 구독 관리에서 해지·환불을 신청할 수 있어요.</div>
+              </div>
+              <div class="note-box" style="margin-top:10px">가격·경계는 <b>OD-02</b>, 결제 수단은 <b>OD-03</b> 미확정이라 화면의 카드·금액은 예시예요.</div>
+              <div class="grow"></div>
+              <div class="btn block">시작하기</div>
+              <div class="row" style="justify-content:center;margin-top:8px;gap:10px"><span class="mini-link">영수증 보기</span><span class="mini-link">구독 관리</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="caption" aria-hidden="true">
+          <div class="cap-top"><span class="cap-id">S-09P</span><span class="cap-title">결제 진행 &amp; 완료</span><span class="phase p2">Phase 2</span></div>
+          <div class="cap-reqs"><span class="req">REQ-23</span><span class="req">REQ-14</span><span class="req">OD-02</span><span class="req">OD-03</span></div>
+          <div class="cap-note">결제 진행 → 완료 화면. 결제 수단·금액 요약, 영수증/다음 결제일, <b>시작하기</b>. 진행 중(버튼 로딩·중복 결제 방지)과 실패(인라인 오류·다시 시도) 상태는 명세 참고.</div>
+          <div class="cap-more">명세·상태 보기 →</div>
+        </div>
+      </article>
+
+      <!-- ================= S-10 구독 관리 · 해지 · 환불/취소 ================= -->
+      <article class="artboard" data-id="S-10" data-tags="billing" tabindex="0" role="button" aria-label="S-10 구독 관리 · 해지 · 환불 &amp; 취소 — 필수 요소와 상태 명세 열기">
+        <div class="frame-label"><span class="fid">S-10</span><span class="fname">구독 관리 · 해지 · 환불/취소</span></div>
+        <div class="phone" aria-hidden="true">
+          <div class="pscreen auto-sb">
+            <div class="pbody" style="padding-top:2px">
+              <div class="row" style="height:32px">
+                <span class="icon-btn">‹</span>
+                <span class="h2" style="font-size:13px">구독 관리</span>
+                <div class="grow"></div>
+                <span class="tiny">도움말</span>
+              </div>
+              <div class="card" style="margin-top:8px;padding:12px">
+                <div class="plan-head"><span class="plan-name">Blueprint Pro</span><span class="plan-tag" style="background:var(--accent);color:var(--on-accent)">사용 중</span></div>
+                <div class="plan-price"><b>₩49,000</b><span>/ 년 · 연간 결제</span></div>
+                <div class="tiny" style="margin-top:4px">다음 결제일 2027-12-23 · 갱신 7일 전 안내</div>
+                <div class="divider" style="margin:8px 0 4px"></div>
+                <div class="lrow"><span>결제 수단</span><b style="margin-left:auto">카드 •••• 4821</b><span class="chev">›</span></div>
+                <div class="lrow" style="border-bottom:0"><span>영수증</span><b style="margin-left:auto">3건</b><span class="chev">›</span></div>
+              </div>
+              <div class="sec-label" style="margin-top:12px">해지 방법</div>
+              <div class="choice-row on" style="margin-top:5px">
+                <span class="radio"></span>
+                <div class="grow"><div class="choice-t">기간 만료 후 해지</div><div class="choice-s">2027-12-23까지 그대로 써요</div></div>
+              </div>
+              <div class="choice-row" style="margin-top:6px">
+                <span class="radio"></span>
+                <div class="grow"><div class="choice-t">지금 바로 해지</div><div class="choice-s">남은 기간 환불 기준에 따라 정산해요</div></div>
+              </div>
+              <div class="sec-label" style="margin-top:12px">해지 사유 (선택)</div>
+              <div class="row" style="gap:5px;flex-wrap:wrap;margin-top:5px">
+                <span class="pill active">가격이 부담돼요</span>
+                <span class="pill">자주 안 써요</span>
+                <span class="pill">필요한 기능이 없어요</span>
+                <span class="pill">다른 도구로 옮겼어요</span>
+              </div>
+              <div class="note-box" style="margin-top:10px">
+                <b>환불 기준</b> — 결제 후 7일 이내 미사용 시 전액, 이후 사용 기간에 비례해 정산해요. 앱스토어 결제는 스토어 정책을 따릅니다. <b>기준은 확정 전(OD-02·03)</b>
+              </div>
+              <div class="grow"></div>
+              <div class="btn danger block">선택한 방법으로 해지하기</div>
+              <div class="row" style="justify-content:center;margin-top:7px"><span class="mini-link">구독 유지하기</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="caption" aria-hidden="true">
+          <div class="cap-top"><span class="cap-id">S-10</span><span class="cap-title">구독 관리 · 해지 · 환불/취소</span><span class="phase p2">Phase 2</span></div>
+          <div class="cap-reqs"><span class="req">REQ-23</span><span class="req">REQ-14</span><span class="req">OD-02</span><span class="req">OD-03</span></div>
+          <div class="cap-note">현재 플랜·다음 결제일·결제 수단 + <b>기간 만료 해지 vs 즉시 해지</b> + 해지 사유 + 환불 기준 안내. 환불 기준·결제 수단은 확정 전(OD-02·03)입니다.</div>
+          <div class="cap-more">명세·상태 보기 →</div>
+        </div>
+      </article>
+
+      <!-- ================= S-11 회원탈퇴 · 데이터 삭제 ================= -->
+      <article class="artboard" data-id="S-11" data-tags="billing" tabindex="0" role="button" aria-label="S-11 회원탈퇴 · 데이터 삭제 — 필수 요소와 상태 명세 열기">
+        <div class="frame-label"><span class="fid">S-11</span><span class="fname">회원탈퇴 · 데이터 삭제</span></div>
+        <div class="phone" aria-hidden="true">
+          <div class="pscreen auto-sb">
+            <div class="pbody" style="padding-top:2px">
+              <div class="row" style="height:32px">
+                <span class="icon-btn">‹</span>
+                <span class="h2" style="font-size:13px">회원탈퇴</span>
+              </div>
+              <div class="h1" style="margin-top:8px;font-size:16.5px">정말 탈퇴하시겠어요?</div>
+              <div class="tiny" style="margin-top:5px">탈퇴하면 계정과 모든 계획 데이터가 삭제돼요.</div>
+              <div class="card" style="margin-top:12px;padding:10px 12px">
+                <div class="label" style="color:var(--ink)">탈퇴 전에 챙겨 보세요</div>
+                <div class="lrow"><b>내보내기</b><span class="tiny">보드 PDF · PNG</span><span class="chev">›</span></div>
+                <div class="lrow"><b>유지되는 것</b><span class="tiny">없어요 · 모두 삭제</span></div>
+                <div class="lrow"><b>구독 중이면</b><span class="tiny">해지 · 환불 기준 확인</span><span class="chev">›</span></div>
+              </div>
+              <div class="sec-label" style="margin-top:12px">삭제되는 데이터</div>
+              <div class="tiny" style="margin-top:3px">보드 · 목표 · 진행 기록 · 메모 · 프로필 · AI 연결 토큰</div>
+              <div class="check-row" style="margin-top:8px"><span class="cb red"></span><span><b>삭제되는 데이터와 되돌릴 수 없음을 확인했어요</b></span></div>
+              <div class="check-row" style="margin-top:4px"><span class="cb red"></span><span>내보내기·구독 해지가 필요하면 먼저 처리할게요</span></div>
+              <div class="danger-box" style="margin-top:12px">
+                <b>되돌릴 수 없어요.</b> 탈퇴하면 30일 보관 없이 즉시 삭제되고, 같은 이메일로 다시 가입해도 데이터는 복구되지 않아요.
+              </div>
+              <div class="grow"></div>
+              <div class="btn danger block">탈퇴하기</div>
+              <div class="row" style="justify-content:center;margin-top:8px"><span class="mini-link">취소하고 돌아가기</span></div>
+              <div class="tiny" style="text-align:center;margin-top:6px">삭제 범위는 저장 구조(OD-10)에 따라 달라요</div>
+            </div>
+          </div>
+        </div>
+        <div class="caption" aria-hidden="true">
+          <div class="cap-top"><span class="cap-id">S-11</span><span class="cap-title">회원탈퇴 · 데이터 삭제</span><span class="phase p2">Phase 2</span></div>
+          <div class="cap-reqs"><span class="req">REQ-14</span><span class="req">REQ-24</span><span class="req">OD-10</span></div>
+          <div class="cap-note">유지/내보내기 안내 → 삭제 데이터 확인 체크박스 → <b>되돌릴 수 없음</b> 경고 → 빨간 <b>탈퇴하기</b> 확인 버튼. 두 항목을 모두 체크해야 버튼이 활성화됩니다.</div>
+          <div class="cap-more">명세·상태 보기 →</div>
+        </div>
+      </article>
+
+      </div>
+    </section>
+
+    <section class="art-section" data-section="widget">
+      <div class="sec-head"><span class="sec-num">04</span><span class="sec-title">네이티브 위젯</span><span class="sec-desc">W-01 · W-02 · W-03 · W-04</span><span class="sec-rule"></span></div>
+      <div class="board">
+      <!-- ================= W-01 Android Glance 홈 · 소형 2×2 & 중형 4×2 ================= -->
+      <article class="artboard" data-id="W-01" data-tags="widget" tabindex="0" role="button" aria-label="W-01 Android Glance 홈 소형 2x2 &amp; 중형 4x2 위젯 — 필수 요소와 상태 명세 열기">
+        <div class="frame-label"><span class="fid">W-01</span><span class="fname">Android Glance 홈 · 2×2 &amp; 4×2</span><span class="cand-badge" style="background:var(--accent-soft);color:var(--accent)">Widget</span></div>
+        <div class="phone" aria-hidden="true">
+          <div class="pscreen wall auto-sb">
             <div class="pbody">
               <div class="w-clock"><div class="w-time">9:41</div><div class="w-date">12월 23일 수요일</div></div>
-              <div class="w-os"><span>Android · Jetpack Glance 홈 위젯</span></div>
-              <div class="w-row">
-                <div class="w-med">
-                  <div class="row"><span class="w-bt">2027 청사진</span><div class="grow"></div><span class="w-bp">42%</span></div>
-                  <div class="bar" style="margin-top:4px;height:4px"><i style="width:42%"></i></div>
-                  <div class="w-goal">
-                    <span class="w-ck done">✓</span>
-                    <div class="grow"><div class="w-gt">주 3회 운동하기</div><div class="bar" style="height:3px;margin-top:3px"><i style="width:60%"></i></div></div>
-                    <span class="w-gp">60%</span>
-                  </div>
-                  <div class="w-goal">
-                    <span class="w-ck"></span>
-                    <div class="grow"><div class="w-gt">매일 물 1.5L</div><div class="bar" style="height:3px;margin-top:3px"><i style="width:30%"></i></div></div>
-                    <span class="w-gp">30%</span>
-                  </div>
-                  <div class="tiny" style="margin-top:5px;font-size:8px">업데이트 09:41 · 최근 리마인드 1</div>
+
+              <div class="w-os"><span>Android · Jetpack Glance 홈</span><span class="w-size">4×2 중형</span></div>
+              <div class="w-tile w-med">
+                <div class="w-top"><span class="w-bt">2027 청사진</span><span class="w-bp">42%</span></div>
+                <div class="bar" style="margin-top:10px;height:5px"><i style="width:42%"></i></div>
+                <div class="w-goal">
+                  <span class="w-ck done">✓</span>
+                  <div class="grow"><div class="w-gt">주 3회 운동하기</div><div class="bar" style="height:3px;margin-top:4px"><i style="width:60%"></i></div></div>
+                  <span class="w-gp">60%</span>
                 </div>
-                <div class="w-sml">
-                  <svg viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
-                    <circle cx="22" cy="22" r="17" fill="none" stroke="var(--surface-2)" stroke-width="5"/>
-                    <circle cx="22" cy="22" r="17" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" stroke-dasharray="106.8" stroke-dashoffset="61.9" transform="rotate(-90 22 22)"/>
+                <div class="w-goal">
+                  <span class="w-ck"></span>
+                  <div class="grow"><div class="w-gt">매일 물 1.5L</div><div class="bar" style="height:3px;margin-top:4px"><i style="width:30%"></i></div></div>
+                  <span class="w-gp">30%</span>
+                </div>
+                <div class="w-meta">업데이트 09:41</div>
+              </div>
+
+              <div class="w-os" style="margin-top:16px"><span>Android · Jetpack Glance 홈</span><span class="w-size">2×2 소형</span></div>
+              <div class="w-row">
+                <div class="w-tile w-sml" style="flex:0 0 132px">
+                  <svg class="w-ring" viewBox="0 0 60 60" width="60" height="60" aria-hidden="true">
+                    <circle cx="30" cy="30" r="23" fill="none" stroke="var(--surface-2)" stroke-width="5.5"/>
+                    <circle cx="30" cy="30" r="23" fill="none" stroke="var(--accent)" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="144.5" stroke-dashoffset="83.8" transform="rotate(-90 30 30)"/>
                   </svg>
                   <div class="w-sp">42%</div>
-                  <div class="w-bt">2027</div>
-                  <div class="tiny" style="font-size:8px">집중 2개</div>
+                  <div class="w-bt">2027 청사진</div>
+                </div>
+                <div class="w-tile grow" style="justify-content:center;gap:6px">
+                  <div class="w-bt" style="font-size:11px">2×2 소형</div>
+                  <div class="w-sub" style="margin-top:0;line-height:1.6">전체 달성률만 담는<br>가장 작은 크기.<br>진행 링 + 보드 이름.</div>
+                  <div class="w-meta" style="padding-top:4px">탭 → S-03 보드</div>
                 </div>
               </div>
 
-              <div class="w-os" style="margin-top:10px"><span>iOS · WidgetKit 잠금 화면 (accessory)</span></div>
-              <div class="w-lock">
-                <div class="w-ltime">9:41</div>
-                <div class="w-lrow">
-                  <div class="w-rect">
-                    <div class="w-rt"><span>◐ 42% · 진행 중</span><span class="w-rsub">Blueprint</span></div>
-                    <div class="w-rs">주 3회 운동하기 · 60%</div>
-                  </div>
-                  <svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true">
-                    <circle cx="20" cy="20" r="14" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="4"/>
-                    <circle cx="20" cy="20" r="14" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-dasharray="88" stroke-dashoffset="51" transform="rotate(-90 20 20)"/>
-                    <text x="20" y="23.5" text-anchor="middle" font-size="8" font-weight="800" fill="#fff">42</text>
-                  </svg>
-                </div>
-              </div>
-
-              <div class="w-ann">
-                <div class="w-ar"><b>위젯 본체 · 전체 달성률</b><span>탭 → S-03 보드 상세</span></div>
-                <div class="w-ar"><b>오늘 집중 목표</b><span>탭 → S-04 자동 오픈</span></div>
-                <div class="w-ar"><b>최근 리마인드</b><span>탭 → S-04 (리마인드)</span></div>
-                <div class="tiny" style="margin-top:4px;font-size:7.5px;color:rgba(255,255,255,.6)">요약 JSON · SharedPreferences / App Groups · 갱신 09:41</div>
+              <div class="grow"></div>
+              <div class="w-note">
+                <div class="w-nr"><b>위젯 본체 · 전체 달성률</b><span>탭 → S-03</span></div>
+                <div class="w-nr"><b>오늘 집중 목표</b><span>탭 → S-04 자동 오픈</span></div>
+                <div class="w-nr"><b>요약 JSON · 갱신 09:41</b><span>SharedPreferences</span></div>
               </div>
             </div>
           </div>
         </div>
         <div class="caption" aria-hidden="true">
-          <div class="cap-top"><span class="cap-id">W-01</span><span class="cap-title">네이티브 위젯</span><span class="phase p2">Phase 2</span></div>
-          <div class="cap-reqs"><span class="req">REQ-04</span><span class="req">REQ-15</span><span class="req">REQ-16</span><span class="req">REQ-24</span><span class="req">REQ-26</span><span class="req">PP-06</span></div>
-          <div class="cap-note">Android Glance 홈(2×2·4×2) / iOS WidgetKit 잠금(accessory). 전체 달성률·집중 목표 1~2개·최근 리마인드 + 탭 딥링크.</div>
+          <div class="cap-top"><span class="cap-id">W-01</span><span class="cap-title">Android Glance 홈 · 2×2 &amp; 4×2</span><span class="phase p2">Phase 2</span></div>
+          <div class="cap-reqs"><span class="req">REQ-04</span><span class="req">REQ-15</span><span class="req">REQ-16</span><span class="req">REQ-24</span><span class="req">REQ-26</span><span class="req">OD-06</span></div>
+          <div class="cap-note">Android Glance 홈 <b>4×2 중형</b>(전체 달성률·집중 목표 1~2개·최근 리마인드) + <b>2×2 소형</b>(진행 링 1개). 모든 위젯 타일에 16px 균일 패딩·24px 라운드.</div>
           <div class="cap-more">명세·상태 보기 →</div>
         </div>
       </article>
-    </div>
+
+      <!-- ================= W-02 Android Glance 홈 · 대형 4×4 ================= -->
+      <article class="artboard" data-id="W-02" data-tags="widget" tabindex="0" role="button" aria-label="W-02 Android Glance 홈 대형 4x4 위젯 — 필수 요소와 상태 명세 열기">
+        <div class="frame-label"><span class="fid">W-02</span><span class="fname">Android Glance 홈 · 대형 4×4</span><span class="cand-badge" style="background:var(--accent-soft);color:var(--accent)">Widget</span></div>
+        <div class="phone" aria-hidden="true">
+          <div class="pscreen wall auto-sb">
+            <div class="pbody">
+              <div class="w-clock"><div class="w-time">9:41</div><div class="w-date">12월 23일 수요일</div></div>
+
+              <div class="w-os"><span>Android · Jetpack Glance 홈</span><span class="w-size">4×4 대형</span></div>
+              <div class="w-tile w-lg">
+                <div class="w-top"><span class="w-bt" style="font-size:12px">2027 청사진</span><span class="w-bp">42%</span></div>
+                <div class="bar" style="margin-top:8px;height:5px"><i style="width:42%"></i></div>
+                <div class="w-sect">
+                  <div class="w-sect-h"><span>이번 주 루틴 · 주 3회 운동하기</span><span>3 / 7</span></div>
+                  <div class="w-days">
+                    <div class="w-day on"><i>✓</i>월</div>
+                    <div class="w-day on"><i>✓</i>화</div>
+                    <div class="w-day on"><i>✓</i>수</div>
+                    <div class="w-day"><i></i>목</div>
+                    <div class="w-day"><i></i>금</div>
+                    <div class="w-day"><i></i>토</div>
+                    <div class="w-day"><i></i>일</div>
+                  </div>
+                </div>
+                <div class="w-sect">
+                  <div class="w-sect-h"><span>8영역 미니 요약</span><span>73칸 기준</span></div>
+                  <div class="w-areas">
+                    <div class="w-area a1"><b>건강</b><span>60%</span><div class="bar"><i style="width:60%"></i></div></div>
+                    <div class="w-area a2"><b>커리어</b><span>30%</span><div class="bar"><i style="width:30%"></i></div></div>
+                    <div class="w-area a3"><b>재테크</b><span>10%</span><div class="bar"><i style="width:10%"></i></div></div>
+                    <div class="w-area a4"><b>독서</b><span>40%</span><div class="bar"><i style="width:40%"></i></div></div>
+                    <div class="w-area a5"><b>습관</b><span>20%</span><div class="bar"><i style="width:20%"></i></div></div>
+                    <div class="w-area a6"><b>관계</b><span>80%</span><div class="bar"><i style="width:80%"></i></div></div>
+                    <div class="w-area a7"><b>경험</b><span>0%</span><div class="bar"><i style="width:0%"></i></div></div>
+                    <div class="w-area a8"><b>휴식</b><span>50%</span><div class="bar"><i style="width:50%"></i></div></div>
+                  </div>
+                </div>
+                <div class="w-meta">업데이트 09:41 · 탭 → S-03 보드</div>
+              </div>
+
+              <div class="grow"></div>
+              <div class="w-note">
+                <div class="w-nr"><b>루틴 칸</b><span>탭 → S-04 자동 오픈</span></div>
+                <div class="w-nr"><b>영역 미니 요약</b><span>탭 → S-03 집중 편집</span></div>
+                <div class="w-nr"><b>4×4 대형</b><span>주간 루틴 + 영역 요약</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="caption" aria-hidden="true">
+          <div class="cap-top"><span class="cap-id">W-02</span><span class="cap-title">Android Glance 홈 · 대형 4×4</span><span class="phase p2">Phase 2</span></div>
+          <div class="cap-reqs"><span class="req">REQ-04</span><span class="req">REQ-15</span><span class="req">REQ-16</span><span class="req">REQ-17</span><span class="req">REQ-24</span><span class="req">REQ-26</span><span class="req">OD-06</span></div>
+          <div class="cap-note">Android Glance 홈 <b>4×4 대형</b> — 주간 루틴 체크(7일) + 8영역 미니 요약 + 전체 달성률. W-01과 같은 16px 패딩 그리드·24px 라운드를 씁니다.</div>
+          <div class="cap-more">명세·상태 보기 →</div>
+        </div>
+      </article>
+
+      <!-- ================= W-03 iOS WidgetKit 홈 · 소형·중형 ================= -->
+      <article class="artboard" data-id="W-03" data-tags="widget" tabindex="0" role="button" aria-label="W-03 iOS WidgetKit 홈 소형·중형 위젯 — 필수 요소와 상태 명세 열기">
+        <div class="frame-label"><span class="fid">W-03</span><span class="fname">iOS WidgetKit 홈 · 소형·중형</span><span class="cand-badge" style="background:var(--accent-soft);color:var(--accent)">Widget</span></div>
+        <div class="phone" aria-hidden="true">
+          <div class="pscreen wall auto-sb">
+            <div class="pbody">
+              <div class="w-clock"><div class="w-time">9:41</div><div class="w-date">12월 23일 수요일</div></div>
+
+              <div class="w-os"><span>iOS · WidgetKit 홈</span><span class="w-size">systemMedium</span></div>
+              <div class="w-tile w-med">
+                <div class="w-top"><span class="w-bt">2027 청사진</span><span class="w-bp">42%</span></div>
+                <div class="bar" style="margin-top:10px;height:5px"><i style="width:42%"></i></div>
+                <div class="w-goal">
+                  <span class="w-ck done">✓</span>
+                  <div class="grow"><div class="w-gt">주 3회 운동하기</div><div class="bar" style="height:3px;margin-top:4px"><i style="width:60%"></i></div></div>
+                  <span class="w-gp">60%</span>
+                </div>
+                <div class="w-goal">
+                  <span class="w-ck"></span>
+                  <div class="grow"><div class="w-gt">매일 물 1.5L</div><div class="bar" style="height:3px;margin-top:4px"><i style="width:30%"></i></div></div>
+                  <span class="w-gp">30%</span>
+                </div>
+              </div>
+
+              <div class="w-os" style="margin-top:16px"><span>iOS · WidgetKit 홈</span><span class="w-size">systemSmall</span></div>
+              <div class="w-row">
+                <div class="w-tile w-sml" style="flex:0 0 132px">
+                  <svg class="w-ring" viewBox="0 0 60 60" width="60" height="60" aria-hidden="true">
+                    <circle cx="30" cy="30" r="23" fill="none" stroke="var(--surface-2)" stroke-width="5.5"/>
+                    <circle cx="30" cy="30" r="23" fill="none" stroke="var(--accent)" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="144.5" stroke-dashoffset="83.8" transform="rotate(-90 30 30)"/>
+                  </svg>
+                  <div class="w-sp">42%</div>
+                  <div class="w-bt">2027 청사진</div>
+                </div>
+                <div class="w-tile grow" style="justify-content:center;gap:6px">
+                  <div class="w-bt" style="font-size:11px">systemSmall</div>
+                  <div class="w-sub" style="margin-top:0;line-height:1.6">달성률 링 + 보드 이름.<br>W-01 2×2와 같은<br>패딩·타이포를 씁니다.</div>
+                  <div class="w-meta" style="padding-top:4px">탭 → S-03 보드</div>
+                </div>
+              </div>
+
+              <div class="grow"></div>
+              <div class="w-note">
+                <div class="w-nr"><b>systemMedium · 집중 목표 2개</b><span>탭 → S-04</span></div>
+                <div class="w-nr"><b>systemSmall · 달성률 링</b><span>탭 → S-03</span></div>
+                <div class="w-nr"><b>데이터 · App Groups</b><span>갱신 09:41</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="caption" aria-hidden="true">
+          <div class="cap-top"><span class="cap-id">W-03</span><span class="cap-title">iOS WidgetKit 홈 · 소형·중형</span><span class="phase p2">Phase 2</span></div>
+          <div class="cap-reqs"><span class="req">REQ-04</span><span class="req">REQ-15</span><span class="req">REQ-16</span><span class="req">REQ-24</span><span class="req">REQ-26</span><span class="req">OD-06</span></div>
+          <div class="cap-note">iOS WidgetKit 홈 <b>systemMedium · systemSmall</b> — W-01/02와 같은 16px 패딩·24px 라운드·타이포로 균형을 맞췄습니다. 딥링크와 요약 JSON은 공통 규칙을 따릅니다.</div>
+          <div class="cap-more">명세·상태 보기 →</div>
+        </div>
+      </article>
+
+      <!-- ================= W-04 iOS WidgetKit 잠금화면 · 직사각·원형 ================= -->
+      <article class="artboard" data-id="W-04" data-tags="widget" tabindex="0" role="button" aria-label="W-04 iOS WidgetKit 잠금화면 직사각·원형 위젯 — 필수 요소와 상태 명세 열기">
+        <div class="frame-label"><span class="fid">W-04</span><span class="fname">iOS WidgetKit 잠금화면 · 직사각·원형</span><span class="cand-badge" style="background:var(--accent-soft);color:var(--accent)">Widget</span></div>
+        <div class="phone" aria-hidden="true">
+          <div class="pscreen wall auto-sb">
+            <div class="pbody">
+              <div class="w-os" style="margin-top:26px;justify-content:center"><span>iOS · WidgetKit 잠금 화면</span></div>
+              <div class="w-lock-clock">
+                <div class="w-lclock">9:41</div>
+                <div class="w-ldate">12월 23일 수요일</div>
+              </div>
+              <div class="w-os"><span>accessoryCircular · accessoryRectangular</span></div>
+              <div class="w-lrow">
+                <div class="w-circ">
+                  <svg viewBox="0 0 60 60" width="64" height="64" aria-hidden="true">
+                    <circle cx="30" cy="30" r="25" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="4.5"/>
+                    <circle cx="30" cy="30" r="25" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="157.1" stroke-dashoffset="91.1" transform="rotate(-90 30 30)"/>
+                  </svg>
+                  <span class="w-cnum">42</span>
+                </div>
+                <div class="w-rect">
+                  <div class="w-rt"><span>◐ 42% · 진행 중</span><span class="w-rsub">Blueprint</span></div>
+                  <div class="w-rs">주 3회 운동하기 · 60%</div>
+                </div>
+              </div>
+              <div class="w-inline"><span>◐</span><b>42%</b><span>· 주 3회 운동하기 60%</span><span style="margin-left:auto;opacity:.6">Inline</span></div>
+
+              <div class="grow"></div>
+              <div class="w-note">
+                <div class="w-nr"><b>원형 · 달성률 1개</b><span>탭 → S-03</span></div>
+                <div class="w-nr"><b>직사각 · 집중 목표 1개</b><span>탭 → S-04</span></div>
+                <div class="w-nr"><b>좁으면 1줄 축약</b><span>Inline · 글자 확대 대응</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="caption" aria-hidden="true">
+          <div class="cap-top"><span class="cap-id">W-04</span><span class="cap-title">iOS WidgetKit 잠금화면 · 직사각·원형</span><span class="phase p2">Phase 2</span></div>
+          <div class="cap-reqs"><span class="req">REQ-04</span><span class="req">REQ-15</span><span class="req">REQ-16</span><span class="req">REQ-24</span><span class="req">OD-06</span></div>
+          <div class="cap-note">iOS WidgetKit 잠금 화면 <b>accessoryRectangular · accessoryCircular</b>(+ Inline) — 최소한의 읽기 쉬운 타이포, 통일된 여백, 공간이 좁으면 1줄로 축약합니다.</div>
+          <div class="cap-more">명세·상태 보기 →</div>
+        </div>
+      </article>
+
+      </div>
+    </section>
+
   </div>
 </main>
 
@@ -2585,27 +3333,30 @@
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
 
-  /* ---------- Theme (prefers-color-scheme default + Light/Dark toggle) ---------- */
+  /* ---------- Theme: toggle applies ONLY inside phone mockup screens ----------
+     The outer studio canvas, toolbar, captions, section headers and spec drawer
+     stay in the light neutral chrome at all times (Figma-style inspection). */
   var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   var themeUser = false;
   var themeLabel = $('#themeLabel');
   var themeToggle = $('#themeToggle');
 
   function applyTheme(t) {
-    document.documentElement.dataset.theme = t;
+    document.documentElement.dataset.appTheme = t;
+    $$('.pscreen').forEach(function (el) { el.setAttribute('data-theme', t); });
     if (themeLabel) themeLabel.textContent = t === 'dark' ? '다크' : '라이트';
     if (themeToggle) {
-      themeToggle.setAttribute('aria-label', '현재 ' + (t === 'dark' ? '다크' : '라이트') + ' 모드 · 눌러서 테마 바꾸기');
+      themeToggle.setAttribute('aria-label', '시안 화면(폰) 테마: ' + (t === 'dark' ? '다크' : '라이트') + ' · 눌러서 바꾸기 (보드 캔버스는 항상 라이트)');
     }
   }
 
-  applyTheme(mq && mq.matches ? 'dark' : 'light');
+  applyTheme(document.documentElement.dataset.appTheme === 'dark' ? 'dark' : 'light');
   if (mq && mq.addEventListener) {
     mq.addEventListener('change', function (e) { if (!themeUser) applyTheme(e.matches ? 'dark' : 'light'); });
   }
   themeToggle.addEventListener('click', function () {
     themeUser = true;
-    applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+    applyTheme(document.documentElement.dataset.appTheme === 'dark' ? 'light' : 'dark');
   });
 
   /* ---------- Status bar (shared markup, injected once per screen) ---------- */
@@ -2647,24 +3398,58 @@
   }
   buildM9();
 
-  /* ---------- Screen spec data (from docs/screen-spec.md v0.1) ---------- */
+  /* ---------- Screen spec data (from docs/screen-spec.md v0.2) ---------- */
   var SPEC = {
-    'S-07': {
-      title: '온보딩 & 로그인',
+    'S-07G': {
+      title: '둘러보기(게스트) & 로그인 유도 게이트',
       phase: 'Phase 1', phaseCls: 'p1',
-      reqs: ['REQ-01', 'REQ-12', 'REQ-14'],
-      extra: ['이슈 #4', 'OD-05 미확정'],
-      note: '첫 실행에서 1화면으로 가치를 전달하고, 이메일 매직링크(가정)로 로그인해 S-01 홈에 도착한다. 기능 투어·캐러셀은 두지 않는다.',
+      reqs: ['REQ-01', 'REQ-14'],
+      extra: ['OD-05 미확정', 'OD-10 미확정'],
+      note: '로그인 없이 예시 보드를 읽기 전용으로 둘러보고, 저장·편집·새 계획처럼 내 계정이 필요한 순간에 바텀시트로 로그인을 유도한다. 로그인 후에는 보던 보드와 하려던 행동으로 바로 복귀한다.',
       elements: [
-        '1화면: 로고 · 서비스 한 줄 소개 · 이메일 입력 1개 · 계속 버튼 · 약관/개인정보 링크',
-        '이메일 매직링크 흐름(가정): 이메일 입력 → 메일 보내기 → “메일함에서 로그인 링크를 눌러 주세요” + 재발송 타이머 + 이메일 수정',
+        '상단 “둘러보기 중” 배지 + 예시 보드 카드(제목·포맷·달성률) + 9칸 미니 미리보기',
+        '읽기 전용 둘러보기 — 예시 보드와 샘플 데이터만 보여 주고 편집 입력은 열지 않음',
+        '로그인 유도 게이트(바텀시트): “저장하려면 로그인이 필요해요” + 이유 한 줄',
+        '주 버튼 로그인하고 계속하기 → S-07L · 보조 버튼 회원가입 → S-07S',
+        '계속 둘러보기 (저장 안 됨) — 닫고 읽기 전용으로 유지',
+        '로그인 후 복귀: 인증 완료 시 보던 보드(S-03) 또는 눌렀던 행동(새 계획 → S-02)으로 이동',
         '로그인 수단 미확정 표기(OD-05): 이메일 매직링크(가정) · 소셜 로그인 미확정',
-        '오류: 이메일 형식 오류 · 발송 실패(다시 시도) · 링크 만료(다시 요청) · 오프라인 안내',
-        '로그인 성공 → S-01 홈으로 이동'
+        '게스트 저장 범위는 OD-10에 따른다 — 옵션 1: 읽기 전용/임시 화면만 · 옵션 2: 로컬 체험 후 로그인 시 병합'
       ],
       hidden: [
-        '기능 투어·튜토리얼 캐러셀 없음 — 소개는 한 줄',
+        '편집·내보내기·설정·MCP·위젯 연결은 게스트에게 열지 않음',
+        '기능 투어·캐러셀 없음 — 게이트는 한 장의 시트',
+        '예시 보드 외 다른 사용자의 데이터·샘플 보관함은 노출하지 않음',
+        '약관·개인정보는 링크로만'
+      ],
+      states: [
+        ['게이트 열림', '시트 + 딤드 배경 · 뒤로/Esc로 닫으면 보던 화면 유지'],
+        ['로그인 후 복귀', '보던 보드(S-03) 또는 눌렀던 행동(S-02)으로 이어서'],
+        ['이미 로그인됨', '게이트를 건너뛰고 바로 저장·편집 진행'],
+        ['오프라인', '예시 보드는 캐시로 보여 주고 “로그인은 연결 후에 할 수 있어요”'],
+        ['세션 만료', '게이트 문구를 “다시 로그인해 주세요”로 바꾸고 작성 중 내용 보존'],
+        ['링크 진입(공유)', '로그인 없이 /share/:token 열람 — 게이트를 띄우지 않음']
+      ]
+    },
+
+    'S-07L': {
+      title: '로그인',
+      phase: 'Phase 1', phaseCls: 'p1',
+      reqs: ['REQ-01', 'REQ-12', 'REQ-14'],
+      extra: ['OD-05 미확정', 'OD-10 미확정'],
+      note: '한 화면으로 가치를 전달하고 이메일 매직링크(가정)로 로그인해 홈(S-01)이나 보던 화면으로 돌아간다. 브랜드 카피는 “생각을 구조로, 목표를 실행으로”로, 기능 투어·캐러셀은 두지 않는다.',
+      elements: [
+        '1화면: 로고 · 브랜드명 · 한 줄 카피(“생각을 구조로, 목표를 실행으로 / AI와 함께 이어가는 계획”)',
+        '이메일 주소 입력 1개 + 이메일로 계속하기 주 버튼',
+        '이메일 매직링크 흐름(가정): 입력 → 메일 보내기 → “메일함에서 로그인 링크를 눌러 주세요” + 재발송 타이머 + 이메일 수정',
+        '보조 링크: 회원가입 → S-07S · 둘러보기로 먼저 볼게요 → S-07G',
+        '로그인 수단 미확정 표기(OD-05): 이메일 매직링크(가정) · 소셜 로그인(Google·Apple·Kakao) 미확정 — 버튼 대신 안내 문구만',
+        '약관·개인정보처리방침 동의 안내 1줄(링크)',
+        '로그인 성공 → 요청한 화면(기본 S-01 홈)으로 이동'
+      ],
+      hidden: [
         '소셜 로그인 버튼은 OD-05 확정 후에만',
+        '기능 투어·튜토리얼 캐러셀 없음 — 소개는 한 줄',
         'AI 샘플 대화 없음',
         '약관·개인정보는 링크로만 (별도 화면/시트)'
       ],
@@ -2675,6 +3460,68 @@
         ['링크 만료', '“링크가 만료되었어요” + 다시 요청'],
         ['오프라인', '“인터넷 연결이 필요해요”'],
         ['세션 만료', '이전 화면 위에 재로그인 시트 + 작성 중 내용 보존']
+      ]
+    },
+
+    'S-07S': {
+      title: '회원가입',
+      phase: 'Phase 1', phaseCls: 'p1',
+      reqs: ['REQ-01', 'REQ-12', 'REQ-14'],
+      extra: ['OD-05 미확정', 'OD-10 미확정'],
+      note: '이름·이메일과 약관 동의로 계정을 만든다. 가입 완료 뒤 S-08 프로필(선택)을 거쳐 홈으로 들어가는 순서이며, 프로필 노출 시점은 OD-10에 따라 달라진다.',
+      elements: [
+        '헤더: 뒤로(‹) · 회원가입 · 진행 dots',
+        '기본 정보: 이름 1개 + 이메일 주소 1개 (한 화면에 2개까지만)',
+        '비밀번호 없는 이메일 링크(매직링크) 로그인 안내 · OD-05 미확정 표기',
+        '약관 동의: 전체 동의 1탭 + [필수] 서비스 이용약관 + [필수] 개인정보 수집·이용(이름·이메일) + [선택] 업데이트·소식 받기',
+        '필수 동의 2개와 정보가 채워져야 가입하고 시작하기 버튼 활성화',
+        '가입 완료 → S-08 내 정보(선택, 건너뛰기 가능) → S-01 홈 (순서는 OD-10 미확정)',
+        '보조 링크: 이미 계정이 있나요? → 로그인(S-07L)'
+      ],
+      hidden: [
+        '비밀번호 입력칸 — 매직링크 가정 시 없음(OD-05 확정 후 조정)',
+        '소셜 가입 버튼은 OD-05 확정 후에만',
+        '마케팅·소식은 선택 동의 뒤 “설정”에서만 변경 안내',
+        '약관 전문은 링크(별도 화면/시트)로만'
+      ],
+      states: [
+        ['필수 항목 비어 있음', '가입 버튼 비활성 + “약관에 동의하고 이메일을 확인해 주세요”'],
+        ['이메일 형식 오류', '입력칸 아래 1줄 안내'],
+        ['이미 가입된 이메일', '“이미 계정이 있어요” + 로그인으로 (S-07L)'],
+        ['가입 실패', '인라인 오류 “가입을 마치지 못했어요” + 다시 시도 (입력 유지)'],
+        ['가입 완료', '환영 안내 1줄 + S-08(선택) 또는 S-01 홈으로'],
+        ['오프라인', '“인터넷 연결이 필요해요”']
+      ]
+    },
+
+    'S-08': {
+      title: '첫 사용자 프로필 · 성향 온보딩',
+      phase: 'Phase 1', phaseCls: 'p1',
+      reqs: ['REQ-01', 'REQ-03', 'REQ-11', 'REQ-16'],
+      extra: ['OD-10 미확정', '노출 시점 미확정'],
+      note: '직업·역할, 계획 스타일, 선호 주기를 받아 포맷 추천과 AI 리마인드 맥락에 활용한다. 민감한 정보는 묻지 않으며 건너뛸 수 있고 설정(S-06)에서 언제든 바꾼다. 보여 주는 시점은 OD-10으로 미확정이다.',
+      elements: [
+        '헤더: 뒤로(‹) · 내 정보 · 진행 dots · 건너뛰기',
+        '질문 1줄(“어떤 계획을 자주 세우나요?”) + 활용 목적 안내(“포맷 추천과 AI 리마인드 맥락에 활용해요”)',
+        '직업·역할 — 칩 1개 선택(직장인 · 프리랜서 · 학생 · 사업가 · 주부 · 기타)',
+        '계획 스타일 — 단계별 실행 · 큰 그림 먼저 · 매일 루틴 중 1개',
+        '선호 주기 — 매일 / 주간 / 월간 세그먼트',
+        '이 정보는 설정에서 바꿀 수 있고 추천·리마인드 맥락으로만 쓰인다는 안내',
+        '시작하기 주 버튼 → S-01 홈 · 나중에 설정할게요(건너뛰기)',
+        '노출 시점은 OD-10 미확정 — 로그인 직후(옵션 1) / 로컬 체험 후 로그인 시(옵션 2)'
+      ],
+      hidden: [
+        '생년월일·성별·소득 등 민감하거나 불필요한 항목은 묻지 않음',
+        '목표·일정 같은 계획 내용은 여기서 묻지 않음 → S-02 / S-04',
+        '선택 결과 상세 설명은 접힘(탭 시 시트)',
+        '언어·알림 시간대 등 세부 설정은 S-06에서'
+      ],
+      states: [
+        ['건너뛰기', '기본값(직장인·단계별 실행·주간)으로 저장하고 홈으로'],
+        ['저장 실패', '인라인 오류 + 다시 시도 / 건너뛰기는 가능'],
+        ['오프라인', '로컬 저장 + “동기화 대기” 배지(옵션 2) / 로그인 후 저장(옵션 1)'],
+        ['나중에 수정', 'S-06 설정 › 내 정보에서 같은 항목 편집'],
+        ['추천 반영', 'S-02 추천 카드의 이유 1줄과 AI 리마인드 맥락에 선택값이 반영됨']
       ]
     },
 
@@ -2856,23 +3703,23 @@
       phase: 'Phase 2', phaseCls: 'p2',
       reqs: ['REQ-19', 'REQ-20', 'REQ-21', 'REQ-22', 'REQ-23', 'REQ-25', 'REQ-14'],
       extra: ['이슈 #6', 'PP-09 해결', 'G-05'],
-      note: '보드/View를 아날로그로 내보내거나(PDF/PNG/QR/결산 포스터) 만료·철회 가능한 읽기 전용 링크로 공유한다. 실패 시 인라인 오류 + 다시 시도.',
+      note: '보드/View를 아날로그로 내보내거나(PDF/PNG/QR/결산 포스터) 만료·철회 가능한 읽기 전용 링크로 공유한다. 실패 시 인라인 오류 + 다시 시도. 버튼은 전 화면 공통 규격(44px · 13px/800 · 0 16px 패딩 · 14px 라운드)을 쓴다.',
       elements: [
         '세그먼트: 인쇄 이미지 / 공유 링크',
         '프리셋 7종: a4 · a3 · poster · diary_insert · wallpaper_phone · wallpaper_tablet · retrospective_poster — 선택 시 규격 1줄(치수·DPI)',
         '미리보기 1개 — 선택한 프리셋. 무료는 저해상도 + 워터마크',
         '옵션: QR 포함 토글(기본 ON 권장) · 테마(인쇄용 고대비 라이트 기본 / 다크 / 청사진 블루는 인쇄물에서만)',
-        'PDF로 저장 / PNG로 저장 — 지원 형식만 활성, 대기 → 만드는 중 → 완료/실패 표시',
+        'PDF로 저장 / PNG로 저장 — 같은 .btn 규격의 나란한 두 버튼(주/보조), 지원 형식만 활성, 대기 → 만드는 중 → 완료/실패 표시',
         '공유 링크: 읽기 전용 링크 만들기 → 링크 표시 + 복사 + 만료 기간 선택(30일 등) + 링크 철회',
         '읽기 전용 페이지 /share/:token — 편집 UI 없음, “읽기 전용” 배지, “Blueprint로 만든 계획” 서명, 내 계획 만들기 CTA',
-        '권한 표시(REQ-23): 무료 = 저해상도·워터마크, 잠긴 프리셋·고해상도에 잠금 아이콘 + “고해상도 저장은 유료 기능”'
+        '권한 표시(REQ-23): 무료 = 저해상도·워터마크, 잠긴 프리셋·고해상도에 잠금 아이콘 + “고해상도 저장은 유료 기능”(→ S-09)'
       ],
       hidden: [
         '프리셋 상세 규격(치수·DPI)은 선택 시 1줄만',
         '고급 옵션(여백·안전영역·QR 위치)은 “고급” 접힘',
         '결산 포스터 하이라이트 선택·공유 문구는 포스터 선택 시에만',
         '공유 토큰 원문은 “공유 링크” 탭에서만',
-        '가격표·플랜 비교 → S-06 “자세히 보기”'
+        '가격표·플랜 비교 → S-06 “플랜” 또는 S-09'
       ],
       states: [
         ['생성 중', '“인쇄 파일을 만드는 중…” + 진행 표시'],
@@ -2890,7 +3737,7 @@
       phase: 'Phase 1~2', phaseCls: 'p12',
       reqs: ['REQ-11', 'REQ-12', 'REQ-14', 'REQ-15', 'REQ-16', 'REQ-23', 'REQ-24'],
       extra: ['이슈 #3, #4, #5, #6', 'PP-07·08·10 해결'],
-      note: '테마(3모드), 계정, AI(MCP) 연결, 위젯 안내, 맥락형 리마인드 옵트인, 권한·프라이버시, 플랜을 한 곳에서 섹션 목록으로 관리한다.',
+      note: '테마(3모드), 계정, AI(MCP) 연결, 위젯 안내, 맥락형 리마인드 옵트인, 권한·프라이버시, 플랜을 한 곳에서 섹션 목록으로 관리한다. 플랜 → S-09 요금제 · 구독 관리 → S-10 · 회원탈퇴 → S-11.',
       elements: [
         '계정: 이름·이메일 + 로그아웃(확인)',
         '외관: 테마 3모드 세그먼트(System / Light / Dark), 기본 System — 라이트 #F6F7F9/#FFFFFF/#2B59FF, 다크 #0F1115/#171A21/#6E8FFF',
@@ -2898,13 +3745,14 @@
         '위젯: Android Glance(홈 화면) / iOS WidgetKit(홈·잠금) 추가 안내, 표시 항목 미리보기, 위젯 탭 딥링크 설명',
         '맥락형 리마인드: 옵트인 토글(기본 OFF) + 수집 범위 설명, 알림 시간대, 빈도(주/월/맥락)',
         '권한·프라이버시: 최소 권한 원칙 한 줄 + 사용 중인 권한 목록과 각 이유, 불필요한 권한을 요청하지 않는다는 안내(REQ-24)',
-        '플랜: 현재 플랜(Free) + 무료/유료 경계 요약(미확정은 “준비 중”), 구독·결제는 Phase 2 후속 안내',
-        '아카이브 관리 진입(→ S-01 보관함) · 계정 삭제(2단계 확인)'
+        '플랜: 현재 플랜(Free) + 업그레이드 · 구독 관리 진입(S-09 · S-10) · 회원탈퇴(S-11, 2단계 확인)',
+        '아카이브 관리 진입(→ S-01 보관함)'
       ],
       hidden: [
         '토큰 원문은 생성 직후 1회만 (닫으면 다시 안 보임) · 스코프 상세는 토큰 상세 시트',
         '고급(개발자): MCP 엔드포인트 상세·스코프 커스텀 → “고급” 접힘',
-        '가격표·플랜 비교 → “자세히 보기” 시트',
+        '가격표·플랜 비교 → S-09 요금제',
+        '구독·결제·환불 상세 → S-10 · 데이터 삭제 → S-11',
         '전체 데이터 내보내기 → Later'
       ],
       states: [
@@ -2917,32 +3765,242 @@
       ]
     },
 
+    'S-09': {
+      title: '요금제 · 업그레이드',
+      phase: 'Phase 2', phaseCls: 'p2',
+      reqs: ['REQ-23', 'REQ-14'],
+      extra: ['OD-02 미확정', 'OD-03 미확정'],
+      note: 'Free와 Pro를 나란히 비교하고 월간/연간을 전환해 고른 뒤 결제 진행(S-09P)으로 넘어간다. 가격과 무료/유료 경계는 OD-02, 결제 수단은 OD-03 확정 전이므로 화면에 예시 가격·미확정임을 표시한다.',
+      elements: [
+        '헤더: 뒤로(‹) · 요금제 · 복원(구매 복원)',
+        '월간 / 연간 전환 세그먼트 — 연간 할인은 예시 문구(확정 전)',
+        'Free 카드(현재 플랜): 0원 · 만다라트 보드 1~2개 · 기본 MCP 연결 · 저해상도·워터마크 미리보기',
+        'Blueprint Pro 카드(추천): 예시 가격과 “예시 가격 · OD-02” 표시 · 모든 View · 고해상도 인쇄·워터마크 제거 · 맥락형 리마인드·위젯 고급 · AI 포맷 추천·MCP 코칭',
+        '혜택 요약 1줄 + 미확정 고지(“가격·혜택 경계는 확정 전(OD-02) · 결제 수단 미확정(OD-03)”)',
+        'Pro로 업그레이드 주 버튼 → S-09P',
+        '환불 기준 보기 링크 · 언제든 해지 가능 안내',
+        'Phase 1에서는 결제 연동 없음 — Phase 2(#6 후속)에서 활성화'
+      ],
+      hidden: [
+        '가격 상세·세금·프로모션 코드는 시트/결제 단계에서',
+        '플랜별 모든 기능 비교표는 “자세히 보기” 접힘(스크롤)',
+        '복원·영수증 확인은 결제 단계에서',
+        '앱스토어 결제 정책 안내는 결제 수단 확정(OD-03) 후 구체화'
+      ],
+      states: [
+        ['이미 Pro', 'Free/Pro 카드 대신 “현재 Pro 사용 중” 요약 + 구독 관리(S-10)로'],
+        ['로그인 전(게스트)', '“로그인하면 플랜을 이어서 볼 수 있어요” + 로그인(S-07L)'],
+        ['결제 미연결(Phase 1)', '버튼 비활성 + “결제는 준비 중이에요” 안내'],
+        ['결제 실패', 'S-09P에 인라인 오류 “결제를 마치지 못했어요” + 다시 시도 (선택 유지)'],
+        ['오프라인', '가격은 캐시로 보이고 버튼은 “인터넷 연결이 필요해요”']
+      ]
+    },
+
+    'S-09P': {
+      title: '결제 진행 & 완료',
+      phase: 'Phase 2', phaseCls: 'p2',
+      reqs: ['REQ-23', 'REQ-14'],
+      extra: ['OD-02 미확정', 'OD-03 미확정'],
+      note: '선택한 플랜을 결제하고 완료를 확인한다. 결제 수단·금액 요약, 영수증/다음 결제일, 시작하기 버튼. 결제 수단(OD-03)과 가격(OD-02)은 확정 전이라 예시로 표기한다.',
+      elements: [
+        '헤더: 닫기(✕) · 결제 · “안전한 결제” 표시',
+        '완료 상태: 체크 마크 + “결제가 완료됐어요” + “Blueprint Pro가 지금부터 시작돼요”',
+        '주문 요약 카드: 플랜(Blueprint Pro · 연간) · 결제 금액(₩49,000) · 결제 수단(카드 •••• 4821 예시) · 영수증(이메일로 받기)',
+        '다음 결제일 카드(2027-12-23) + 결제 3일 전 안내 + 구독 관리에서 해지·환불 안내',
+        '예시·미확정 고지: 가격 OD-02 · 결제 수단 OD-03',
+        '시작하기 주 버튼 → S-01 홈 (또는 보던 화면)',
+        '보조 링크: 영수증 보기 · 구독 관리(S-10)'
+      ],
+      hidden: [
+        '결제 진행 중: 버튼 로딩·중복 결제 방지 잠금, 화면 이탈 차단',
+        '결제 수단 변경·추가: OD-03 확정 후 결제 진행 단계의 시트로',
+        '약관·환불 정책 전문은 링크로만',
+        '카드 정보는 마지막 4자리만 표시'
+      ],
+      states: [
+        ['결제 진행 중', '주 버튼 로딩 + “결제를 진행하고 있어요” · 화면 닫기 잠금'],
+        ['결제 실패', '인라인 오류 “결제를 마치지 못했어요” + 다시 시도 · 중복 결제 방지'],
+        ['취소/뒤로', '결제 전이면 확인 1회 후 S-09로 (결제 완료 후에는 확인 없음)'],
+        ['네트워크 끊김', '“인터넷 연결이 필요해요” — 결제 결과는 서버 재조회 후 표시'],
+        ['이미 Pro', '결제 버튼 대신 “이미 Pro를 쓰고 있어요” + 구독 관리'],
+        ['영수증 받기', '이메일 발송 완료 토스트 + 영수증 보기']
+      ]
+    },
+
+    'S-10': {
+      title: '구독 관리 · 해지 · 환불/취소',
+      phase: 'Phase 2', phaseCls: 'p2',
+      reqs: ['REQ-23', 'REQ-14'],
+      extra: ['OD-02 미확정', 'OD-03 미확정'],
+      note: '현재 플랜과 다음 결제일을 확인하고, 기간 만료 해지와 즉시 해지 중 하나를 골라 해지 사유와 함께 요청한다. 환불 기준은 OD-02·03 확정 전임을 표시한다.',
+      elements: [
+        '헤더: 뒤로(‹) · 구독 관리 · 도움말',
+        '현재 플랜 카드: Blueprint Pro · 사용 중 · 금액/주기 · 다음 결제일 · 갱신 7일 전 안내',
+        '결제 수단(카드 •••• 4821) · 영수증 3건 진입',
+        '해지 방법 2개(라디오): 기간 만료 후 해지(2027-12-23까지 사용) / 지금 바로 해지(남은 기간 환불 기준 정산)',
+        '해지 사유(선택): 가격이 부담돼요 · 자주 안 써요 · 필요한 기능이 없어요 · 다른 도구로 옮겼어요',
+        '환불 기준 안내: 결제 후 7일 이내 미사용 전액, 이후 사용 기간 비례 정산 · 앱스토어는 스토어 정책 · 기준 확정 전(OD-02·03)',
+        '선택한 방법으로 해지하기(빨간 버튼) → 확인 단계 1회 → 처리 완료 후 S-09/설정으로',
+        '구독 유지하기 보조 링크'
+      ],
+      hidden: [
+        '영수증 상세 목록은 탭 시 시트',
+        '해지 사유 기타 입력은 “기타” 선택 시에만',
+        '환불 규정 전문·약관은 링크로만',
+        '결제 수단 변경은 OD-03 확정 후'
+      ],
+      states: [
+        ['이미 해지 예약됨', '“2027-12-23에 만료 예정” 배지 + 예약 취소 버튼'],
+        ['즉시 해지 선택', '환불 예상 금액 1줄 + “확인 후 처리” 안내'],
+        ['해지 실패', '인라인 오류 “해지를 처리하지 못했어요” + 다시 시도'],
+        ['구독 없음', '“지금은 구독 중이 아니에요” + 플랜 보기(S-09)'],
+        ['오프라인', '해지·환불 버튼 비활성 + “인터넷 연결이 필요해요”'],
+        ['앱스토어 결제', '“스토어 구독 관리에서 해지해 주세요” + 스토어로 이동 안내']
+      ]
+    },
+
+    'S-11': {
+      title: '회원탈퇴 · 데이터 삭제',
+      phase: 'Phase 2', phaseCls: 'p2',
+      reqs: ['REQ-14', 'REQ-24'],
+      extra: ['OD-10 연계'],
+      note: '탈퇴 전에 내보내기와 구독 해지를 안내하고, 삭제되는 데이터와 되돌릴 수 없음을 체크박스로 확인하게 한 뒤 빨간 확인 버튼으로 탈퇴를 실행한다. 삭제 범위는 저장 구조(OD-10)에 따른다.',
+      elements: [
+        '헤더: 뒤로(‹) · 회원탈퇴',
+        '질문 1줄(“정말 탈퇴하시겠어요?”) + 삭제 경고 1줄',
+        '탈퇴 전에 챙겨 보세요 카드: 내보내기(보드 PDF·PNG → S-05) · 유지되는 것 없음 · 구독 중이면 해지·환불 기준 확인(S-10)',
+        '삭제되는 데이터 목록: 보드 · 목표 · 진행 기록 · 메모 · 프로필 · AI 연결 토큰',
+        '확인 체크박스 2개: 삭제 데이터와 되돌릴 수 없음 확인 / 내보내기·구독 해지 선처리 확인 — 모두 체크해야 버튼 활성',
+        '강조 경고 상자: 되돌릴 수 없음 · 30일 보관 없이 즉시 삭제 · 같은 이메일 재가입해도 복구 불가',
+        '탈퇴하기(빨간 주 버튼) → 마지막 확인 1회 → 처리 중 잠금 → 완료 후 S-07G(게스트)로',
+        '취소하고 돌아가기 링크'
+      ],
+      hidden: [
+        '탈퇴 사유 선택(선택)은 “탈퇴하기” 누른 뒤 마지막 시트에서',
+        '법적 보관 의무 데이터(결제 영수증 등)의 보관 기간 안내는 처리 시트에서',
+        '데이터 전체 다운로드는 Later(내보내기 안내로 대체)'
+      ],
+      states: [
+        ['체크박스 미완료', '탈퇴하기 버튼 비활성 + “두 항목을 모두 확인해 주세요”'],
+        ['구독 중', '“구독 해지 후 탈퇴할 수 있어요” + 해지(S-10)로'],
+        ['탈퇴 처리 중', '버튼 로딩 · 화면 닫기 잠금 · “탈퇴를 처리하고 있어요…”'],
+        ['탈퇴 실패', '인라인 오류 “탈퇴를 마치지 못했어요” + 다시 시도'],
+        ['오프라인', '버튼 비활성 + “인터넷 연결이 필요해요”'],
+        ['완료', '“탈퇴가 완료됐어요” → S-07G 둘러보기/로그인으로']
+      ]
+    },
+
     'W-01': {
-      title: '네이티브 위젯 (Android Glance / iOS WidgetKit)',
+      title: 'Android Glance 홈 · 소형 2×2 & 중형 4×2',
       phase: 'Phase 2', phaseCls: 'p2',
       reqs: ['REQ-04', 'REQ-15', 'REQ-16', 'REQ-24', 'REQ-26'],
       extra: ['이슈 #5', 'PP-06 해결', 'OD-06'],
-      note: '앱을 열지 않고도 오늘 챙길 목표 1~2개·전체 달성률·최근 맥락형 리마인드를 보고, 탭하면 해당 보드·목표(S-03/S-04)로 바로 이동한다.',
+      note: 'Android 홈 화면의 중형 4×2(전체 달성률 · 집중 목표 1~2개 · 최근 리마인드)와 소형 2×2(진행 링 1개). 넉넉하고 균일한 16px 패딩·24px 라운드로 어떤 크기에서도 같은 리듬을 쓴다.',
       elements: [
-        '요약 JSON 저장·갱신 + 위젯 타임라인 새로고침: today_focus_goals(1~2개: 제목·진행률·색) · overall_progress_pct · recent_reminder · updated_at',
-        'Android: Kotlin + Jetpack Glance 홈 화면 위젯 (소 2×2 / 중 4×2 / 대 4×4) · 데이터 SharedPreferences',
-        'iOS: Swift + WidgetKit 홈(systemSmall/Medium/Large) + 잠금(accessoryCircular / accessoryRectangular / Inline) · App Groups UserDefaults',
-        '딥링크: 위젯 본체·전체 달성률 → /b/:boardId(S-03) · 오늘 집중 목표 → /b/:boardId?goal=:goalId(S-04 자동 오픈) · 최근 리마인드 → &reminder=:id(S-04)',
-        '상태: 보드 없음 “계획을 시작해 보세요” · 로그인 전 “로그인하고 내 계획 보기” · 오프라인/오래됨 “업데이트 지연 HH:MM” (24시간 이상 회색) · 잠금 좁음 1줄',
-        '접근성: 색만으로 완료/미완료를 구분하지 않음(체크 아이콘·% 텍스트 병행), 글자 크기 설정 반영',
-        '위젯 내 완료 체크(원탭)는 OS 지원 범위에서 선택 — Phase 2 구현 시 결정'
+        '4×2 중형: 보드 이름 · 전체 달성률 % · 프로그레스 바 · 오늘 집중 목표 1~2개(체크 아이콘·제목·미니 바·%) · 업데이트 시각',
+        '2×2 소형: 진행 링(42%) + 달성률 % + 보드 이름 축약 — 한 가지만 보여 주는 크기',
+        '모든 타일 공통 패딩 16px · 라운드 24px · 타이포 위계(10 / 9.5 / 8px)',
+        '요약 JSON: overall_progress_pct · today_focus_goals(1~2개: 제목·진행률·색) · recent_reminder · updated_at',
+        '딥링크: 본체·달성률 → /b/:boardId(S-03) · 집중 목표 → ?goal=:goalId(S-04 자동 오픈)',
+        '데이터 저장: SharedPreferences · 앱 변경/리마인드 수신 시 갱신',
+        '접근성: 색만으로 완료/미완료를 구분하지 않음(체크 아이콘·% 병행), 글자 크기 설정 반영'
       ],
       hidden: [
         '목표 전체 목록·메모·기한 → 위젯에 넣지 않음 (탭해서 S-03 / S-04)',
-        '알림 액션(할게요 / 미룰게요 / 완료!)은 리마인드 알림에서 주로 제공 (REQ-16)',
-        '위젯 설정(크기·표시 항목)은 S-06 위젯 섹션에서 안내만'
+        '최근 리마인드 문구는 4×2에서는 짧게 1줄만',
+        '위젯 설정(크기·표시 항목)은 S-06 위젯 섹션에서 안내',
+        '위젯 내 완료 체크(원탭)는 OS 지원 범위에서 선택 — Phase 2 구현 시 결정'
       ],
       states: [
-        ['정상', '달성률 바 + 집중 목표 1~2개 + 최근 리마인드'],
+        ['정상', '달성률 바 + 집중 목표 1~2개 + 업데이트 시각'],
+        ['보드 없음', '“계획을 시작해 보세요” + 앱 열기'],
+        ['로그인 전', '“로그인하고 내 계획 보기”'],
+        ['오프라인/오래됨', '마지막 요약 + “업데이트 지연 HH:MM” (24시간 이상 회색)'],
+        ['2×2 공간 좁음', '링 + % 만 남기고 보드 이름 생략']
+      ]
+    },
+
+    'W-02': {
+      title: 'Android Glance 홈 · 대형 4×4',
+      phase: 'Phase 2', phaseCls: 'p2',
+      reqs: ['REQ-04', 'REQ-15', 'REQ-16', 'REQ-17', 'REQ-24', 'REQ-26'],
+      extra: ['이슈 #5', 'OD-06', 'REQ-17 Should'],
+      note: '대형 4×4는 주간 루틴 체크(7일)와 8영역 미니 요약을 함께 담는다. W-01과 같은 16px 패딩 그리드·24px 라운드·타이포를 써서 크기만 달라지고 리듬은 같다.',
+      elements: [
+        '상단: 보드 이름 · 전체 달성률 42% · 프로그레스 바',
+        '이번 주 루틴: 목표 1개(“주 3회 운동하기”)와 7일 체크(월~일) + “3 / 7” 카운트',
+        '8영역 미니 요약: 4×2 그리드에 영역 이름·%·영역 색 미니 바(건강 60 · 커리어 30 · 재테크 10 · 독서 40 · 습관 20 · 관계 80 · 경험 0 · 휴식 50)',
+        '모든 섹션 사이 14px 간격 · 1px 구분선 · 내부 패딩 16px 유지',
+        '업데이트 시각 1줄 — 오래되면 “업데이트 지연 HH:MM”',
+        '딥링크: 본체 → S-03 · 루틴 칸 → S-04 자동 오픈 · 영역 요약 → S-03 집중 편집'
+      ],
+      hidden: [
+        '영역별 세부 목표 목록·메모는 넣지 않음 — 요약 수치만',
+        '주간 루틴은 1개 목표만 노출(2개 이상이면 “외 N개”)',
+        '위젯 크기·표시 항목 설정은 S-06에서 안내'
+      ],
+      states: [
+        ['정상', '달성률 + 주간 루틴 7일 + 8영역 요약'],
+        ['루틴 없음', '“이번 주 루틴을 추가해 보세요” 빈 칸 1줄'],
+        ['보드 없음', '“계획을 시작해 보세요” + 앱 열기'],
+        ['오프라인/오래됨', '마지막 요약 + “업데이트 지연 HH:MM” (24시간 이상 회색)'],
+        ['잠금/개인정보', '잠금 화면 설정에 따라 % · 제목을 가림']
+      ]
+    },
+
+    'W-03': {
+      title: 'iOS WidgetKit 홈 · 소형·중형',
+      phase: 'Phase 2', phaseCls: 'p2',
+      reqs: ['REQ-04', 'REQ-15', 'REQ-16', 'REQ-24', 'REQ-26'],
+      extra: ['이슈 #5', 'OD-06'],
+      note: 'iOS 홈 화면의 systemMedium(전체 달성률 · 집중 목표 1~2개)과 systemSmall(진행 링). W-01/02와 같은 패딩·라운드·타이포를 써서 Android와 iOS가 나란히 보여도 같은 제품처럼 읽힌다.',
+      elements: [
+        'systemMedium: 보드 이름 · 42% · 프로그레스 바 · 오늘 집중 목표 1~2개(체크 아이콘·제목·미니 바·%)',
+        'systemSmall: 진행 링(42%) + 달성률 % + 보드 이름 축약',
+        '공통 16px 패딩 · 24px 라운드 · 같은 타이포 위계',
+        '딥링크: 본체·달성률 → /b/:boardId(S-03) · 집중 목표 → S-04 자동 오픈',
+        '데이터: App Groups UserDefaults · WidgetKit 타임라인 새로고침',
+        '접근성: 색만으로 완료/미완료를 구분하지 않음, 글자 크기 설정 반영'
+      ],
+      hidden: [
+        '목표 전체 목록·메모·기한 → 위젯에 넣지 않음',
+        '최근 리마인드 문구는 systemLarge(후속)에서만',
+        '위젯 설정 안내는 S-06 위젯 섹션'
+      ],
+      states: [
+        ['정상', '달성률 바 + 집중 목표 1~2개(중형) / 링 + %(소형)'],
         ['보드 없음', '“계획을 시작해 보세요” + 앱 열기'],
         ['로그인 전', '“로그인하고 내 계획 보기”'],
         ['오프라인/오래됨', '마지막 요약 + “업데이트 지연 HH:MM”'],
-        ['잠금 화면 좁음', '1줄 (목표 1개 또는 달성률 %)']
+        ['소형 공간 좁음', '링 + %만 남기고 이름 생략']
+      ]
+    },
+
+    'W-04': {
+      title: 'iOS WidgetKit 잠금화면 · 직사각·원형',
+      phase: 'Phase 2', phaseCls: 'p2',
+      reqs: ['REQ-04', 'REQ-15', 'REQ-16', 'REQ-24'],
+      extra: ['이슈 #5', 'OD-06'],
+      note: 'iOS 잠금 화면의 accessoryRectangular(달성률 + 집중 목표 1개)와 accessoryCircular(달성률 링), accessoryInline(1줄). 최소한의 읽기 쉬운 타이포와 균일한 여백으로 잠금 화면에서도 시선이 한 번에 읽힌다.',
+      elements: [
+        'accessoryCircular: 진행 링 + 달성률 숫자(42) — 한 가지만',
+        'accessoryRectangular: “◐ 42% · 진행 중” + 앱 이름 + 집중 목표 1개(주 3회 운동하기 · 60%)',
+        'accessoryInline: “◐ 42% · 주 3회 운동하기 60%” 1줄',
+        '통일된 16px 바깥 여백 · 최소 타이포(11 / 9.5 / 8px) · 흰색 계열 고대비',
+        '딥링크: 원형 → S-03 · 직사각·인라인 → S-04 자동 오픈',
+        '데이터: App Groups UserDefaults · 타임라인 새로고침'
+      ],
+      hidden: [
+        '색 배경·이미지 없음 — 잠금 화면은 시스템이 그리는 단색/틴트 표면만',
+        '메모·기한·목표 목록은 넣지 않음',
+        '위젯 설정 안내는 S-06 위젯 섹션'
+      ],
+      states: [
+        ['정상', '원형 링 42 · 직사각 42% + 목표 1개 · 인라인 1줄'],
+        ['공간 좁음', '1줄 축약(달성률 % 또는 목표 1개만)'],
+        ['보드 없음', '“계획을 시작해 보세요”'],
+        ['로그인 전', '“로그인하고 내 계획 보기”'],
+        ['오래됨', '“업데이트 지연 HH:MM” · 24시간 이상 회색']
       ]
     }
   };
@@ -3023,6 +4081,9 @@
     var v = visible();
     screens.forEach(function (s) {
       s.el.hidden = !(filter === 'all' || s.tags.indexOf(filter) !== -1);
+    });
+    $$('.art-section').forEach(function (sec) {
+      sec.hidden = $$('.artboard', sec).every(function (el) { return el.hidden; });
     });
     syncFilterButtons();
     countLabel.textContent = v.length + '개 아트보드';
