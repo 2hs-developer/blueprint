@@ -12,7 +12,7 @@ Blueprint는 빈 칸을 손으로 채우는 대신 **AI와 대화하듯 계획�
 
 **[▶ Blueprint UI 프로토타입 열어 보기](https://pickle.com/m/IFAn7oDFSycTJL0ZqHTz0A)**
 
-브라우저(모바일·데스크톱)에서 바로 눌러 볼 수 있는 **읽기 전용 체험 링크**입니다. 홈 + 포맷 추천, 만다라트·로드맵·OKR·루틴 뷰 전환, 인쇄 포스터 미리보기, 라이트·다크 테마 토글을 확인할 수 있습니다. 실제 DB 저장·AI 연동 전 **프론트엔드 프로토타입**이며, 변경 사항은 서버에 저장되지 않습니다.
+브라우저(모바일·데스크톱)에서 바로 눌러 볼 수 있는 **읽기 전용 체험 링크**입니다. 현재 v3는 새 계획 입력 UX 비교를 위한 **A 스텝형 / B 대화형 / C 한 장 집중** 스위처와 보드의 만다라트·로드맵·OKR·루틴 포맷 전환, 라이트·다크 테마를 담은 **레이아웃 실험용 프론트엔드 프로토타입**입니다(실제 DB 저장·AI 연동 전, 변경은 저장되지 않음). 다중 보드·아카이브, 진행률 %·메모, 인쇄·공유, 위젯, MCP 설정 등 아직 프로토타입에 없는 기능은 [`docs/screen-spec.md`](docs/screen-spec.md)의 **프로토타입 v3 갭 표**를 참고하세요.
 
 ## 왜 Blueprint인가
 
@@ -77,6 +77,8 @@ blueprint/
 │   └── core/            # Goal Graph↔View 매핑, 9×9/3×3 매핑, 달성률 계산, 리마인드 규칙 (순수 로직)
 ├── docs/
 │   ├── 2027-mandalart-prd.md
+│   ├── requirements.md
+│   ├── screen-spec.md
 │   └── ideas-backlog.md
 ├── supabase/            # PostgreSQL + Auth + RLS + Edge Functions
 ├── CLAUDE.md            # AI 에이전트 작업 규칙
@@ -109,6 +111,8 @@ blueprint/
 | [`CLAUDE.md`](CLAUDE.md) | AI 에이전트 작업 규칙 — 확정 스택, Goal Graph ↔ View 원칙, 품질 기준, 최소 프롬프트 워크플로, Context Sync |
 | [`STATUS.md`](STATUS.md) | Pickle ↔ Claude Code 공유 현황 보드 — 현재 상태, 확정 결정, 다음 할 일, 핸드오프 로그 |
 | [`docs/2027-mandalart-prd.md`](docs/2027-mandalart-prd.md) | 제품 · 데이터 모델 · MCP 도구 · 리마인드 · 인쇄/내보내기 · 수익화 · 로드맵 단일 진실 소스(PRD) |
+| [`docs/requirements.md`](docs/requirements.md) | 사용자 관점 요구사항 명세서 v0.1 — 리뷰 불만 추적표, Must/Should/Later 요구사항 32건과 수용 기준, NFR, Open Decisions |
+| [`docs/screen-spec.md`](docs/screen-spec.md) | 화면 설계서 v0.1 — Core UX 원칙(한 화면에 할 일 하나), IA · 화면 흐름도, 화면별 명세(S-01~S-07 · W-01), 프로토타입 v3 갭 표 |
 | [`docs/ideas-backlog.md`](docs/ideas-backlog.md) | View · 인쇄 · MCP 코칭 · 비즈니스 확장(6) · 수익화 모델(5) 아이디어를 단계별로 보관하는 백로그 |
 | [`CHANGELOG.md`](CHANGELOG.md) | 프로젝트 초기(2027 만다라트 PRD)부터 현재 Blueprint까지의 변경 이력 |
 
@@ -122,6 +126,7 @@ Blueprint는 **2027 만다라트 기획서**에서 출발해 **AI 계획 OS**로
 - **2026-12-23 · AI 계획 OS 확장** — Goal Graph ↔ View 분리, 인쇄용 PDF/PNG · QR, 하이브리드 수익화 기반, `docs/ideas-backlog.md`, Issue #6 (`8e5841a`)
 - **2026-12-23 · 저장소 이름 변경 & 디자인 시스템 확정** — `mandalart-2027` → `blueprint`, 뉴트럴 화이트/차콜 + Blueprint Cobalt, System/Light/Dark (`65ce546`, `d64b4a5`)
 - **2026-12-23 · 문서 체계 정리** — `README.md` 전면 재작성, `CHANGELOG.md` 도입 (`2ccc56f`, `9c7543d`)
-- **2026-12-23 · 라이브 UI 프로토타입 공개 링크 & 저장소 공개 상태 반영** — `README.md`에 프로토타입 링크 추가, `STATUS.md`를 공개(Public) 기준으로 갱신 (이 커밋)
+- **2026-12-23 · 라이브 UI 프로토타입 공개 링크 & 저장소 공개 상태 반영** — `README.md`에 프로토타입 링크 추가, `STATUS.md`를 공개(Public) 기준으로 갱신 (`b14c9fa`)
+- **2026-12-23 · 요구사항 명세서·화면 설계서 v0.1** — `docs/requirements.md`(리뷰 불만→REQ 추적, 수용 기준) · `docs/screen-spec.md`(S-01~S-07·W-01, IA·흐름도, 프로토타입 v3 갭 표), 입력 UX는 B 제외·A/C 1차 후보로 기록 (이 커밋)
 
 **[전체 변경 이력 보기 (CHANGELOG.md)](CHANGELOG.md)**

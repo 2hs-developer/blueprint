@@ -4,6 +4,7 @@
 제품·데이터 모델·MCP 도구 명세의 **단일 진실 소스(Source of Truth)** 는
 [`docs/2027-mandalart-prd.md`](docs/2027-mandalart-prd.md)다. 작업 전 해당 이슈와 PRD의 관련 섹션을 반드시 읽어라.
 단계별 전체 아이디어 원천 목록은 [`docs/ideas-backlog.md`](docs/ideas-backlog.md)다.
+사용자 관점 요구사항·수용 기준은 [`docs/requirements.md`](docs/requirements.md), 화면 IA·흐름·화면별 명세는 [`docs/screen-spec.md`](docs/screen-spec.md)다.
 
 ## 이 프로젝트가 하는 일
 - **AI 계획 OS**: 사용자가 말로 자유롭게 계획을 이야기하면 AI가 **Goal Graph**(정규 목표 데이터)로 구조화하고, AI가 추천한 **포맷(View)** 으로 보여 주며, 진행률·맥락형 리마인드·홈·잠금화면 네이티브 위젯·아날로그 인쇄(고해상도 PDF/QR)까지 이어 주는 2027년 서비스.
@@ -34,6 +35,8 @@ blueprint/
 │   └── core/            # Goal Graph↔View 매핑, 9×9/3×3 매핑, 달성률 계산, 리마인드 규칙 (순수 로직)
 ├── docs/
 │   ├── 2027-mandalart-prd.md
+│   ├── requirements.md
+│   ├── screen-spec.md
 │   └── ideas-backlog.md
 └── supabase/            # SQL migrations (PostgreSQL + Auth + RLS + Edge Functions)
 ```
@@ -46,6 +49,7 @@ blueprint/
 - 새 View는 `ViewRenderer` 인터페이스(등록 지점)만 구현하면 붙는다. UI·서버에서 Goal Graph를 직접 중복 해석하지 않는다.
 
 ## 작업 규칙 (최소 프롬프트 워크플로)
+**구현 전 기준 확인**: [`docs/requirements.md`](docs/requirements.md)의 해당 `REQ-xx` 수용 기준과 [`docs/screen-spec.md`](docs/screen-spec.md)의 화면 명세(`S-xx`·`W-01`)를 먼저 확인한다. `Open Decisions`(OD-xx)로 남은 사항은 임의로 확정하지 말고, 기본값이 필요하면 이유를 남긴다.
 1. **이슈 먼저 읽기**: 이슈 번호가 주어지면(예: `#3 해 줘`) `gh issue view <N>`으로 본문을 읽는다. Scope 밖 구현은 하지 않되, Done criteria는 모두 충족한다.
 2. **질문은 최소화**: 사용자는 GitHub·개발 도구가 익숙하지 않다. 세부 사항은 합리적 기본값으로 정하고, 무엇을 왜 골랐는지 **짧은 한국어**로 알려준다. 되돌리기 어렵거나 비용·권한이 드는 결정(유료 API, 계정 생성, 배포)만 묻는다.
 3. **직접 로컬 검증**: 구현 후 `pnpm install` → `pnpm typecheck` → `pnpm test` → `pnpm build`(해당 패키지 범위)를 실행해 확인한다. 실패하면 고친 뒤 보고한다.
@@ -83,6 +87,9 @@ blueprint/
 ## 빠른 참조
 - 현황 보드: `STATUS.md`
 - PRD: `docs/2027-mandalart-prd.md`
+- 요구사항 명세서: `docs/requirements.md`
+- 화면 설계서: `docs/screen-spec.md`
+- 구현 전 확인: `docs/requirements.md`의 REQ 수용 기준 · `docs/screen-spec.md`의 화면 명세(S-01~S-07·W-01)
 - 아이디어 백로그: `docs/ideas-backlog.md`
 - 변경 이력: `CHANGELOG.md`
 - 이슈 목록: `gh issue list`

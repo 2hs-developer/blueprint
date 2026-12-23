@@ -11,6 +11,8 @@ _최종 갱신: 2026-12-23 (Pickle)_
 - 저장소: `2hs-developer/blueprint` (**공개/Public** — 친구 공유를 위해 의도적으로 공개 전환됨), 기본 브랜치 `main`. (2026-12-23 `mandalart-2027` → `blueprint`로 이름 변경)
 - 준비된 것:
   - `docs/2027-mandalart-prd.md` — PRD를 **AI 계획 OS**로 확장(Goal Graph ↔ View 분리, 인쇄/내보내기, 하이브리드 수익화, MCP Phase 2 후보, 새 로드맵)
+  - `docs/requirements.md` — **사용자 관점 요구사항 명세서 v0.1 초안**(Claude Code 교차 검토·사용자 확정 대기): 기존 앱 리뷰 불만 `PP-01`~`PP-12` → `REQ-xx` 추적표, Must(Phase 1) 14 · Should(Phase 2) 12 · Later 6 요구사항과 수용 기준, NFR 10건, Open Decisions 9건(OD-01~OD-09)
+  - `docs/screen-spec.md` — **화면 설계서 v0.1 초안**: Core UX 원칙(한 화면에 할 일 하나 / 점진적 공개), IA·라우트, ASCII 화면 흐름도, 화면별 명세 `S-01`~`S-07` + `W-01`, 프로토타입 v3 갭 표
   - `docs/ideas-backlog.md` — View·인쇄·MCP 코칭·비즈니스 확장(6)·수익화 모델(5) 아이디어를 단계별로 전부 보관
   - `README.md` — Blueprint 기준 정규 소개(핵심 기능·아키텍처·빠른 시작·문서 링크·변경 이력 요약)
   - `CHANGELOG.md` — 프로젝트 초기부터 현재까지의 변경 이력(Keep a Changelog 형식)
@@ -22,6 +24,7 @@ _최종 갱신: 2026-12-23 (Pickle)_
 
 ## 확정된 결정 사항
 - **제품 비전**: 만다라트 전용 앱 → **AI 계획 OS**. 자유 대화 → AI가 **Goal Graph**로 구조화 → 추천 포맷(View)으로 렌더링 → 리마인드·위젯·인쇄까지 연결. 만다라트(9×9)는 **첫 번째 플래그십 View**.
+- **UX 원칙(핵심 확정 · 입력 UX는 후보)**: 핵심 원칙은 **"한 화면에 할 일 하나 / 점진적 공개"**. Prototype v3 피드백에서 **B(순수 AI 챗봇형)는 제외**("그냥 AI 챗봇 같아서 별로"), **A(스텝형)·C(한 장 집중 미니멀 캔버스)는 확정안이 아니라 B보다 나은 1차 후보**(개선·신규 대안 여지 있음 — 최종 입력 UX는 미확정, `requirements.md` OD-01). 리뷰 불만 기능(다중 보드·아카이브, 진행률 %·메모, 일정·습관, 위젯, 테마, 공유, 최소 권한)은 최소주의를 이유로 빼지 않고 요구사항·화면 명세에 추적한다.
 - **데이터 아키텍처**: **Goal Graph(canonical: `goal_nodes`, `goal_relations`) ↔ View(렌더링 렌즈: `board_views`)** 분리. View 전환·추가는 `board_views` 행 추가/선택만으로 하며 Goal Graph 데이터는 이전·복제하지 않는다. `boards`/`cells`는 만다라트 View #1의 호환·투영 레이어(`cells.goal_node_id`).
 - **아날로그 인쇄/내보내기**(Phase 2, #6): 고해상도 PDF/PNG 프리셋(A4/A3/포스터/다이어리 내지/폰·태블릿 월페이퍼), 라이브 진행 페이지로 연결되는 QR(만료·철회 가능 읽기 전용 토큰), 시즌/연말 결산 포스터("진행률 도장 찍힌 결산 포스터") 초안.
 - **UI 디자인 시스템 & 테마**: 중립 캔버스 우선(라이트 `#F6F7F9`/`#FFFFFF`, 다크 `#0F1115`/`#171A21`, Linear·Notion·Toss 스타일 — 풀스크린 블루 테마 아님). Blueprint Cobalt(`#2B59FF` 라이트 / `#6E8FFF` 다크)는 활성 상태·주요 액션·진행률 바에만 절제 사용. 청사진 블루(cyanotype)는 인쇄/내보내기 포스터의 선택 테마로만 허용(#6). 테마 모드는 **시스템 따름 기본** + 앱·웹 설정에서 라이트/다크/시스템 수동 선택(다크 모드 완성도 우선). PRD §2.1.
@@ -46,6 +49,8 @@ _최종 갱신: 2026-12-23 (Pickle)_
 ## 미해결 / 확인 필요
 - ⚠️ **공개 저장소 보안 주의(Claude Code 필독)**: 저장소가 `공개(Public)`이므로 `.env` / API 키 / 토큰 / Supabase service role key 등 비밀값을 **절대 커밋하지 말 것**. Issue #1 착수 시 **가장 먼저 `.gitignore`에 `.env*`·키 파일·시크릿을 등록**하고, 예제 값은 `.env.example`에 플레이스홀더로만 둘 것. 커밋 전 `git diff --cached`로 시크릿 포함 여부를 확인할 것.
 - Issue #1을 막는 항목 없음.
+- `docs/requirements.md`·`docs/screen-spec.md`는 **초안 v0.1** — Claude Code 정밀 교차 검토 + 사용자 lock-in 필요(OD-09). 미확정 결정: OD-01 최종 입력 UX(A/C/절충), OD-02 무료·유료 경계, OD-03 결제 수단, OD-04 인쇄 실물 규격, OD-05 로그인 수단, OD-06 위젯 구성, OD-07 습관 반복 스키마, OD-08 캘린더 연동 범위.
+- Prototype v3는 A/B/C 입력 UX 비교용이라 리뷰 불만 기능 상당수가 미반영 — 반영/미반영 현황은 `screen-spec.md` §6 갭 표 참고. 실제 구현 기준은 `requirements.md`·`screen-spec.md`다.
 - Windows 11에서는 iOS 위젯 로컬 빌드가 불가 → Phase 2(#5)에서 **EAS Build(클라우드 빌드)** 또는 Mac 환경이 필요한지 확인 필요.
 - Issue #1 착수는 사용자가 PC 개발 환경 세팅을 마치는지에 달려 있음(아직 클론 전).
 - 인쇄 프리셋 실물 규격(다이어리 내지 바인더 종류, POD 포스터 최종 사이즈·용지)과 결제 수단(PG/앱스토어 IAP)은 Phase 2(#6) 착수 시 확정 필요.
@@ -63,7 +68,8 @@ _아직 Claude Code 작업 이력이 없어 교차 검토 항목 없음. Claude 
 ## 최근 핸드오프 로그
 | 날짜 | 작성자 | 내용 | 관련 커밋·이슈 |
 | --- | --- | --- | --- |
-| 2026-12-23 | Pickle | 라이브 UI 프로토타입 링크(`https://pickle.com/m/IFAn7oDFSycTJL0ZqHTz0A`)를 `README.md`에 추가, 저장소 공개(Public) 상태를 `STATUS.md`에 반영하고 `.gitignore`/시크릿 금지 주의 추가 | 이 커밋 |
+| 2026-12-23 | Pickle | `docs/requirements.md`·`docs/screen-spec.md` 초안 v0.1 작성(리뷰 불만→REQ 추적, Must/Should/Later 32건, IA·흐름도·S-01~S-07·W-01 명세, 프로토타입 v3 갭 표) / README·CLAUDE·STATUS·CHANGELOG 연결, 입력 UX는 "B 제외 · A/C는 1차 후보(미확정)"로 기록 | 이 커밋 |
+| 2026-12-23 | Pickle | 라이브 UI 프로토타입 링크(`https://pickle.com/m/IFAn7oDFSycTJL0ZqHTz0A`)를 `README.md`에 추가, 저장소 공개(Public) 상태를 `STATUS.md`에 반영하고 `.gitignore`/시크릿 금지 주의 추가 | `b14c9fa` |
 | 2026-12-23 | Pickle | `README.md`를 현재 Blueprint 기준 정규 소개로 전면 재작성, `CHANGELOG.md` 신규 도입, `CLAUDE.md` 빠른 참조·Context Sync에 변경 이력 기록 규칙 추가 | 이 커밋 |
 | 2026-12-23 | Pickle | UI 디자인 시스템·테마 원칙 확정(중립 캔버스 + Blueprint Cobalt 절제, 청사진 블루는 인쇄 포스터 한정, 테마 모드 System/Light/Dark) — PRD §2.1 추가, #4 수용 기준 반영 | 이 커밋 · #4 |
 | 2026-12-23 | Pickle | 저장소 이름 변경 반영: `2hs-developer/mandalart-2027` → `2hs-developer/blueprint` (로컬 remote URL·문서 참조 동기화, PRD 파일명 `docs/2027-mandalart-prd.md`는 이슈 링크 유지를 위해 유지) | 이 커밋 |
