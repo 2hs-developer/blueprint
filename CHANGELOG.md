@@ -6,6 +6,14 @@ Blueprint의 주요 변경 사항을 최신순으로 기록합니다.
 
 ## [Unreleased]
 
+### 2026-12-23 — 모노레포 뼈대 · `shared-types` · `core` (Issue #1)
+
+#### Added
+- **모노레포**: pnpm workspaces + Turborepo, TypeScript `strict`, ESLint · Prettier · Vitest, `.gitignore`(비밀값 우선) · `.env.example`. `pnpm check` 한 번으로 타입 검사 · 테스트 · 빌드를 돌린다.
+- **`packages/shared-types`**: 12개 테이블(`goal_nodes` · `goal_relations` · `board_views` · `boards` · `cells` · `progress_logs` · `reminders` · `mcp_tokens` · `profiles` · `print_exports` · `entitlements` · `share_tokens`)의 Zod 스키마와 타입, MCP 도구 7종의 입력 스키마, 만다라트 상수(73 = 1 + 8 + 64).
+- **`packages/core`**: 9×9 ↔ 3×3 좌표 변환, Goal Graph → 만다라트 73칸 투영(빈 칸 포함), 진행률 · 달성률 계산(PRD §4.4), 진행 기록 · 방치 판정 도우미, View 등록 지점(만다라트 = View #1)과 Goal Graph를 건드리지 않는 View 전환 도우미. 단위 테스트 49개.
+- **앱 뼈대**: `apps/web`(Next.js App Router) · `apps/mobile`(Expo) · `apps/mcp-server`(`GET /health`) — 모두 두 공용 패키지를 가져다 쓴다.
+
 ### 2026-12-23 — 요구사항 **v0.4** — Claude Code 교차 검토 반영 · 사용자 의도 문서 도입
 
 #### Added

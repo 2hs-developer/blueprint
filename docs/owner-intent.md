@@ -60,6 +60,10 @@ _최종 갱신: 2026-12-23 (Claude Code)_
 
 | 날짜 | ID | 결정 | 이유 | 버린 선택지 | 정한 사람 | 반영된 곳 |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-23 | D-18 | "이번 주/이번 달에 방치됐다"의 기준은 마지막 진행 기록 뒤 7일/30일 | `get_stale_or_focus_goals`의 `timeframe`(week/month)에 맞춘 단순한 기본값. 값 하나만 바꾸면 된다 | — | AI (Claude Code) | `packages/core` `progress/logs.ts` |
+| 2026-12-23 | D-17 | 만다라트 칸 배치(어느 칸에 놓이는지)는 `board_views.config.placements`에 두고, 73칸에 안 들어가는 목표(9번째 형제 · 4단계 이하)는 지우지 않고 "넘침" 목록으로 알려 준다. 하위 목표가 8개를 넘는 목표는 하위 개수로 나눈다 | Goal Graph에는 화면 좌표를 두지 않는다는 원칙. 다른 View에서 만든 목표가 만다라트에서 조용히 사라지면 안 된다 | `goal_nodes.position_index`를 칸 좌표로 사용 | AI (Claude Code) | `packages/core` `mandalart/projection.ts`, `shared-types` `MandalartViewConfigSchema` |
+| 2026-12-23 | D-16 | 진행률 100%인 목표의 상태를 "진행 중"으로 바꾸면 99%가 된다. 상태와 % 를 함께 보냈는데 서로 어긋나면 "완료"·"시작 전" 상태가 이긴다 | PRD §4.4의 "완료 ⇔ 100%"를 지키려면 둘 중 하나가 양보해야 한다. 완료를 푼 사람의 뜻은 "아직 덜 됐다"이다 | 0%로 되돌림 / 요청 거부 | AI (Claude Code) | `packages/core` `progress/rules.ts` |
+| 2026-12-23 | D-15 | TypeScript는 6.0.x로 고정(최신은 7.x). 모바일의 React Native 버전은 Expo가 고른 것을 쓴다 | 코드 검사 도구(typescript-eslint)가 아직 7.x를 지원하지 않는다. 지원하면 올린다 | TypeScript 7.x | AI (Claude Code) | 루트 `package.json` |
 | 2026-12-23 | D-14 | 빠져 있던 요구사항을 이슈로 만듦: #9 오프라인 동기화(REQ-26), #10 습관(REQ-17), #11 캘린더(REQ-18), #12 회원탈퇴(REQ-33) | 요구사항에만 있고 이슈가 없으면 잊힌다 (I-07) | — | AI 추천 · 사용자 승인 | 이슈 #9~#12 |
 | 2026-12-23 | D-12 | 문서 버전 표기와 `CLAUDE.md`의 옛 화면 ID를 정리 | 단순 불일치 | — | AI (Claude Code) | `requirements.md`, `screen-spec.md`, `CLAUDE.md` |
 | 2026-12-23 | D-11 | REQ-02에 보드 이름 변경·복제·삭제를 추가하고, 회원탈퇴 요구사항 REQ-33을 새로 추가 | 화면 설계서에는 있는데 요구사항에서 빠져 있었다. 회원탈퇴는 Apple 심사 요건이다 | — | AI (Claude Code) | `requirements.md` |

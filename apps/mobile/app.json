@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "Blueprint",
+    "slug": "blueprint",
+    "version": "0.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "scheme": "blueprint",
+    "plugins": ["expo-status-bar"]
+  }
+}

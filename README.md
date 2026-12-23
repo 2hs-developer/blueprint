@@ -116,6 +116,30 @@ blueprint/
    Claude Code가 `gh issue view 1`로 이슈를 읽고, PRD · 작업 규칙에 따라 구현 · 검증 · 보고까지 진행합니다.
 5. 이슈 목록은 `gh issue list`, 상세는 `gh issue view <N>`으로 확인합니다.
 
+## 로컬 실행 · 검증
+
+저장소 폴더에서 실행합니다(Node.js 24 이상 · pnpm 12).
+
+```powershell
+pnpm install
+```
+
+```powershell
+pnpm check
+```
+
+`pnpm check`는 전체 패키지의 타입 검사 · 단위 테스트 · 빌드를 한 번에 돌립니다(`turbo run typecheck test build`).
+
+| 명령 | 하는 일 |
+| --- | --- |
+| `pnpm typecheck` / `pnpm test` / `pnpm build` / `pnpm lint` | 전체 패키지에 각각 실행 |
+| `pnpm format` | Prettier로 코드 정리 |
+| `pnpm --filter @blueprint/web dev` | 웹 개발 서버 (http://localhost:3000) |
+| `pnpm --filter @blueprint/mcp-server build` 후 `pnpm --filter @blueprint/mcp-server start` | MCP 서버 뼈대 (http://localhost:8787/health) |
+| `pnpm --filter @blueprint/mobile start` | Expo 개발 서버 (휴대폰의 Expo Go 앱으로 확인) |
+
+비밀값은 `.env.example`을 복사한 `.env`에만 두며, `.env`는 커밋되지 않습니다.
+
 ## 문서
 
 | 문서 | 내용 |

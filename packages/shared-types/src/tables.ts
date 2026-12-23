@@ -1,0 +1,267 @@
+import { z } from 'zod';
+import { PROGRESS_MAX, PROGRESS_MIN } from './constants.js';
+import {
+  EntitlementSourceSchema,
+  EntitlementStatusSchema,
+  EntitlementTierSchema,
+  ExportPresetSchema,
+  ExportTypeSchema,
+  GoalLevelSchema,
+  GoalPeriodSchema,
+  GoalRelationTypeSchema,
+  GoalStatusSchema,
+  PlanningStyleSchema,
+  PrintExportStatusSchema,
+  ProfileRoleSchema,
+  ProgressSourceSchema,
+  ReminderCadenceSchema,
+  ReminderStatusSchema,
+  ReviewCadenceSchema,
+  ThemeModeSchema,
+  UpdatedBySchema,
+  ViewTypeSchema,
+} from './enums.js';
+
+// ---------------------------------------------------------------------------
+// Primitives
+// ---------------------------------------------------------------------------
+
+/** Row ids are UUIDs so rows can be created on a device before syncing (REQ-26). */
+export const IdSchema = z.uuid();
+export type Id = z.infer<typeof IdSchema>;
+
+/** ISO 8601 timestamp with offset, as returned by PostgreSQL `timestamptz`. */
+export const TimestampSchema = z.iso.datetime({ offset: true });
+
+/** Calendar date `YYYY-MM-DD` (PostgreSQL `date`). */
+export const DateOnlySchema = z.iso.date();
+
+export const ProgressPctSchema = z.number().int().min(PROGRESS_MIN).max(PROGRESS_MAX);
+
+/** View coordinate inside a 3x3 block (row-major, 0..8). */
+export const PositionIndexSchema = z.number().int().min(0).max(8);
+
+/** `#RRGGBB` color. */
+export const HexColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+
+export const TitleSchema = z.string().trim().min(1).max(200);
+export const MemoSchema = z.string().max(5000);
+
+// ---------------------------------------------------------------------------
+// Phase 1 — Goal Graph (canonical, view independent)
+// ---------------------------------------------------------------------------
+
+/** `goal_nodes` — the canonical goal. No view coordinates live here. */
+export const GoalNodeSchema = z.object({
+  id: IdSchema,
+  user_id: IdSchema,
+  board_id: IdSchema,
+  parent_goal_id: IdSchema.nullable(),
+  level: GoalLevelSchema,
+  title: TitleSchema,
+  memo: MemoSchema.nullable(),
+  status: GoalStatusSchema,
+  progress_pct: ProgressPctSchema,
+  target_date: DateOnlySchema.nullable(),
+  period: GoalPeriodSchema.nullable(),
+  color: HexColorSchema.nullable(),
+  /** Ordering hint among siblings. Not a view coordinate. */
+  position_index: z.number().int().min(0),
+  created_at: TimestampSchema,
+  updated_at: TimestampSchema,
+  updated_by: UpdatedBySchema,
+});
+export type GoalNode = z.infer<typeof GoalNodeSchema>;
+
+/** `goal_relations` — semantic links between goals. */
+export const GoalRelationSchema = z.object({
+  id: IdSchema,
+  user_id: IdSchema,
+  board_id: IdSchema,
+  source_goal_id: IdSchema,
+  target_goal_id: IdSchema,
+  relation_type: GoalRelationTypeSchema,
+  created_at: TimestampSchema,
+});
+export type GoalRelation = z.infer<typeof GoalRelationSchema>;
+
+/** View specific layout settings. Each view type validates its own shape. */
+export const ViewConfigSchema = z.record(z.string(), z.unknown());
+export type ViewConfig = z.infer<typeof ViewConfigSchema>;
+
+/**
+ * Mandalart layout: which 3x3 slot (0..8, never the center 4) a goal sits in
+ * among its siblings. Goals without a placement fill the remaining slots in
+ * sibling order.
+ */
+export const MandalartViewConfigSchema = z.object({
+  placements: z.record(IdSchema, PositionIndexSchema).optional(),
+});
+export type MandalartViewConfig = z.infer<typeof MandalartViewConfigSchema>;
+
+/** `board_views` — a rendering lens over the Goal Graph. Owns no goal data. */
+export const BoardViewSchema = z.object({
+  id: IdSchema,
+  board_id: IdSchema,
+  user_id: IdSchema,
+  view_type: ViewTypeSchema,
+  title: z.string().trim().min(1).max(100),
+  is_default: z.boolean(),
+  config: ViewConfigSchema,
+  created_at: TimestampSchema,
+  updated_at: TimestampSchema,
+});
+export type BoardView = z.infer<typeof BoardViewSchema>;
+
+// ---------------------------------------------------------------------------
+// Phase 1 — containers, mandalart projection, logs
+// ---------------------------------------------------------------------------
+
+/** `boards` — plan container (year, archive). */
+export const BoardSchema = z.object({
+  id: IdSchema,
+  user_id: IdSchema,
+  title: TitleSchema,
+  year: z.number().int().min(2000).max(2100),
+  period_start: DateOnlySchema.nullable(),
+  period_end: DateOnlySchema.nullable(),
+  theme_color: HexColorSchema.nullable(),
+  is_archived: z.boolean(),
+  created_at: TimestampSchema,
+});
+export type Board = z.infer<typeof BoardSchema>;
+
+/**
+ * `cells` — mandalart View #1 projection of the Goal Graph.
+ * Values mirror `goal_nodes`; `goal_nodes` stays the source of truth.
+ * Empty squares have no row.
+ */
+export const CellSchema = z.object({
+  id: IdSchema,
+  board_id: IdSchema,
+  goal_node_id: IdSchema,
+  level: GoalLevelSchema,
+  parent_cell_id: IdSchema.nullable(),
+  position_index: PositionIndexSchema,
+  title: TitleSchema,
+  memo: MemoSchema.nullable(),
+  color: HexColorSchema.nullable(),
+  status: GoalStatusSchema,
+  progress_pct: ProgressPctSchema,
+  target_date: DateOnlySchema.nullable(),
+  updated_at: TimestampSchema,
+  updated_by: UpdatedBySchema,
+});
+export type Cell = z.infer<typeof CellSchema>;
+
+/** `progress_logs` — history of direct progress changes, keyed by goal. */
+export const ProgressLogSchema = z.object({
+  id: IdSchema,
+  cell_id: IdSchema.nullable(),
+  goal_node_id: IdSchema,
+  delta_note: z.string().max(2000).nullable(),
+  previous_pct: ProgressPctSchema,
+  new_pct: ProgressPctSchema,
+  source: ProgressSourceSchema,
+  logged_at: TimestampSchema,
+});
+export type ProgressLog = z.infer<typeof ProgressLogSchema>;
+
+/** `reminders` — contextual reminders. */
+export const ReminderSchema = z.object({
+  id: IdSchema,
+  user_id: IdSchema,
+  board_id: IdSchema,
+  cell_id: IdSchema.nullable(),
+  goal_node_id: IdSchema.nullable(),
+  cadence: ReminderCadenceSchema,
+  message: z.string().trim().min(1).max(1000),
+  reason_context: z.string().max(2000).nullable(),
+  scheduled_for: TimestampSchema,
+  status: ReminderStatusSchema,
+});
+export type Reminder = z.infer<typeof ReminderSchema>;
+
+/** `mcp_tokens` — only the hash is stored; the raw token is shown once. */
+export const McpTokenSchema = z.object({
+  id: IdSchema,
+  user_id: IdSchema,
+  label: z.string().trim().min(1).max(100),
+  token_hash: z.string().min(1),
+  scopes: z.array(z.string().min(1)),
+  last_used_at: TimestampSchema.nullable(),
+  created_at: TimestampSchema,
+});
+export type McpToken = z.infer<typeof McpTokenSchema>;
+
+/** `profiles` — onboarding answers (S-08) and theme mode. No sensitive data. */
+export const ProfileSchema = z.object({
+  user_id: IdSchema,
+  role: ProfileRoleSchema,
+  planning_style: PlanningStyleSchema,
+  review_cadence: ReviewCadenceSchema,
+  theme_mode: ThemeModeSchema,
+  onboarded_at: TimestampSchema.nullable(),
+  created_at: TimestampSchema,
+  updated_at: TimestampSchema,
+});
+export type Profile = z.infer<typeof ProfileSchema>;
+
+/** Values saved when the user skips onboarding (screen-spec S-08). */
+export const DEFAULT_PROFILE = {
+  role: 'employee',
+  planning_style: 'step_by_step',
+  review_cadence: 'weekly',
+  theme_mode: 'system',
+} as const satisfies Pick<Profile, 'role' | 'planning_style' | 'review_cadence' | 'theme_mode'>;
+
+// ---------------------------------------------------------------------------
+// Phase 2 placeholders — schema only, features are not active in Phase 1
+// ---------------------------------------------------------------------------
+
+/** `print_exports` — print/export jobs. */
+export const PrintExportSchema = z.object({
+  id: IdSchema,
+  user_id: IdSchema,
+  board_id: IdSchema,
+  view_id: IdSchema.nullable(),
+  export_type: ExportTypeSchema,
+  preset: ExportPresetSchema,
+  include_qr: z.boolean(),
+  qr_target_url: z.url().nullable(),
+  status: PrintExportStatusSchema,
+  storage_path: z.string().nullable(),
+  entitlement_id: IdSchema.nullable(),
+  created_at: TimestampSchema,
+  expires_at: TimestampSchema.nullable(),
+});
+export type PrintExport = z.infer<typeof PrintExportSchema>;
+
+/** `entitlements` — lightweight access rights. Decided on the server only. */
+export const EntitlementSchema = z.object({
+  id: IdSchema,
+  user_id: IdSchema,
+  tier: EntitlementTierSchema,
+  feature_key: z.string().min(1).nullable(),
+  feature_flags: z.record(z.string(), z.boolean()).nullable(),
+  source: EntitlementSourceSchema,
+  status: EntitlementStatusSchema,
+  valid_from: TimestampSchema,
+  valid_until: TimestampSchema.nullable(),
+  metadata: z.record(z.string(), z.unknown()).nullable(),
+  created_at: TimestampSchema,
+});
+export type Entitlement = z.infer<typeof EntitlementSchema>;
+
+/** `share_tokens` — read-only share links and QR targets (`/share/:token`). */
+export const ShareTokenSchema = z.object({
+  id: IdSchema,
+  user_id: IdSchema,
+  board_id: IdSchema,
+  view_id: IdSchema.nullable(),
+  token_hash: z.string().min(1),
+  expires_at: TimestampSchema.nullable(),
+  revoked_at: TimestampSchema.nullable(),
+  created_at: TimestampSchema,
+});
+export type ShareToken = z.infer<typeof ShareTokenSchema>;

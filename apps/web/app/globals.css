@@ -1,0 +1,69 @@
+/* Neutral canvas + Blueprint Cobalt (PRD 2.1). Theme follows the system by default. */
+:root {
+  color-scheme: light dark;
+  --canvas: #f6f7f9;
+  --surface: #ffffff;
+  --text: #14161a;
+  --text-muted: #5b6270;
+  --border: #e3e6eb;
+  --cobalt: #2b59ff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #0f1115;
+    --surface: #171a21;
+    --text: #f2f4f8;
+    --text-muted: #9aa3b2;
+    --border: #262b36;
+    --cobalt: #6e8fff;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--text);
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    'Apple SD Gothic Neo',
+    'Malgun Gothic',
+    sans-serif;
+  line-height: 1.5;
+}
+
+main {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 48px 20px;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.bar > span {
+  display: block;
+  height: 100%;
+  background: var(--cobalt);
+}
