@@ -117,10 +117,6 @@ describe('row level security: users are isolated', () => {
          values ($1, $2, $3, $4, 'blocks')`,
         [OTHER_USER, board.id, cells[0]!.goal_node_id, cells[1]!.goal_node_id],
       ],
-      [
-        `insert into public.mcp_tokens (user_id, label, token_hash) values ($1, 'x', 'h')`,
-        [DEMO_USER],
-      ],
       [`insert into public.profiles (user_id) values ($1)`, [DEMO_USER]],
     ];
     for (const [sql, params] of attempts) {
@@ -178,6 +174,7 @@ describe('writes go through the functions only', () => {
       `delete from public.print_exports`,
       `update public.share_tokens set revoked_at = null`,
       `update public.mcp_tokens set token_hash = 'mine'`,
+      `insert into public.mcp_tokens (user_id, label, token_hash) values ('${DEMO_USER}', 'x', 'h')`,
     ];
     for (const sql of attempts) {
       await expect(

@@ -9,6 +9,7 @@ export default tseslint.config(
       '**/.next/**',
       '**/.expo/**',
       '**/.turbo/**',
+      '**/.vercel/**',
       '**/next-env.d.ts',
       'docs/**',
     ],
@@ -22,7 +23,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['apps/mcp-server/**/*.ts'],
+    files: ['apps/mcp-server/**/*.{ts,mjs}'],
     languageOptions: { globals: { process: 'readonly', console: 'readonly', fetch: 'readonly' } },
   },
 );

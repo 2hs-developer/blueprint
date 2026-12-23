@@ -12,5 +12,8 @@
     "@blueprint/core": "workspace:*",
     "@blueprint/shared-types": "workspace:*",
     "@electric-sql/pglite": "^0.6.4"
+  },
+  "exports": {
+    "./testing": "./tests/helpers.ts"
   }
 }

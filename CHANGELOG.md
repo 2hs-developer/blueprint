@@ -6,6 +6,17 @@ Blueprint의 주요 변경 사항을 최신순으로 기록합니다.
 
 ## [Unreleased]
 
+### 2026-12-23 — Remote MCP 서버 (Issue #3) · 사전 준비
+
+#### Added
+- **`apps/mcp-server`**: Streamable HTTP MCP 서버(`/mcp`, `/health`), Bearer 토큰 인증, 도구 7종. Vercel에 배포(`https://blueprint-mcp.vercel.app`).
+- **`supabase/migrations/…_mcp_functions.sql`**: 서버 전용 `mcp_*` 함수, 토큰 발급 함수 `create_mcp_token`(원문은 한 번만 반환, 해시만 저장), 토큰 권한 `read`·`write`.
+- `packages/core`: 집중할 목표를 고르는 `pickFocusGoals`.
+- 실제 Supabase 프로젝트 연결과 마이그레이션 적용.
+
+#### Changed
+- 확정: 계획 입력은 A 스텝형(OD-01), 로그인은 이메일(OD-05), 호스팅은 Vercel, 앱 내 AI는 Gemini 무료 등급으로 시작(OD-11).
+
 ### 2026-12-23 — Supabase 스키마 · RLS · 쓰기 함수 (Issue #2)
 
 #### Added

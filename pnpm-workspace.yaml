@@ -2,3 +2,7 @@ packages:
   - apps/*
   - packages/*
   - supabase
+
+# esbuild works without its install script (it only re-checks the binary).
+allowBuilds:
+  esbuild: false

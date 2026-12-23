@@ -6,13 +6,23 @@
   "main": "./dist/index.js",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "start": "node dist/index.js",
+    "start": "node --env-file-if-exists=../../.env dist/index.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "token": "node --env-file-if-exists=../../.env scripts/issue-test-token.mjs",
+    "build:vercel": "node scripts/build-vercel.mjs"
   },
   "dependencies": {
     "@blueprint/core": "workspace:*",
-    "@blueprint/shared-types": "workspace:*"
+    "@blueprint/shared-types": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@supabase/supabase-js": "^2.121.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@blueprint/supabase": "workspace:*",
+    "@electric-sql/pglite": "^0.6.4",
+    "esbuild": "^0.28.2"
   }
 }
