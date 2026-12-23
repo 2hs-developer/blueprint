@@ -6,6 +6,23 @@ Blueprint의 주요 변경 사항을 최신순으로 기록합니다.
 
 ## [Unreleased]
 
+### 2026-12-23 — 시안 보드 `docs/mockups/index.html` **v0.3** — 브랜드 자산 저장 · “Blueprint와 함께” 카피 · `05 브랜드·심볼 적용 ver`(B-01~B-04)
+
+#### Added
+- **브랜드 자산 `docs/assets/`** — 사용자가 고른 **로고마크 1번**(`docs/assets/blueprint-logo-mark.png`, 1024px)과 **종이 마스코트 3번**(`docs/assets/blueprint-mascot.png`, 1024px)을 저장(`downloads/bp-mark-1-geo.png` · `downloads/bp-mark-3-mascot.png` 원본과 sha256 동일).
+- **시안 보드 `05 브랜드 · 심볼 적용 ver`** — 기존 19개 아트보드 구성은 그대로 두고 로고마크·마스코트를 적용한 비교 시안 4개를 추가(총 **23개 아트보드 / 5개 섹션**, 필터 필 `브랜드`):
+  - `B-01` 브랜드 키트 & 앱 아이콘 — 로고마크 라이트·다크·라운드 앱 아이콘 미리보기, 마스코트, 워드마크 “Blueprint”, 태그라인 “생각을 구조로, 목표를 실행으로 — Blueprint와 함께”, 색 토큰(Cobalt·Ink·Canvas·Surface)
+  - `B-02` `S-07L` 로그인 (심볼 적용 ver) — 상단 로고마크 앱 아이콘 타일 + “Blueprint와 함께 이어가는 계획” 카피, 기존 로그인 구성 유지
+  - `B-03` `S-08` 온보딩 1/3 (마스코트 적용 ver) — 종이 마스코트 원형 아바타 + 말풍선 위로 “지금 주로 어떤 일을 하세요?” + 역할 카드 5개
+  - `B-04` `S-01` 빈 상태 · 리마인드 (마스코트 적용 ver) — 마스코트 빈 상태 + “첫 청사진을 그려 볼까요?” + `＋ 새 계획` CTA + Blueprint 리마인드 토스트
+- 시안 보드 흐름 스트립에 `브랜드` 그룹(B-01~B-04) 추가, 아트보드별 명세 드로어 항목(B-01~B-04) 등록.
+
+#### Changed
+- **“AI와 함께” → “Blueprint와 함께”** — 히어로·온보딩 카피를 브랜드 우선으로 전환(`S-07L` 태그라인·캡션·명세, README 태그라인·소개, `docs/screen-spec.md` UX-06·`S-07L`, `docs/requirements.md` REQ-12 ⑥·NFR-04).
+- **시안 보드 버전 문자열 v0.3** (타이틀·툴바·캔버스 헤더), 아트보드 수 19→23·섹션 4→5, `STATUS.md`·`README.md`·`CHANGELOG.md` 갱신.
+- 브랜드 이미지는 320px WebP로 최적화해 CSS `:root`의 data URI(`--brand-logo` · `--brand-mascot`)로 **각 1회만** 임베드(총 ~16KB) — 외부 URL 0, 오프라인(Pickle 미니앱) 유지.
+- `/workspace/blueprint-mockups/index.html` 동일 사본 동기화(sha256 일치). `mini-app update`는 메인 에이전트가 실행.
+
 ### 2026-12-23 — 시안 보드 `docs/mockups/index.html` **v0.2.4** — `S-07S`·`S-08`·`S-10`·`S-11` CTA 위 알림 배너 간격 통일
 
 - `.prog-done` 알림 배너를 `margin: 12px 0; padding: 10px 12px; border-radius: 12px;`로 통일해 CTA 버튼과 맞닿지 않게 정리. 버전 문자열 v0.2.4(제목·툴바·캔버스 헤더) · `/workspace/blueprint-mockups/index.html` 동일 사본 동기화(sha256 일치) · `STATUS.md` 갱신. `mini-app update`는 메인 에이전트가 실행.

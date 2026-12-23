@@ -2,6 +2,7 @@
 
 > **문서 상태**: 초안 **v0.2 (Draft)** · 2026-12-23 · 작성: Pickle
 > **v0.2 추가**: `OD-10` 온보딩·저장 아키텍처 트레이드오프(**미확정**) · 화면 ID 확장(`S-07G`·`S-07L`·`S-07S`·`S-08`·`S-09`·`S-09P`·`S-10`·`S-11`·`W-02`~`W-04`)
+> **v0.3 추가**: **브랜드 자산·카피** — 로고마크(`docs/assets/blueprint-logo-mark.png`)·마스코트(`docs/assets/blueprint-mascot.png`)를 두고, 히어로 카피는 “Blueprint와 함께”를 우선한다(REQ-12 ⑥ · NFR-04)
 > **다음 단계**: Claude Code 정밀 크로스 검토 → 사용자 확정(lock-in). 확정 전까지 우선순위(Must / Should / Later), 수용 기준, Open Decisions는 **잠정값**입니다.
 > **문서 위치**: 이 문서는 **사용자 관점 요구사항의 정본(canonical)** 입니다. 제품 철학·데이터 모델·MCP 명세·아키텍처는 [`2027-mandalart-prd.md`](2027-mandalart-prd.md), 화면 구조·흐름·화면별 명세는 [`screen-spec.md`](screen-spec.md), 단계별 아이디어 원천은 [`ideas-backlog.md`](ideas-backlog.md)를 따릅니다.
 
@@ -23,6 +24,7 @@
 | --- | --- | --- |
 | v0.1 | 2026-12-23 | 최초 초안 — 기존 앱(Mojise 만다라트) 리뷰 불만 추적표, Must/Should/Later 요구사항 32건, NFR, Open Decisions 9건 |
 | v0.2 | 2026-12-23 | **OD-10(온보딩·저장 아키텍처) 추가 — 미확정** (로그인 후 DB 단일화 vs 로컬 체험 후 로그인 시 병합). 온보딩·인증/결제·구독·탈퇴/위젯 화면 ID 확장에 맞춰 REQ-01·REQ-14 추적을 갱신 |
+| v0.3 | 2026-12-23 | **브랜드 자산·카피** — 로고마크·마스코트를 `docs/assets/`에 두고, REQ-12 ⑥·NFR-04에 브랜드 자산과 “Blueprint와 함께” 카피 원칙을 반영 |
 
 ---
 
@@ -140,7 +142,7 @@
 | **REQ-09** | 데이터·View | Goal Graph 정규 데이터와 View 분리 (데이터 이전 없는 전환) | 같은 목표를 만다라트로도, 나중에 다른 보기로도 다시 입력 없이 보고 싶다 | G-04 | ① 모든 View는 `goal_nodes`·`goal_relations`를 읽고, View 설정은 `board_views.config`에만 저장한다.<br>② 새 View를 추가·전환해도 Goal Graph 데이터가 복제·이동하지 않는다(단위 테스트).<br>③ `ViewRenderer` 인터페이스·레지스트리가 있고 `mandalart`가 View #1로 등록된다.<br>④ Phase 1에서 미구현 View는 레지스트리 스텁으로만 존재한다.<br>⑤ `cells`는 만다라트 View #1의 투영으로 `goal_node_id`를 갖는다. | #1, #2, #4 |
 | **REQ-10** | AI·MCP | MCP 7종 도구로 대화 → Goal Graph | 평소 말하듯 AI에게 계획을 말하면 AI가 보드를 만들고 진행도 업데이트해 주면 좋겠다 | G-01, G-06 | ① 도구 이름·입력이 PRD §5.1과 정확히 일치한다: `list_boards`, `get_board`, `create_board`, `upsert_cell`, `update_progress`, `get_stale_or_focus_goals`, `create_contextual_reminder`.<br>② 토큰 없음·무효는 401, 유효 토큰은 본인 데이터에만 접근한다.<br>③ `update_progress`는 `progress_logs`에 `source='mcp'`로 기록하고 `updated_by='ai_mcp'`로 갱신한다.<br>④ `create_board`는 핵심·세부·실행 초안을 한 번에 생성할 수 있다.<br>⑤ MCP로 만든 데이터가 앱·웹에 그대로 보이고, 앱에서 만든 것도 MCP가 읽는다. | #3 |
 | **REQ-11** | AI·MCP | MCP 토큰 인증·관리 | AI를 연결하고, 쓰지 않는 연결은 안전하게 끊고 싶다 | G-06, PP-10 | ① 토큰은 생성 시 원문이 1회만 표시되고 DB에는 `token_hash`만 저장된다.<br>② 라벨·스코프·마지막 사용 시각이 보이고 폐기할 수 있다.<br>③ 폐기된 토큰은 즉시 401로 거부된다.<br>④ 로그·커밋·에러 메시지에 토큰 원문이 남지 않는다.<br>⑤ 스코프는 필요한 데이터 범위로 최소화한다. | #2, #3 |
-| **REQ-12** | 테마·디자인 | 테마 3모드(System 기본) + 뉴트럴 캔버스 + Blueprint Cobalt | 밤에는 눈이 편한 다크로 보고, 낮에는 밝게 보고, 기본은 폰 설정을 따라가고 싶다 | PP-07 | ① 첫 실행은 System 따르기이고 OS 테마 변경에 즉시 반응한다.<br>② 설정에서 System / Light / Dark를 수동 선택할 수 있고 선택이 저장·복원된다.<br>③ 라이트: 배경 `#F6F7F9`·카드 `#FFFFFF`·포인트 `#2B59FF` / 다크: 배경 `#0F1115`·카드 `#171A21`·포인트 `#6E8FFF`.<br>④ 코발트는 활성 상태·주요 액션·진행률 바에만 사용하고, 앱·웹 본문에 청사진 블루(cyanotype) 테마는 없다.<br>⑤ 다크 모드 명도 위계·대비 검수 완료. | #4 |
+| **REQ-12** | 테마·디자인 | 테마 3모드(System 기본) + 뉴트럴 캔버스 + Blueprint Cobalt | 밤에는 눈이 편한 다크로 보고, 낮에는 밝게 보고, 기본은 폰 설정을 따라가고 싶다 | PP-07 | ① 첫 실행은 System 따르기이고 OS 테마 변경에 즉시 반응한다.<br>② 설정에서 System / Light / Dark를 수동 선택할 수 있고 선택이 저장·복원된다.<br>③ 라이트: 배경 `#F6F7F9`·카드 `#FFFFFF`·포인트 `#2B59FF` / 다크: 배경 `#0F1115`·카드 `#171A21`·포인트 `#6E8FFF`.<br>④ 코발트는 활성 상태·주요 액션·진행률 바에만 사용하고, 앱·웹 본문에 청사진 블루(cyanotype) 테마는 없다.<br>⑤ 다크 모드 명도 위계·대비 검수 완료.<br>⑥ 브랜드 로고마크(`docs/assets/blueprint-logo-mark.png`)와 마스코트(`docs/assets/blueprint-mascot.png`)를 사용하고, 로그인·온보딩·빈 상태의 히어로 카피는 “Blueprint와 함께”를 우선한다. | #4 |
 | **REQ-13** | 테마·디자인 | 보드·목표별 색상 커스터마이징 | 영역마다 내가 정한 색으로 구분해서 보고 싶다 | PP-08 | ① 보드 `theme_color`와 목표·영역별 `color`를 선택할 수 있고 보드·위젯에 반영된다.<br>② 색을 지정하지 않으면 기본 팔레트가 적용된다.<br>③ 라이트·다크 모두에서 텍스트 가독성 기준을 충족한다. | #4 |
 | **REQ-14** | 접근성·반응형 | 웹·앱 반응형과 접근성 기본 | 폰에서도 PC에서도 같은 앱을 편하게 쓰고 싶다 | G-02 | ① 모바일(앱·웹)과 데스크톱 웹에서 레이아웃이 깨지지 않는다.<br>② 터치 타깃 ≥ 44×44px, 명도 대비는 WCAG AA 수준, 글자 확대 시 핵심 화면이 사용 가능하다.<br>③ 상태를 색만으로 구분하지 않는다(아이콘·텍스트 병행).<br>④ 웹에서 키보드만으로 보드 → 편집 → 저장 흐름을 조작할 수 있다. | #4 |
 
@@ -181,7 +183,7 @@
 | **NFR-01** | 보안 — Public 저장소 | `2hs-developer/blueprint`는 **공개(Public)** 저장소다. `.env`, API 키, 토큰, Supabase service role key 등 비밀값을 절대 커밋하지 않는다 | `.gitignore`에 `.env*`·키 파일 우선 등록, `.env.example`은 플레이스홀더만, 커밋 전 `git diff --cached`로 비밀값 없음 확인 |
 | **NFR-02** | 보안 — 데이터·프라이버시 | 모든 테이블 RLS 적용(본인 데이터만 접근), `mcp_tokens`·공유 토큰은 해시만 저장, 공유 범위는 보드·View로 최소화, QR에 개인 식별 정보 미포함 | RLS 정책 표(#2), 토큰 원문이 DB·로그에 없는지 검사, 사용자 A가 사용자 B 데이터에 접근 불가 |
 | **NFR-03** | 최소 권한 | 불필요한 백그라운드 상주·권한 요청을 하지 않는다. 알림·캘린더·위젯은 옵트인 시점에만 요청하고 이유를 표시 | REQ-24 수용 기준, 설정(S-06) 권한 목록 |
-| **NFR-04** | 디자인 시스템 | 웹·앱이 같은 토큰(색·간격·타이포)을 공유한다. 중립 캔버스 + Blueprint Cobalt 절제. 테마는 System 기본 + Light/Dark/System 3모드. 다크 완성도 우선 | `packages/shared-types`(또는 공용 테마 패키지) 토큰 1곳 정의, 라이트·다크 대비 검수 |
+| **NFR-04** | 디자인 시스템 | 웹·앱이 같은 토큰(색·간격·타이포)을 공유한다. 중립 캔버스 + Blueprint Cobalt 절제. 테마는 System 기본 + Light/Dark/System 3모드. 다크 완성도 우선. 브랜드 자산(`docs/assets/` 로고마크·마스코트)을 함께 쓴다 | `packages/shared-types`(또는 공용 테마 패키지) 토큰 1곳 정의, 라이트·다크 대비 검수, 브랜드 자산 적용 확인 |
 | **NFR-05** | 플랫폼·반응형 | Next.js 웹(반응형) + React Native(Expo) iOS·Android. 도메인 타입·순수 로직은 공유하고 중복 구현하지 않는다 | `packages/shared-types`·`packages/core` 재사용, 두 플랫폼 빌드·타입체크 통과 |
 | **NFR-06** | 품질 | TypeScript `strict`, Zod 검증, Vitest 단위 테스트(달성률·9×9 매핑·Goal Graph ↔ View·리마인드 규칙 등 순수 로직) | `pnpm turbo run typecheck test build` 통과 |
 | **NFR-07** | 성능·안정성 | 첫 화면 진입은 군더더기 없이 빠르게. 공유 링크·내보내기 실패 시 원인을 알리고 재시도 가능. 300DPI 내보내기는 서버 작업으로 상태 추적 | 주요 화면 로딩·오류 상태, 내보내기 실패 후 재시도 성공 |
