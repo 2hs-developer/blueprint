@@ -162,6 +162,7 @@
     flex-wrap: wrap;
     gap: 6px 10px;
   }
+  .tb-main, .tb-row2 { display: contents; }
   .brand {
     display: flex;
     align-items: center;
@@ -239,7 +240,7 @@
     flex: 0 0 auto;
   }
   .seg button {
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 11px;
     border: 0;
     background: transparent;
@@ -280,10 +281,21 @@
     .seg button { min-height: 44px; }
   }
   @media (max-width: 560px) {
-    .brand-txt { font-size: 11.5px; max-width: 150px; }
-    .view-wrap .seg button { padding: 0 9px; font-size: 11px; }
-    .theme-btn { padding: 0 9px; }
+    .tb { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 6px; padding: 6px 12px; }
+    .tb-main { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .tb-row2 { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .brand { order: 0; min-width: 0; gap: 6px; }
+    .brand-mark { width: 24px; height: 24px; border-radius: 7px; }
+    .brand-txt { font-size: 10px; }
+    .view-wrap { order: 0; margin-left: auto; }
+    .view-wrap .seg button { padding: 0 7px; font-size: 10px; }
+    .theme-btn { padding: 0 10px; }
     .theme-btn #themeLabel { display: none; }
+    .filters-wrap { order: 0; flex: 1 1 auto; }
+    .tb-count { display: none; }
+  }
+  @media (max-width: 345px) {
+    .board .phone { zoom: 0.86; }
   }
 
   /* ============================================================
@@ -1955,31 +1967,35 @@
      ============================================================ -->
 <header class="toolbar">
   <div class="tb">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="16" height="16"><g fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="2" width="20" height="20" rx="4"/><path d="M8.7 2v20M15.3 2v20M2 8.7h20M2 15.3h20"/></g><rect x="9.6" y="9.6" width="4.8" height="4.8" fill="currentColor" rx="1"/></svg>
-      </span>
-      <span class="brand-txt"><b>Blueprint</b> · Screen Mockups <em>v0.1</em></span>
+    <div class="tb-main">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16"><g fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="2" width="20" height="20" rx="4"/><path d="M8.7 2v20M15.3 2v20M2 8.7h20M2 15.3h20"/></g><rect x="9.6" y="9.6" width="4.8" height="4.8" fill="currentColor" rx="1"/></svg>
+        </span>
+        <span class="brand-txt"><b>Blueprint</b><span class="bt-long"> · Screen Mockups</span> <em>v0.1</em></span>
+      </div>
+
+      <div class="view-wrap">
+        <div class="seg" id="viewSeg" role="group" aria-label="보기 방식">
+          <button type="button" class="on" data-view="board" aria-pressed="true">보드 보기</button>
+          <button type="button" data-view="focus" aria-pressed="false">한 장 보기</button>
+        </div>
+        <button type="button" class="theme-btn" id="themeToggle" aria-label="라이트/다크 테마 바꾸기">
+          <span class="tglyph" aria-hidden="true">◐</span><span id="themeLabel">라이트</span>
+        </button>
+      </div>
     </div>
 
-    <div class="filters-wrap">
-      <div class="seg" id="filterSeg" role="group" aria-label="화면 필터">
-        <button type="button" class="on" data-filter="all" aria-pressed="true">전체</button>
-        <button type="button" data-filter="must" aria-pressed="false">핵심(Must)</button>
-        <button type="button" data-filter="should" aria-pressed="false">확장(Should)</button>
-        <button type="button" data-filter="widget" aria-pressed="false">위젯</button>
+    <div class="tb-row2">
+      <div class="filters-wrap">
+        <div class="seg" id="filterSeg" role="group" aria-label="화면 필터">
+          <button type="button" class="on" data-filter="all" aria-pressed="true">전체</button>
+          <button type="button" data-filter="must" aria-pressed="false">핵심(Must)</button>
+          <button type="button" data-filter="should" aria-pressed="false">확장(Should)</button>
+          <button type="button" data-filter="widget" aria-pressed="false">위젯</button>
+        </div>
+        <span class="tb-count" id="countLabel">9개 아트보드</span>
       </div>
-      <span class="tb-count" id="countLabel">9개 아트보드</span>
-    </div>
-
-    <div class="view-wrap">
-      <div class="seg" id="viewSeg" role="group" aria-label="보기 방식">
-        <button type="button" class="on" data-view="board" aria-pressed="true">보드 보기</button>
-        <button type="button" data-view="focus" aria-pressed="false">한 장 보기</button>
-      </div>
-      <button type="button" class="theme-btn" id="themeToggle" aria-label="라이트/다크 테마 바꾸기">
-        <span class="tglyph" aria-hidden="true">◐</span><span id="themeLabel">라이트</span>
-      </button>
     </div>
   </div>
 </header>
