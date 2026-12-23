@@ -8,7 +8,7 @@ _최종 갱신: 2026-12-23 (Pickle)_
 
 ## 현재 상태
 - 단계: **기획·저장소 초기 세팅 + 제품 방향 업그레이드 완료**. Phase 1 구현은 아직 시작 전(Issue #1 착수 대기).
-- 저장소: `2hs-developer/mandalart-2027` (비공개/Private), 기본 브랜치 `main`.
+- 저장소: `2hs-developer/blueprint` (비공개/Private), 기본 브랜치 `main`. (2026-12-23 `mandalart-2027` → `blueprint`로 이름 변경)
 - 준비된 것:
   - `docs/2027-mandalart-prd.md` — PRD를 **AI 계획 OS**로 확장(Goal Graph ↔ View 분리, 인쇄/내보내기, 하이브리드 수익화, MCP Phase 2 후보, 새 로드맵)
   - `docs/ideas-backlog.md` — View·인쇄·MCP 코칭·비즈니스 확장(6)·수익화 모델(5) 아이디어를 단계별로 전부 보관
@@ -36,7 +36,7 @@ _최종 갱신: 2026-12-23 (Pickle)_
 
 ## 다음 할 일
 1. 사용자 Windows 11 개발 환경 세팅: **VS Code**(Claude Code 확장), **Git**, **Node.js LTS**, **pnpm**.
-2. 저장소 클론 후 Claude Code로 `mandalart-2027` 폴더 열기(`CLAUDE.md`·`STATUS.md` 자동 인식).
+2. 저장소 클론 후 Claude Code로 `blueprint` 폴더 열기(`CLAUDE.md`·`STATUS.md` 자동 인식).
 3. **Issue #1** 착수: `이슈 #1 해 줘` → pnpm + Turborepo 모노레포 뼈대, `packages/shared-types`(Goal Graph·`board_views` 포함)·`packages/core` 구현·단위 테스트.
 
 ## 미해결 / 확인 필요
@@ -58,6 +58,7 @@ _아직 Claude Code 작업 이력이 없어 교차 검토 항목 없음. Claude 
 ## 최근 핸드오프 로그
 | 날짜 | 작성자 | 내용 | 관련 커밋·이슈 |
 | --- | --- | --- | --- |
+| 2026-12-23 | Pickle | 저장소 이름 변경 반영: `2hs-developer/mandalart-2027` → `2hs-developer/blueprint` (로컬 remote URL·문서 참조 동기화, PRD 파일명 `docs/2027-mandalart-prd.md`는 이슈 링크 유지를 위해 유지) | 이 커밋 |
 | 2026-12-23 | Pickle | PRD를 AI 계획 OS로 확장(Goal Graph↔View, 인쇄/내보내기, 하이브리드 수익화), `docs/ideas-backlog.md` 신규·크로스체크 규칙 추가, `CLAUDE.md`·`STATUS.md`·`README.md` 갱신, #1·#2·#4 보강 및 #6 생성 | 이 커밋 · #1 #2 #4 #6 |
 | 2026-12-23 | Pickle | `STATUS.md` 신규 추가, `CLAUDE.md`에 Context Sync 규칙 추가 | `f7ec9c3` |
 | 2026-12-23 | Pickle | `CLAUDE.md` 추가(작업 규칙·확정 스택·로드맵), GitHub Issues #1~#5 생성 | `8665ef4` · #1~#5 |

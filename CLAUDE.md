@@ -23,7 +23,7 @@
 
 ## 목표 저장소 구조
 ```text
-mandalart-2027/
+blueprint/
 ├── apps/
 │   ├── mobile/          # React Native (Expo)
 │   │   └── targets/     # android-widget (Kotlin + Glance), ios-widget (Swift + WidgetKit)

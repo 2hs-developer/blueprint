@@ -57,7 +57,7 @@
 - **AI 협업 이점**: 프론트엔드·웹·백엔드·MCP 서버를 모두 **TypeScript**로 통일해 Claude Code 등 AI 에이전트 작업 시 일관성과 정확도를 극대화한다.
 
 ```text
-mandalart-2027/ (Monorepo - pnpm / Turborepo)
+blueprint/ (Monorepo - pnpm / Turborepo)
 ├── apps/
 │   ├── mobile/          # React Native (Expo) - iOS & Android
 │   │   ├── targets/     # 네이티브 위젯 확장
