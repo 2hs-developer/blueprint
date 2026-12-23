@@ -6,6 +6,10 @@ Blueprint의 주요 변경 사항을 최신순으로 기록합니다.
 
 ## [Unreleased]
 
+### 2026-12-23 — 시안 보드 `docs/mockups/index.html` **v0.2.4** — `S-07S`·`S-08`·`S-10`·`S-11` CTA 위 알림 배너 간격 통일
+
+- `.prog-done` 알림 배너를 `margin: 12px 0; padding: 10px 12px; border-radius: 12px;`로 통일해 CTA 버튼과 맞닿지 않게 정리. 버전 문자열 v0.2.4(제목·툴바·캔버스 헤더) · `/workspace/blueprint-mockups/index.html` 동일 사본 동기화(sha256 일치) · `STATUS.md` 갱신. `mini-app update`는 메인 에이전트가 실행.
+
 ### 2026-12-23 — 시안 보드 `docs/mockups/index.html` **v0.2.3** — `S-08`·`S-07S` 요약 칩 여백 대칭(16px/16px) & 옵션 카드 화살표·체크 SVG 중앙 정렬
 
 - `S-08`·`S-07S`의 `.prog-sum` 요약 칩 위·아래 여백을 16px/16px로 대칭 정리(진행 바 `margin-bottom: 16px`, 요약 칩 `margin: 0 0 16px`, 질문 `margin-top: 0`).
