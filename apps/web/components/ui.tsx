@@ -185,8 +185,12 @@ export function Sheet({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  // The native close event also fires when we close the dialog ourselves;
+  // only a close the user caused (Escape) should be reported.
+  const wanted = useRef(open);
 
   useEffect(() => {
+    wanted.current = open;
     const element = ref.current;
     if (!element) return;
     if (open && !element.open) element.showModal();
@@ -198,7 +202,9 @@ export function Sheet({
       ref={ref}
       className={`sheet${dialog ? ' is-dialog' : ''}`}
       aria-labelledby={titleId}
-      onClose={onClose}
+      onClose={() => {
+        if (wanted.current) onClose();
+      }}
       onClick={(event) => {
         if (event.target === ref.current) onClose();
       }}

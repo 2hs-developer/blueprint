@@ -63,6 +63,30 @@ export function createAccountApi(client: SupabaseClient) {
     return id;
   }
 
+  /**
+   * Updates the user's profile row, creating it on first use. Not an upsert:
+   * users may change only some columns, and an upsert would also update
+   * user_id, which the database refuses.
+   */
+  async function writeProfile(values: Partial<Profile>): Promise<Profile> {
+    const userId = await currentUserId();
+    const updated = await client
+      .from('profiles')
+      .update(values)
+      .eq('user_id', userId)
+      .select('*')
+      .maybeSingle();
+    if (updated.error) throw toAppError(updated.error);
+    if (updated.data) return ProfileSchema.parse(updated.data);
+    const inserted = await client
+      .from('profiles')
+      .insert({ user_id: userId, ...values })
+      .select('*')
+      .single();
+    if (inserted.error) throw toAppError(inserted.error);
+    return ProfileSchema.parse(inserted.data);
+  }
+
   return {
     async getUser(): Promise<AccountUser | null> {
       const { data, error } = await client.auth.getSession();
@@ -143,31 +167,16 @@ export function createAccountApi(client: SupabaseClient) {
      * onboarding as done, so it is shown only once.
      */
     async saveProfile(answers: ProfileAnswers = DEFAULT_PROFILE): Promise<Profile> {
-      const userId = await currentUserId();
-      const { data, error } = await client
-        .from('profiles')
-        .upsert(
-          {
-            user_id: userId,
-            role: answers.role,
-            planning_style: answers.planning_style,
-            review_cadence: answers.review_cadence,
-            onboarded_at: new Date().toISOString(),
-          },
-          { onConflict: 'user_id' },
-        )
-        .select('*')
-        .single();
-      if (error) throw toAppError(error);
-      return ProfileSchema.parse(data);
+      return writeProfile({
+        role: answers.role,
+        planning_style: answers.planning_style,
+        review_cadence: answers.review_cadence,
+        onboarded_at: new Date().toISOString(),
+      });
     },
 
     async saveThemeMode(mode: ThemeMode): Promise<void> {
-      const userId = await currentUserId();
-      const { error } = await client
-        .from('profiles')
-        .upsert({ user_id: userId, theme_mode: mode }, { onConflict: 'user_id' });
-      if (error) throw toAppError(error);
+      await writeProfile({ theme_mode: mode });
     },
 
     async listTokens(): Promise<McpTokenSummary[]> {

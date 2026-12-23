@@ -226,7 +226,7 @@ describe('account api', () => {
     };
     const builder = (table: string, result: unknown) => {
       const chain: Record<string, unknown> = {};
-      for (const method of ['select', 'eq', 'order', 'upsert', 'delete']) {
+      for (const method of ['select', 'eq', 'order', 'update', 'insert', 'delete']) {
         chain[method] = (...args: unknown[]) => {
           calls.push({ table, method, args });
           return chain;
@@ -317,28 +317,37 @@ describe('account api', () => {
     };
     const { api, calls } = fakeClient({ profiles: { data: saved, error: null } });
     expect(await api.saveProfile()).toEqual(saved);
-    const upsert = calls.find((call) => call.method === 'upsert')!.args[0] as Record<
+    // An update of the allowed columns only: an upsert would also write
+    // user_id, which the database does not let users change.
+    const update = calls.find((call) => call.method === 'update')!.args[0] as Record<
       string,
       unknown
     >;
-    expect(upsert).toMatchObject({
-      user_id: 'user-1',
+    expect(update).toMatchObject({
       role: 'employee',
       planning_style: 'step_by_step',
       review_cadence: 'weekly',
     });
-    expect(upsert.onboarded_at).toBeTruthy();
+    expect(update.onboarded_at).toBeTruthy();
+    expect(update).not.toHaveProperty('user_id');
     // The theme is not touched by onboarding.
-    expect(upsert).not.toHaveProperty('theme_mode');
+    expect(update).not.toHaveProperty('theme_mode');
+    expect(calls.find((call) => call.method === 'eq')!.args).toEqual(['user_id', 'user-1']);
+    expect(calls.some((call) => call.method === 'insert')).toBe(false);
   });
 
   it('saves the chosen theme mode to the profile', async () => {
-    const { api, calls } = fakeClient();
-    await api.saveThemeMode('dark');
-    expect(calls.find((call) => call.method === 'upsert')!.args[0]).toEqual({
-      user_id: 'user-1',
+    const saved = {
+      user_id: '00000000-0000-4000-8000-000000000001',
+      ...DEFAULT_PROFILE,
       theme_mode: 'dark',
-    });
+      onboarded_at: null,
+      created_at: '2027-01-01T00:00:00+00:00',
+      updated_at: '2027-01-01T00:00:00+00:00',
+    };
+    const { api, calls } = fakeClient({ profiles: { data: saved, error: null } });
+    await api.saveThemeMode('dark');
+    expect(calls.find((call) => call.method === 'update')!.args[0]).toEqual({ theme_mode: 'dark' });
   });
 
   it('creates tokens through the database function and never reads the hash', async () => {
