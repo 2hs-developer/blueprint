@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="color-scheme" content="light" />
-<title>Blueprint · Screen Mockups v0.2.2 — 전체 화면 시안 보드</title>
+<title>Blueprint · Screen Mockups v0.2.3 — 전체 화면 시안 보드</title>
 <script>
   (function () {
     try {
@@ -2061,7 +2061,7 @@
     background: var(--surface-2);
     overflow: hidden;
     margin-top: 7px;
-    margin-bottom: 14px;
+    margin-bottom: 16px;
     flex: 0 0 auto;
   }
   .prog-bar > i {
@@ -2082,7 +2082,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    margin: 4px 0 20px;
+    margin: 0 0 16px;
     flex: 0 0 auto;
   }
   .sum-pill {
@@ -2117,7 +2117,7 @@
     flex-direction: column;
   }
   .prog-q {
-    margin-top: 10px;
+    margin-top: 0;
     font-size: 20px;
     font-weight: 800;
     letter-spacing: -0.03em;
@@ -2172,12 +2172,13 @@
     color: var(--ink-muted);
     flex: 0 0 auto;
   }
+  .opt-card .om-go, .opt-card .om-ck { display: block; flex: 0 0 auto; }
   .opt-card .om-ck { display: none; }
   .opt-card.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 2px var(--accent-soft); }
   .opt-card.on .opt-t { color: var(--accent); }
   .opt-card.on .opt-mark { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   .opt-card.on .om-go { display: none; }
-  .opt-card.on .om-ck { display: inline; }
+  .opt-card.on .om-ck { display: block; }
   .prog-hint {
     margin-top: 12px;
     font-size: 9px;
@@ -2440,7 +2441,7 @@
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="16" height="16"><g fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="2" width="20" height="20" rx="4"/><path d="M8.7 2v20M15.3 2v20M2 8.7h20M2 15.3h20"/></g><rect x="9.6" y="9.6" width="4.8" height="4.8" fill="currentColor" rx="1"/></svg>
         </span>
-        <span class="brand-txt"><b>Blueprint</b><span class="bt-long"> · Screen Mockups</span> <em>v0.2.2</em></span>
+        <span class="brand-txt"><b>Blueprint</b><span class="bt-long"> · Screen Mockups</span> <em>v0.2.3</em></span>
       </div>
 
       <div class="view-wrap">
@@ -2475,8 +2476,8 @@
 <main id="boardView">
   <div class="wrap">
     <div class="canvas-head">
-      <div class="ch-eyebrow">BLUEPRINT · 2027 AI 계획 OS · SCREEN SPEC v0.2.2</div>
-      <h1 class="ch-title">전체 화면 시안 보드 <span class="ch-ver">v0.2.2</span></h1>
+      <div class="ch-eyebrow">BLUEPRINT · 2027 AI 계획 OS · SCREEN SPEC v0.2.3</div>
+      <h1 class="ch-title">전체 화면 시안 보드 <span class="ch-ver">v0.2.3</span></h1>
       <p class="ch-sub">
         <b>생각을 구조로, 목표를 실행으로</b> — 온보딩·인증부터 핵심 계획, 결제·구독·계정, 네이티브 위젯까지
         <b>19개 아트보드</b>를 4개 섹션으로 담은 Figma식 시안 보드입니다.
@@ -2715,11 +2716,11 @@
                 <div class="prog-q">지금 주로 어떤 일을<br>하세요?</div>
                 <div class="prog-sub">역할에 맞춰 포맷 추천과 리마인드 예시를 골라 드려요</div>
                 <div class="prog-opts">
-                  <button type="button" class="opt-card" data-prog-act="s08-role" data-val="직장인" aria-pressed="false"><span class="opt-body"><span class="opt-t">직장인</span><span class="opt-s">회사 일과 커리어가 중심이에요</span></span><span class="opt-mark" aria-hidden="true"><span class="om-go">›</span><span class="om-ck">✓</span></span></button>
-                  <button type="button" class="opt-card" data-prog-act="s08-role" data-val="학생" aria-pressed="false"><span class="opt-body"><span class="opt-t">학생</span><span class="opt-s">학교 공부와 진로가 중심이에요</span></span><span class="opt-mark" aria-hidden="true"><span class="om-go">›</span><span class="om-ck">✓</span></span></button>
-                  <button type="button" class="opt-card" data-prog-act="s08-role" data-val="프리랜서" aria-pressed="false"><span class="opt-body"><span class="opt-t">프리랜서</span><span class="opt-s">프로젝트와 포트폴리오 중심이에요</span></span><span class="opt-mark" aria-hidden="true"><span class="om-go">›</span><span class="om-ck">✓</span></span></button>
-                  <button type="button" class="opt-card" data-prog-act="s08-role" data-val="창업·1인" aria-pressed="false"><span class="opt-body"><span class="opt-t">창업·1인</span><span class="opt-s">사업과 브랜드를 키우고 있어요</span></span><span class="opt-mark" aria-hidden="true"><span class="om-go">›</span><span class="om-ck">✓</span></span></button>
-                  <button type="button" class="opt-card" data-prog-act="s08-role" data-val="준비 중/기타" aria-pressed="false"><span class="opt-body"><span class="opt-t">준비 중/기타</span><span class="opt-s">휴식·이직 준비 등 지금의 나에 맞춰요</span></span><span class="opt-mark" aria-hidden="true"><span class="om-go">›</span><span class="om-ck">✓</span></span></button>
+                  <button type="button" class="opt-card" data-prog-act="s08-role" data-val="직장인" aria-pressed="false"><span class="opt-body"><span class="opt-t">직장인</span><span class="opt-s">회사 일과 커리어가 중심이에요</span></span><span class="opt-mark" aria-hidden="true"><svg class="om-go" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8L6 12.5"/></svg><svg class="om-ck" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5L6.5 11.5L12.5 4.5"/></svg></span></button>
+                  <button type="button" class="opt-card" data-prog-act="s08-role" data-val="학생" aria-pressed="false"><span class="opt-body"><span class="opt-t">학생</span><span class="opt-s">학교 공부와 진로가 중심이에요</span></span><span class="opt-mark" aria-hidden="true"><svg class="om-go" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8L6 12.5"/></svg><svg class="om-ck" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5L6.5 11.5L12.5 4.5"/></svg></span></button>
+                  <button type="button" class="opt-card" data-prog-act="s08-role" data-val="프리랜서" aria-pressed="false"><span class="opt-body"><span class="opt-t">프리랜서</span><span class="opt-s">프로젝트와 포트폴리오 중심이에요</span></span><span class="opt-mark" aria-hidden="true"><svg class="om-go" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8L6 12.5"/></svg><svg class="om-ck" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5L6.5 11.5L12.5 4.5"/></svg></span></button>
+                  <button type="button" class="opt-card" data-prog-act="s08-role" data-val="창업·1인" aria-pressed="false"><span class="opt-body"><span class="opt-t">창업·1인</span><span class="opt-s">사업과 브랜드를 키우고 있어요</span></span><span class="opt-mark" aria-hidden="true"><svg class="om-go" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8L6 12.5"/></svg><svg class="om-ck" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5L6.5 11.5L12.5 4.5"/></svg></span></button>
+                  <button type="button" class="opt-card" data-prog-act="s08-role" data-val="준비 중/기타" aria-pressed="false"><span class="opt-body"><span class="opt-t">준비 중/기타</span><span class="opt-s">휴식·이직 준비 등 지금의 나에 맞춰요</span></span><span class="opt-mark" aria-hidden="true"><svg class="om-go" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8L6 12.5"/></svg><svg class="om-ck" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5L6.5 11.5L12.5 4.5"/></svg></span></button>
                 </div>
                 <div class="prog-hint">고르면 다음 질문이 같은 화면에서 이어서 열려요</div>
               </div>
@@ -2728,9 +2729,9 @@
                 <div class="prog-q">평소 계획은 어떤 쪽에<br>가까워요?</div>
                 <div class="prog-sub">추천 포맷과 첫 화면 구성을 이 스타일에 맞춰요</div>
                 <div class="prog-opts">
-                  <button type="button" class="opt-card tall" data-prog-act="s08-style" data-val="큰 그림부터" aria-pressed="false"><span class="opt-body"><span class="opt-t">큰 그림부터</span><span class="opt-s">연간 목표를 먼저 그리고 쪼개요</span></span><span class="opt-mark" aria-hidden="true"><span class="om-go">›</span><span class="om-ck">✓</span></span></button>
-                  <button type="button" class="opt-card tall" data-prog-act="s08-style" data-val="단계별 실행" aria-pressed="false"><span class="opt-body"><span class="opt-t">단계별 실행</span><span class="opt-s">작은 할 일부터 하나씩 해요</span></span><span class="opt-mark" aria-hidden="true"><span class="om-go">›</span><span class="om-ck">✓</span></span></button>
-                  <button type="button" class="opt-card tall" data-prog-act="s08-style" data-val="매일 루틴" aria-pressed="false"><span class="opt-body"><span class="opt-t">매일 루틴</span><span class="opt-s">매일 반복하는 습관이 중심이에요</span></span><span class="opt-mark" aria-hidden="true"><span class="om-go">›</span><span class="om-ck">✓</span></span></button>
+                  <button type="button" class="opt-card tall" data-prog-act="s08-style" data-val="큰 그림부터" aria-pressed="false"><span class="opt-body"><span class="opt-t">큰 그림부터</span><span class="opt-s">연간 목표를 먼저 그리고 쪼개요</span></span><span class="opt-mark" aria-hidden="true"><svg class="om-go" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8L6 12.5"/></svg><svg class="om-ck" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5L6.5 11.5L12.5 4.5"/></svg></span></button>
+                  <button type="button" class="opt-card tall" data-prog-act="s08-style" data-val="단계별 실행" aria-pressed="false"><span class="opt-body"><span class="opt-t">단계별 실행</span><span class="opt-s">작은 할 일부터 하나씩 해요</span></span><span class="opt-mark" aria-hidden="true"><svg class="om-go" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8L6 12.5"/></svg><svg class="om-ck" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5L6.5 11.5L12.5 4.5"/></svg></span></button>
+                  <button type="button" class="opt-card tall" data-prog-act="s08-style" data-val="매일 루틴" aria-pressed="false"><span class="opt-body"><span class="opt-t">매일 루틴</span><span class="opt-s">매일 반복하는 습관이 중심이에요</span></span><span class="opt-mark" aria-hidden="true"><svg class="om-go" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8L6 12.5"/></svg><svg class="om-ck" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5L6.5 11.5L12.5 4.5"/></svg></span></button>
                 </div>
                 <div class="prog-hint">고르면 마지막 질문과 시작하기 버튼이 열려요</div>
               </div>
@@ -2739,9 +2740,9 @@
                 <div class="prog-q">얼마나 자주 돌아보는 게<br>편해요?</div>
                 <div class="prog-sub">리마인드와 위젯 업데이트 주기에만 써요</div>
                 <div class="prog-opts">
-                  <button type="button" class="opt-card" data-prog-act="s08-freq" data-val="매일 가볍게" aria-pressed="false"><span class="opt-body"><span class="opt-t">매일 가볍게</span><span class="opt-s">하루 1분, 오늘 할 일만 확인해요</span></span><span class="opt-mark" aria-hidden="true"><span class="om-go">›</span><span class="om-ck">✓</span></span></button>
-                  <button type="button" class="opt-card" data-prog-act="s08-freq" data-val="주 1회" aria-pressed="false"><span class="opt-body"><span class="opt-t">주 1회</span><span class="opt-s">주말에 한 번, 한 주를 돌아봐요</span></span><span class="opt-mark" aria-hidden="true"><span class="om-go">›</span><span class="om-ck">✓</span></span></button>
-                  <button type="button" class="opt-card" data-prog-act="s08-freq" data-val="월 1회" aria-pressed="false"><span class="opt-body"><span class="opt-t">월 1회</span><span class="opt-s">월말에 큰 그림과 진행률을 점검해요</span></span><span class="opt-mark" aria-hidden="true"><span class="om-go">›</span><span class="om-ck">✓</span></span></button>
+                  <button type="button" class="opt-card" data-prog-act="s08-freq" data-val="매일 가볍게" aria-pressed="false"><span class="opt-body"><span class="opt-t">매일 가볍게</span><span class="opt-s">하루 1분, 오늘 할 일만 확인해요</span></span><span class="opt-mark" aria-hidden="true"><svg class="om-go" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8L6 12.5"/></svg><svg class="om-ck" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5L6.5 11.5L12.5 4.5"/></svg></span></button>
+                  <button type="button" class="opt-card" data-prog-act="s08-freq" data-val="주 1회" aria-pressed="false"><span class="opt-body"><span class="opt-t">주 1회</span><span class="opt-s">주말에 한 번, 한 주를 돌아봐요</span></span><span class="opt-mark" aria-hidden="true"><svg class="om-go" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8L6 12.5"/></svg><svg class="om-ck" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5L6.5 11.5L12.5 4.5"/></svg></span></button>
+                  <button type="button" class="opt-card" data-prog-act="s08-freq" data-val="월 1회" aria-pressed="false"><span class="opt-body"><span class="opt-t">월 1회</span><span class="opt-s">월말에 큰 그림과 진행률을 점검해요</span></span><span class="opt-mark" aria-hidden="true"><svg class="om-go" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8L6 12.5"/></svg><svg class="om-ck" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5L6.5 11.5L12.5 4.5"/></svg></span></button>
                 </div>
                 <div class="note-box" style="margin-top:12px">
                   이 정보는 언제든 <b>설정</b>에서 바꿀 수 있고, 추천과 리마인드 맥락으로만 쓰여요.<br>
