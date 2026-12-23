@@ -8,3 +8,9 @@ major_version = 17
 [db.seed]
 enabled = true
 sql_paths = ["./seed.sql"]
+
+# Where links in account emails may land (issue #7). The deployed web app
+# first; localhost for development on this machine.
+[auth]
+site_url = "https://blueprint-web-sigma.vercel.app"
+additional_redirect_urls = ["https://blueprint-web-sigma.vercel.app/**", "http://localhost:3000/**"]

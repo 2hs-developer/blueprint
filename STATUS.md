@@ -54,7 +54,7 @@ _최종 갱신: 2026-12-23 (Claude Code)_
 ## 다음 할 일
 1. **운영 Supabase 반영 완료(2026-12-24, 사용자 승인)**: 마이그레이션 5개 모두 적용, Edge Function `generate-board-draft` 배포, 비밀값 `LLM_PROVIDER` · `LLM_API_KEY` 등록. 다시 올릴 때의 명령은 `supabase/README.md`.
 1. **검증용 시험 계정(D-35)**: 운영 Supabase에 `blueprint-test@example.com` 계정이 하나 있다(사용자 허락, 2026-12-24). 비밀번호는 이 PC의 `.env`(`TEST_USER_PASSWORD`)에만 있다. 로그인한 화면 검증은 이 계정으로 한다. 사용자 본인 가입은 아직 안 해 봤다 — 가입 확인 메일은 Supabase 가입 주소로만 온다.
-2. **웹 배포 완료**: https://blueprint-web-sigma.vercel.app (Vercel 프로젝트 `blueprint-web`, 2026-12-24). **남은 것(사용자가 Supabase 대시보드에서)**: Authentication → URL Configuration에서 Site URL을 이 주소로, Redirect URLs에 `https://blueprint-web-sigma.vercel.app/**`와 `http://localhost:3000/**`를 추가. 안 하면 가입 확인·비밀번호 재설정 메일의 링크가 엉뚱한 주소로 간다(비밀번호 로그인은 지금도 된다).
+2. **웹 배포 완료**: https://blueprint-web-sigma.vercel.app (Vercel 프로젝트 `blueprint-web`, 2026-12-24). Supabase 로그인 설정에도 등록했다(Site URL = 이 주소, Redirect URLs = 이 주소와 `http://localhost:3000`). 설정은 `supabase/config.toml`의 `[auth]`에 있고 `supabase config push`로 올린다.
 3. 이 PC의 `.env`에 Supabase 주소·키, Gemini 키가 들어 있다(커밋 안 됨). 휴대폰에서 보려면 `pnpm --filter @blueprint/mobile start` 후 Expo Go로 QR.
 
 ## 미해결 / 확인 필요
@@ -82,6 +82,7 @@ _최종 갱신: 2026-12-23 (Claude Code)_
 ## 최근 핸드오프 로그
 | 날짜 | 작성자 | 내용 | 관련 커밋·이슈 |
 | --- | --- | --- | --- |
+| 2026-12-24 | Claude Code | **Supabase 로그인 주소 등록**(사용자 승인): `config.toml`에 `[auth]` 추가 후 `supabase config push`. 바뀐 것은 `site_url` · `additional_redirect_urls` 2개뿐(다른 9개 원격 설정은 그대로). 실제 메일 링크는 아직 받아 보지 못했다 | 이 커밋 |
 | 2026-12-24 | Claude Code | **웹 배포**(사용자 승인): Vercel 프로젝트 `blueprint-web`, 루트 폴더 `apps/web`, Vercel 서버에서 빌드(Windows에서는 로컬 빌드가 심볼릭 링크 권한으로 실패). `turbo.json` 빌드에 환경 변수 전달 추가(없으면 Supabase 설정이 빠진 채 빌드된다). 확인: 배포 주소에서 둘러보기 · 로그인 화면 · 로그인 보호. 배포 주소에서의 로그인은 AI가 해 보지 않았다. Supabase 로그인 주소 등록은 미완(대시보드에서 사용자가) | 이 커밋 |
 | 2026-12-24 | Claude Code | **운영 반영 · #4 · #8 닫음**(사용자 승인): 마이그레이션 2개 적용, 비밀값 등록, AI 초안 함수 배포(import 설정 `deno.json`은 함수 폴더 안에 있어야 묶인다 — 옮겨서 해결). 시험 계정으로 확인: 로그인 없이 401, 새 계획 → 약 12초에 세부 8 · 실행 64(73칸) 보드 생성, 요청 1건 기록, 목표 기간 저장·해제, 웹 화면에서 채워진 보드 표시 | 이 커밋 · #4 · #8 |
 | 2026-12-24 | Claude Code | **Issue #8 구현**: Edge Function `generate-board-draft`(프롬프트 · 응답 검증 · Gemini 어댑터 · 제공자 선택 · 하루 횟수 제한 · 25초 제한), 웹·앱 새 계획 화면 연결(`startPlan`: 초안 실패 시 빈 보드 + 안내). 검증: `pnpm check` 통과(supabase 53 · client 36 테스트), **실제 Gemini 호출로 8영역×8실행 초안 확인**(`gemini-flash-lite-latest`, 약 4~15초). 운영 배포는 안 함 — 화면에서 초안이 채워지는 것은 배포 후 확인 필요. 결정 D-40 · D-41 | 이 커밋 · #8 |
