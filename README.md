@@ -123,7 +123,8 @@ blueprint/
 | [`CLAUDE.md`](CLAUDE.md) | AI 에이전트 작업 규칙 — 확정 스택, Goal Graph ↔ View 원칙, 품질 기준, 최소 프롬프트 워크플로, Context Sync |
 | [`STATUS.md`](STATUS.md) | Pickle ↔ Claude Code 공유 현황 보드 — 현재 상태, 확정 결정, 다음 할 일, 핸드오프 로그 |
 | [`docs/2027-mandalart-prd.md`](docs/2027-mandalart-prd.md) | 제품 · 데이터 모델 · MCP 도구 · 리마인드 · 인쇄/내보내기 · 수익화 · 로드맵 단일 진실 소스(PRD) |
-| [`docs/requirements.md`](docs/requirements.md) | 사용자 관점 요구사항 명세서 v0.2 — 리뷰 불만 추적표, Must/Should/Later 요구사항 32건과 수용 기준, NFR, Open Decisions **OD-01~OD-10**(OD-10 온보딩·저장 아키텍처, 미확정) |
+| [`docs/requirements.md`](docs/requirements.md) | 사용자 관점 요구사항 명세서 v0.4(Phase 1 구현 기준) — 리뷰 불만 추적표, Must/Should/Later 요구사항 33건과 수용 기준, NFR, Open Decisions **OD-01~OD-11** |
+| [`docs/owner-intent.md`](docs/owner-intent.md) | 사용자 의도 · "누가 무엇을 정하는가" 판단 기준 · 결정 기록 — AI 에이전트가 같은 판단을 다시 묻지 않기 위한 문서 |
 | [`docs/screen-spec.md`](docs/screen-spec.md) | 화면 설계서 v0.3 — Core UX 원칙(한 화면에 할 일 하나), **동적 점진 공개 확정 패턴**, IA · 화면 흐름도, 화면별 명세(인증 S-07G·S-07L·S-07S · 프로필 S-08 · S-01~S-06 · 결제·계정 S-09·S-09P·S-10·S-11 · 위젯 W-01~W-04), 브랜드 자산·카피 원칙, 프로토타입 v3 갭 표 |
 | [`docs/mockups/index.html`](docs/mockups/index.html) | **전체 화면 Figma식 시안 보드 v0.3** — 23개 아트보드(5개 섹션: 온보딩·인증 4 · 핵심 계획 6 · 결제·계정 5 · 위젯 4 · 브랜드·심볼 적용 ver 4), 단일 HTML 파일, 통일 버튼 규격(44px), `S-08`·`S-07S`·`S-10`·`S-11` 한 화면 동적 점진 공개(실제 진행 + 미리보기 1·2·3), 라이트/다크(폰 시안만), 섹션 필터, 한 장 보기, 아트보드별 명세 드로어. `B-01`~`B-04`는 로고마크·마스코트를 적용한 심볼 적용 비교 시안. S-02의 A·C는 **1차 후보(미확정)**, B는 제외 |
 | [`docs/assets/`](docs/assets) | 브랜드 자산 원본 — `blueprint-logo-mark.png`(로고마크 1번, 1024px) · `blueprint-mascot.png`(종이 마스코트 3번, 1024px). 시안 보드에는 320px WebP 인라인 data URI로 임베드 |
