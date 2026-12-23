@@ -32,7 +32,7 @@ export function createPgliteRpc(db: PGlite): Rpc {
 export interface Harness {
   db: PGlite;
   app: (request: Request) => Promise<Response>;
-  logs: { tool: string; ok: boolean; code?: string }[];
+  logs: { tool: string; ok: boolean; code?: string; via: 'mcp' | 'rest' }[];
   issueToken(userId: string, scopes?: string[]): Promise<string>;
   connect(token: string): Promise<Client>;
   /** Calls a tool and returns its parsed JSON payload plus the error flag. */
@@ -79,7 +79,15 @@ export async function createHarness(): Promise<Harness> {
     async call(client, name, args = {}) {
       const result = await client.callTool({ name, arguments: args });
       const content = result.content as { type: string; text: string }[];
-      return { isError: result.isError === true, data: JSON.parse(content[0]!.text) };
+      const text = content[0]!.text;
+      // The SDK itself rejects input that breaks the advertised shape, as plain text.
+      let data: unknown;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        data = { sdk_error: text };
+      }
+      return { isError: result.isError === true, data };
     },
   };
 }

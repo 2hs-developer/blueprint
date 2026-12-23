@@ -21,11 +21,10 @@ import {
   type Board,
   type Cell,
   type GoalNode,
+  type McpToolName,
 } from '@blueprint/shared-types';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import { requireScope, type AuthContext } from './auth.js';
+import { requireScope, type AuthContext, type McpScope } from './auth.js';
 import { RpcError, type Rpc } from './rpc.js';
 
 export interface ToolContext {
@@ -34,23 +33,33 @@ export interface ToolContext {
   /** Current time as ISO string; injectable for tests. */
   now: () => string;
   /** Receives the tool name and outcome only — never arguments or tokens. */
-  log: (entry: { tool: string; ok: boolean; code?: string }) => void;
+  log: (entry: { tool: string; ok: boolean; code?: string; via: 'mcp' | 'rest' }) => void;
 }
+
+/**
+ * One tool, defined once. The MCP endpoint and the REST endpoint both run
+ * `parse` (the shared Zod schema) and then `execute`, so they cannot drift.
+ */
+export interface ToolDefinition {
+  name: McpToolName;
+  title: string;
+  description: string;
+  scope: McpScope;
+  /** Flat object shape advertised to clients (MCP inputSchema, REST catalog). */
+  inputShape: z.ZodRawShape;
+  /** Full validation, including rules a flat shape cannot express. */
+  parse: (raw: unknown) => unknown;
+  execute: (input: never, context: ToolContext) => Promise<Record<string, unknown>>;
+}
+
+export type ToolOutcome =
+  { ok: true; data: Record<string, unknown> } | { ok: false; code: string; message: string };
 
 interface BoardBundle {
   board: Board;
   goal_nodes: GoalNode[];
   cells: Cell[];
   last_activity: Record<string, string>;
-}
-
-function ok(data: Record<string, unknown>): CallToolResult {
-  return { content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data };
-}
-
-function fail(code: string, message: string): CallToolResult {
-  const error = { error: { code, message } };
-  return { isError: true, content: [{ type: 'text', text: JSON.stringify(error) }] };
 }
 
 function describeCell(cell: MandalartCell<GoalNode>, cellIdByGoal: Map<string, string>) {
@@ -79,64 +88,47 @@ async function loadBoard(context: ToolContext, boardId: string) {
   return { bundle, projection, cellIdByGoal };
 }
 
-/** Registers the seven Phase 1 tools (PRD 5.1). Names and inputs are fixed. */
-export function registerTools(server: McpServer, context: ToolContext): void {
-  const { rpc, auth } = context;
+function define<S extends z.ZodType>(
+  definition: Omit<ToolDefinition, 'parse' | 'execute'> & {
+    schema: S;
+    execute: (input: z.infer<S>, context: ToolContext) => Promise<Record<string, unknown>>;
+  },
+): ToolDefinition {
+  const { schema, execute, ...rest } = definition;
+  return {
+    ...rest,
+    parse: (raw) => schema.parse(raw ?? {}),
+    execute: execute as ToolDefinition['execute'],
+  };
+}
 
-  const run =
-    <T>(tool: string, scope: 'read' | 'write', handler: (input: T) => Promise<CallToolResult>) =>
-    async (input: T): Promise<CallToolResult> => {
-      try {
-        requireScope(auth, scope);
-        const result = await handler(input);
-        context.log({ tool, ok: true });
-        return result;
-      } catch (error) {
-        const code =
-          error instanceof RpcError
-            ? error.code
-            : error instanceof z.ZodError
-              ? 'invalid_input'
-              : 'internal_error';
-        const message =
-          error instanceof RpcError
-            ? error.message
-            : error instanceof z.ZodError
-              ? error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')
-              : 'unexpected error';
-        context.log({ tool, ok: false, code });
-        return fail(code, message);
-      }
-    };
-
-  server.registerTool(
-    'list_boards',
-    {
-      title: '보드 목록',
-      description:
-        "List the user's plan boards with the core goal and overall achievement (%). Archived boards are left out unless include_archived is true.",
-      inputSchema: ListBoardsInputSchema.shape,
-      annotations: { readOnlyHint: true },
-    },
-    run('list_boards', 'read', async (input: z.infer<typeof ListBoardsInputSchema>) => {
-      const boards = await rpc('mcp_list_boards', {
+/** The seven Phase 1 tools (PRD 5.1). Names and inputs are fixed. */
+export const TOOLS: readonly ToolDefinition[] = [
+  define({
+    name: 'list_boards',
+    title: '보드 목록',
+    description:
+      "List the user's plan boards with the core goal and overall achievement (%). Archived boards are left out unless include_archived is true.",
+    scope: 'read',
+    inputShape: ListBoardsInputSchema.shape,
+    schema: ListBoardsInputSchema,
+    execute: async (input, { rpc, auth }) => ({
+      boards: await rpc('mcp_list_boards', {
         p_user_id: auth.userId,
         p_include_archived: input.include_archived ?? false,
-      });
-      return ok({ boards });
+      }),
     }),
-  );
+  }),
 
-  server.registerTool(
-    'get_board',
-    {
-      title: '보드 보기',
-      description:
-        'Read one mandalart board: the core goal, its 8 areas (sub goals) and their actions with progress. Pass sub_goal_id (the cell_id of a sub goal) to read only that 3x3 area. Empty squares are listed as free positions.',
-      inputSchema: GetBoardInputSchema.shape,
-      annotations: { readOnlyHint: true },
-    },
-    run('get_board', 'read', async (input: z.infer<typeof GetBoardInputSchema>) => {
+  define({
+    name: 'get_board',
+    title: '보드 보기',
+    description:
+      'Read one mandalart board: the core goal, its 8 areas (sub goals) and their actions with progress. Pass sub_goal_id (the cell_id of a sub goal) to read only that 3x3 area. Empty squares are listed as free positions.',
+    scope: 'read',
+    inputShape: GetBoardInputSchema.shape,
+    schema: GetBoardInputSchema,
+    execute: async (input, context) => {
       const { bundle, projection, cellIdByGoal } = await loadBoard(context, input.board_id);
       const areas = projection.areas
         .filter((area) => area.sub.goal !== null)
@@ -153,7 +145,7 @@ export function registerTools(server: McpServer, context: ToolContext): void {
       if (input.sub_goal_id && selected.length === 0) {
         throw new RpcError('cell_not_found: sub_goal_id is not a sub goal of this board');
       }
-      return ok({
+      return {
         board: {
           id: bundle.board.id,
           title: bundle.board.title,
@@ -168,50 +160,49 @@ export function registerTools(server: McpServer, context: ToolContext): void {
         free_sub_goal_positions: projection.areas
           .filter((area) => area.sub.goal === null)
           .map((area) => area.position_index),
-      });
-    }),
-  );
-
-  server.registerTool(
-    'create_board',
-    {
-      title: '보드 만들기',
-      description:
-        'Create a new board with its core goal. Optionally pass up to 8 sub_goals, each { title, actions?: string[] } with up to 8 action titles, to draft the whole mandalart at once.',
-      inputSchema: CreateBoardInputSchema.shape,
+      };
     },
-    run('create_board', 'write', async (input: z.infer<typeof CreateBoardInputSchema>) => {
-      const boardId = (await rpc('mcp_create_board', {
-        p_user_id: auth.userId,
+  }),
+
+  define({
+    name: 'create_board',
+    title: '보드 만들기',
+    description:
+      'Create a new board with its core goal. Optionally pass up to 8 sub_goals, each { title, actions?: string[] } with up to 8 action titles, to draft the whole mandalart at once.',
+    scope: 'write',
+    inputShape: CreateBoardInputSchema.shape,
+    schema: CreateBoardInputSchema,
+    execute: async (input, context) => {
+      const boardId = (await context.rpc('mcp_create_board', {
+        p_user_id: context.auth.userId,
         p_title: input.title,
         p_year: input.year,
         p_core_goal: input.core_goal,
         p_sub_goals: input.sub_goals ?? [],
       })) as string;
       const { projection } = await loadBoard(context, boardId);
-      return ok({ board_id: boardId, filled_cells: projection.filled_cells });
-    }),
-  );
-
-  server.registerTool(
-    'upsert_cell',
-    {
-      title: '칸 만들기·고치기',
-      description:
-        'Create or edit one goal. Address it by cell_id, or by level + parent_id + position_index (0-3 and 5-8; 4 is the parent itself). level "sub" goes under the core goal cell, "action" under a sub goal cell. fields: title, memo, target_date (YYYY-MM-DD), color (#RRGGBB).',
-      inputSchema: {
-        board_id: IdSchema,
-        cell_id: IdSchema.optional(),
-        level: GoalLevelSchema.optional(),
-        parent_id: IdSchema.optional(),
-        position_index: PositionIndexSchema.optional(),
-        fields: CellFieldsSchema,
-      },
+      return { board_id: boardId, filled_cells: projection.filled_cells };
     },
-    run('upsert_cell', 'write', async (raw: unknown) => {
-      const input = UpsertCellInputSchema.parse(raw);
+  }),
+
+  define({
+    name: 'upsert_cell',
+    title: '칸 만들기·고치기',
+    description:
+      'Create or edit one goal. Address it by cell_id, or by level + parent_id + position_index (0-3 and 5-8; 4 is the parent itself). level "sub" goes under the core goal cell, "action" under a sub goal cell. fields: title, memo, target_date (YYYY-MM-DD), color (#RRGGBB).',
+    scope: 'write',
+    inputShape: {
+      board_id: IdSchema,
+      cell_id: IdSchema.optional(),
+      level: GoalLevelSchema.optional(),
+      parent_id: IdSchema.optional(),
+      position_index: PositionIndexSchema.optional(),
+      fields: CellFieldsSchema,
+    },
+    schema: UpsertCellInputSchema,
+    execute: async (input, { rpc, auth }) => {
       const byId = 'cell_id' in input;
-      const cell = (await rpc('mcp_upsert_cell', {
+      const cell = await rpc('mcp_upsert_cell', {
         p_user_id: auth.userId,
         p_board_id: input.board_id,
         p_fields: input.fields,
@@ -219,103 +210,125 @@ export function registerTools(server: McpServer, context: ToolContext): void {
         p_level: byId ? null : input.level,
         p_parent_id: byId ? null : (input.parent_id ?? null),
         p_position_index: byId ? null : input.position_index,
-      })) as Cell;
-      return ok({ cell });
-    }),
-  );
-
-  server.registerTool(
-    'update_progress',
-    {
-      title: '진행률 바꾸기',
-      description:
-        'Set progress (0-100) and/or status (todo, in_progress, done) of a goal and add an optional note to its history. Only goals without goals under them can be set; a goal that has children is calculated automatically and the call is refused with derived_progress_locked.',
-      inputSchema: {
-        cell_id: IdSchema,
-        progress_pct: ProgressPctSchema.optional(),
-        status: GoalStatusSchema.optional(),
-        note: z.string().max(2000).optional(),
-      },
+      });
+      return { cell };
     },
-    run('update_progress', 'write', async (raw: unknown) => {
-      const input = UpdateProgressInputSchema.parse(raw);
-      const cell = (await rpc('mcp_update_progress', {
-        p_user_id: auth.userId,
+  }),
+
+  define({
+    name: 'update_progress',
+    title: '진행률 바꾸기',
+    description:
+      'Set progress (0-100) and/or status (todo, in_progress, done) of a goal and add an optional note to its history. Only goals without goals under them can be set; a goal that has children is calculated automatically and the call is refused with derived_progress_locked.',
+    scope: 'write',
+    inputShape: {
+      cell_id: IdSchema,
+      progress_pct: ProgressPctSchema.optional(),
+      status: GoalStatusSchema.optional(),
+      note: z.string().max(2000).optional(),
+    },
+    schema: UpdateProgressInputSchema,
+    execute: async (input, context) => {
+      const cell = (await context.rpc('mcp_update_progress', {
+        p_user_id: context.auth.userId,
         p_cell_id: input.cell_id,
         p_progress_pct: input.progress_pct ?? null,
         p_status: input.status ?? null,
         p_note: input.note ?? null,
       })) as Cell;
       const { projection } = await loadBoard(context, cell.board_id);
-      return ok({ cell, board_achievement_pct: projection.achievement_pct });
+      return { cell, board_achievement_pct: projection.achievement_pct };
+    },
+  }),
+
+  define({
+    name: 'get_stale_or_focus_goals',
+    title: '집중할 목표 찾기',
+    description:
+      'Suggest the goals that most need attention this week or month: overdue, due soon, never started or untouched for the timeframe. Returns up to limit goals (default 2) with the reason.',
+    scope: 'read',
+    inputShape: GetStaleOrFocusGoalsInputSchema.shape,
+    schema: GetStaleOrFocusGoalsInputSchema,
+    execute: async (input, context) => {
+      const { bundle, projection, cellIdByGoal } = await loadBoard(context, input.board_id);
+      // Only goals that are visible on the board can be suggested.
+      const visible = new Set(projection.cells.flatMap((cell) => cell.goal?.id ?? []));
+      const picked = pickFocusGoals(
+        bundle.goal_nodes.filter((node) => visible.has(node.id)),
+        bundle.last_activity,
+        context.now(),
+        input.timeframe,
+        input.limit,
+      );
+      const titleOf = new Map(bundle.goal_nodes.map((node) => [node.id, node.title]));
+      return {
+        timeframe: input.timeframe,
+        goals: picked.map((item) => ({
+          cell_id: cellIdByGoal.get(item.goal.id) ?? null,
+          title: item.goal.title,
+          level: item.goal.level,
+          area: item.goal.parent_goal_id ? (titleOf.get(item.goal.parent_goal_id) ?? null) : null,
+          status: item.goal.status,
+          progress_pct: item.goal.progress_pct,
+          target_date: item.goal.target_date,
+          reason: item.reason,
+          days_since_activity: item.days_since_activity,
+          days_until_target: item.days_until_target,
+        })),
+      };
+    },
+  }),
+
+  define({
+    name: 'create_contextual_reminder',
+    title: '맥락 리마인드 만들기',
+    description:
+      "Schedule a personal reminder for one goal. message is what the user will read; reason_context is why now, based on what you know about the user's situation; scheduled_for is an ISO 8601 time with offset.",
+    scope: 'write',
+    inputShape: CreateContextualReminderInputSchema.shape,
+    schema: CreateContextualReminderInputSchema,
+    execute: async (input, { rpc, auth }) => ({
+      reminder: await rpc('mcp_create_reminder', {
+        p_user_id: auth.userId,
+        p_board_id: input.board_id,
+        p_cell_id: input.cell_id,
+        p_message: input.message,
+        p_reason_context: input.reason_context,
+        p_scheduled_for: input.scheduled_for,
+      }),
     }),
-  );
+  }),
+];
 
-  server.registerTool(
-    'get_stale_or_focus_goals',
-    {
-      title: '집중할 목표 찾기',
-      description:
-        'Suggest the goals that most need attention this week or month: overdue, due soon, never started or untouched for the timeframe. Returns up to limit goals (default 2) with the reason.',
-      inputSchema: GetStaleOrFocusGoalsInputSchema.shape,
-      annotations: { readOnlyHint: true },
-    },
-    run(
-      'get_stale_or_focus_goals',
-      'read',
-      async (input: z.infer<typeof GetStaleOrFocusGoalsInputSchema>) => {
-        const { bundle, projection, cellIdByGoal } = await loadBoard(context, input.board_id);
-        // Only goals that are visible on the board can be suggested.
-        const visible = new Set(projection.cells.flatMap((cell) => cell.goal?.id ?? []));
-        const picked = pickFocusGoals(
-          bundle.goal_nodes.filter((node) => visible.has(node.id)),
-          bundle.last_activity,
-          context.now(),
-          input.timeframe,
-          input.limit,
-        );
-        const titleOf = new Map(bundle.goal_nodes.map((node) => [node.id, node.title]));
-        return ok({
-          timeframe: input.timeframe,
-          goals: picked.map((item) => ({
-            cell_id: cellIdByGoal.get(item.goal.id) ?? null,
-            title: item.goal.title,
-            level: item.goal.level,
-            area: item.goal.parent_goal_id ? (titleOf.get(item.goal.parent_goal_id) ?? null) : null,
-            status: item.goal.status,
-            progress_pct: item.goal.progress_pct,
-            target_date: item.goal.target_date,
-            reason: item.reason,
-            days_since_activity: item.days_since_activity,
-            days_until_target: item.days_until_target,
-          })),
-        });
-      },
-    ),
-  );
+export function findTool(name: string): ToolDefinition | undefined {
+  return TOOLS.find((tool) => tool.name === name);
+}
 
-  server.registerTool(
-    'create_contextual_reminder',
-    {
-      title: '맥락 리마인드 만들기',
-      description:
-        "Schedule a personal reminder for one goal. message is what the user will read; reason_context is why now, based on what you know about the user's situation; scheduled_for is an ISO 8601 time with offset.",
-      inputSchema: CreateContextualReminderInputSchema.shape,
-    },
-    run(
-      'create_contextual_reminder',
-      'write',
-      async (input: z.infer<typeof CreateContextualReminderInputSchema>) => {
-        const reminder = await rpc('mcp_create_reminder', {
-          p_user_id: auth.userId,
-          p_board_id: input.board_id,
-          p_cell_id: input.cell_id,
-          p_message: input.message,
-          p_reason_context: input.reason_context,
-          p_scheduled_for: input.scheduled_for,
-        });
-        return ok({ reminder });
-      },
-    ),
-  );
+/** Scope check, validation, execution and logging — shared by MCP and REST. */
+export async function runTool(
+  tool: ToolDefinition,
+  raw: unknown,
+  context: ToolContext,
+  via: 'mcp' | 'rest',
+): Promise<ToolOutcome> {
+  try {
+    requireScope(context.auth, tool.scope);
+    const data = await tool.execute(tool.parse(raw) as never, context);
+    context.log({ tool: tool.name, ok: true, via });
+    return { ok: true, data };
+  } catch (error) {
+    let code = 'internal_error';
+    let message = 'unexpected error';
+    if (error instanceof RpcError) {
+      code = error.code;
+      message = error.message;
+    } else if (error instanceof z.ZodError) {
+      code = 'invalid_input';
+      message = error.issues
+        .map((issue) => `${issue.path.join('.') || 'input'}: ${issue.message}`)
+        .join('; ');
+    }
+    context.log({ tool: tool.name, ok: false, code, via });
+    return { ok: false, code, message };
+  }
 }

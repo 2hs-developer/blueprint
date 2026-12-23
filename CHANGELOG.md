@@ -6,6 +6,14 @@ Blueprint의 주요 변경 사항을 최신순으로 기록합니다.
 
 ## [Unreleased]
 
+### 2026-12-24 — REST 엔드포인트 · 화면 설계서 v0.5
+
+#### Added
+- **`apps/mcp-server` REST API**: `GET /api/tools`(도구 목록·입력 스키마), `POST /api/tools/<도구 이름>`. 커스텀 MCP를 등록할 수 없는 AI도 같은 Bearer 토큰으로 도구 7종을 쓸 수 있다. MCP와 같은 도구 정의·검증·오류 코드를 쓴다.
+
+#### Changed
+- **`docs/screen-spec.md` v0.5**: 확정 결정(OD-01 A 스텝형 · OD-05 이메일 로그인 · OD-10 옵션 1 · Phase 1 온라인 전용)을 본문에 반영하고 옛 "미확정"·기기 보관 서술을 정리.
+
 ### 2026-12-23 — Remote MCP 서버 (Issue #3) · 사전 준비
 
 #### Added

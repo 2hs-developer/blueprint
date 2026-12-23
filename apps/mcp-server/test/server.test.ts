@@ -87,7 +87,7 @@ describe('http and authentication', () => {
   it('logs tool names and outcomes only', async () => {
     await h.call(demo, 'list_boards');
     const text = JSON.stringify(h.logs);
-    expect(h.logs.at(-1)).toEqual({ tool: 'list_boards', ok: true });
+    expect(h.logs.at(-1)).toEqual({ tool: 'list_boards', ok: true, via: 'mcp' });
     expect(text).not.toContain(demoToken);
     expect(text).not.toContain(DEMO_USER);
   });
