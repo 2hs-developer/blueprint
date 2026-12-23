@@ -111,13 +111,13 @@ blueprint/ (Monorepo - pnpm / Turborepo)
 - `goal_nodes` (정규 목표 노드 — View 독립)
   - `id`, `user_id`, `board_id` (계획 컨테이너 `boards.id`), `parent_goal_id` (self FK, nullable — `core → sub → action` 계층), `level` (`core` | `sub` | `action`), `title`, `memo`, `status` (`todo` | `in_progress` | `done`), `progress_pct` (`0..100`), `target_date`, `period` (`year` | `half` | `quarter` | `month` | `week` | `day`, nullable), `color`, `position_index` (형제 간 정렬 힌트 — View 좌표 아님), `created_at`, `updated_at`, `updated_by` (`user` | `ai_mcp`)
 - `goal_relations` (목표 간 의미 관계 — View 독립)
-  - `id`, `user_id`, `board_id`, `source_goal_id`, `target_goal_id`, `relation_type` (`parent_child` | `depends_on` | `aligns_with` | `blocks` | `related_to`), `created_at`
+  - `id`, `user_id`, `board_id`, `source_goal_id`, `target_goal_id`, `relation_type` (`parent_child` | `depends_on` | `aligns_with` | `blocks` | `related_to`), `created_at`, `updated_at`
   - 계층은 `goal_nodes.parent_goal_id`를 기본으로 하고, 교차 관계(의존·정렬 등)는 `goal_relations`에 둔다. `parent_child` 관계는 무결성 확인·교차 View 조회용으로 병행할 수 있다.
 - `board_views` (View 설정 — 렌더링 렌즈)
   - `id`, `board_id`, `user_id`, `view_type` (`mandalart` | `quarterly_roadmap` | `monthly_roadmap` | `okr` | `eisenhower` | `routine_table` | `mindmap`), `title`, `is_default`, `config` JSONB (View별 배치·좌표·그룹핑: 예 `mandalart`는 3×3 영역 배치, `eisenhower`는 사분면 배정), `created_at`, `updated_at`
   - Phase 1에서는 보드당 `view_type='mandalart'` 1개를 기본 생성한다. View 전환은 새 `board_views` 행을 추가·선택하는 것으로 충분하며 Goal Graph 데이터는 이동하지 않는다.
 - `boards` (계획 컨테이너 — 기존 유지)
-  - `id`, `user_id`, `title`, `year`, `period_start`, `period_end`, `theme_color`, `is_archived`, `created_at`
+  - `id`, `user_id`, `title`, `year`, `period_start`, `period_end`, `theme_color`, `is_archived`, `created_at`, `updated_at`
 - `cells` (만다라트 View #1 투영·호환 레이어 — 기존 유지 + `goal_node_id`)
   - `id`, `board_id`, `goal_node_id` (FK → `goal_nodes.id`), `level` (`core` | `sub` | `action`), `parent_cell_id`, `position_index` (`0..8`, View 좌표), `title`, `memo`, `color`, `status` (`todo` | `in_progress` | `done`), `progress_pct` (`0..100`), `target_date`, `updated_at`, `updated_by` (`user` | `ai_mcp`)
   - `cells`는 만다라트 `board_views`에서 Goal Graph를 9×9(73칸: 핵심 1 + 세부 8 + 실행 64)로 투영한 결과다. 정규 값의 원천은 `goal_nodes`이며, `title`·`memo`·`status`·`progress_pct`·`target_date` 등은 투영 시 동기화한다(Phase 1은 쓰기용 DB 함수 안에서 한 트랜잭션으로 동기화, 이후 구체화 뷰(materialized view)로 대체 가능).
@@ -129,9 +129,9 @@ blueprint/ (Monorepo - pnpm / Turborepo)
   - `user_id` (PK, FK → `auth.users.id`), `role` (`employee` | `student` | `freelancer` | `founder` | `other`), `planning_style` (`big_picture` | `step_by_step` | `daily_routine`), `review_cadence` (`daily` | `weekly` | `monthly`), `theme_mode` (`system` | `light` | `dark`), `onboarded_at` (nullable), `created_at`, `updated_at`
   - 포맷 추천(S-02)과 리마인드 맥락에만 쓴다. 민감 정보는 저장하지 않는다.
 - `reminders` (맥락형 리마인드)
-  - `id`, `user_id`, `board_id`, `cell_id` (nullable), `goal_node_id` (nullable), `cadence` (`weekly` | `monthly` | `contextual`), `message`, `reason_context`, `scheduled_for`, `status` (`pending` | `sent` | `accepted` | `dismissed`)
+  - `id`, `user_id`, `board_id`, `cell_id` (nullable), `goal_node_id` (nullable), `cadence` (`weekly` | `monthly` | `contextual`), `message`, `reason_context`, `scheduled_for`, `status` (`pending` | `sent` | `accepted` | `dismissed`), `created_at`, `updated_at`
 - `mcp_tokens` (AI 에이전트 연동 토큰 — 사용자별 스코프 제어)
-  - `id`, `user_id`, `label` (예: `Claude`, `Pickle`), `token_hash`, `scopes`, `last_used_at`
+  - `id`, `user_id`, `label` (예: `Claude`, `Pickle`), `token_hash`, `scopes`, `last_used_at`, `created_at`
 
 ### 4.2 Phase 2 placeholder (마이그레이션만 준비 — Phase 1 비활성)
 

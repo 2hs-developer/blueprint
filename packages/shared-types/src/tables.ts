@@ -82,6 +82,7 @@ export const GoalRelationSchema = z.object({
   target_goal_id: IdSchema,
   relation_type: GoalRelationTypeSchema,
   created_at: TimestampSchema,
+  updated_at: TimestampSchema,
 });
 export type GoalRelation = z.infer<typeof GoalRelationSchema>;
 
@@ -128,6 +129,7 @@ export const BoardSchema = z.object({
   theme_color: HexColorSchema.nullable(),
   is_archived: z.boolean(),
   created_at: TimestampSchema,
+  updated_at: TimestampSchema,
 });
 export type Board = z.infer<typeof BoardSchema>;
 
@@ -154,7 +156,10 @@ export const CellSchema = z.object({
 });
 export type Cell = z.infer<typeof CellSchema>;
 
-/** `progress_logs` — history of direct progress changes, keyed by goal. */
+/**
+ * `progress_logs` — history of direct progress changes, keyed by goal.
+ * Append-only: rows are never edited, so there is no `updated_at`.
+ */
 export const ProgressLogSchema = z.object({
   id: IdSchema,
   cell_id: IdSchema.nullable(),
@@ -179,6 +184,8 @@ export const ReminderSchema = z.object({
   reason_context: z.string().max(2000).nullable(),
   scheduled_for: TimestampSchema,
   status: ReminderStatusSchema,
+  created_at: TimestampSchema,
+  updated_at: TimestampSchema,
 });
 export type Reminder = z.infer<typeof ReminderSchema>;
 
