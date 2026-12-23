@@ -8,7 +8,7 @@ _최종 갱신: 2026-12-23 (Claude Code)_
 
 ## 현재 상태
 - 단계: **Phase 1 구현 중 — Issue #1 · #2 완료**(모노레포 · 공용 패키지 · DB 스키마 · RLS · 쓰기 함수). 다음은 Issue #3(Remote MCP 서버).
-- DB: `supabase/migrations`의 SQL은 내장 PostgreSQL 테스트로 검증했고(`pnpm --filter @blueprint/supabase test`), **실제 Supabase 프로젝트에는 아직 적용하지 않았다**(사용자가 프로젝트를 만든 뒤 적용). 쓰기 규칙·접근 권한 표는 `supabase/README.md`.
+- DB: `supabase/migrations`의 SQL은 내장 PostgreSQL 테스트로 검증했고(`pnpm --filter @blueprint/supabase test`), **실제 Supabase 프로젝트(이름 `blueprint`, 무료 등급)에 2026-12-23 적용했다**(`supabase db push --remote`, 표 12개 RLS 켜짐·권한 설정 읽기 전용 조회로 확인. 시드는 넣지 않았다). 이 PC는 `supabase login`·`supabase link` 완료, DB 비밀번호는 커밋되지 않는 `.env`의 `SUPABASE_DB_PASSWORD`. 쓰기 규칙·접근 권한 표는 `supabase/README.md`.
 - 코드 검증: 저장소 폴더에서 `pnpm install` 후 `pnpm check`(타입 검사 · 단위 테스트 · 빌드). 실행 방법은 `README.md`의 "로컬 실행 · 검증".
 - 도구 버전: Node.js 26 · pnpm 12 · TypeScript 6.0.x(7.x는 typescript-eslint 미지원이라 고정 — `owner-intent.md` D-15) · Next.js 16 · Expo SDK 58 · Zod 4 · Vitest 5.
 - 사용자 PC 개발 환경(Windows 11): Git · GitHub CLI(`gh`, `2hs-developer` 로그인) · Node.js LTS · pnpm 설치 완료, 저장소는 `C:\2hs\projects\blueprint`에 클론.
@@ -51,7 +51,7 @@ _최종 갱신: 2026-12-23 (Claude Code)_
 - **원칙**: 완성도 최우선. 최소 프롬프트 워크플로 — 사용자는 `이슈 #N 해 줘`처럼 짧게 지시, 에이전트는 합리적 기본값으로 진행하고 짧은 한국어로 보고. 비용·권한·되돌리기 어려운 결정만 질문.
 
 ## 다음 할 일
-1. **사용자 할 일**: Supabase 무료 계정·프로젝트 만들기(Claude Code가 단계별 안내). 만든 뒤 마이그레이션을 적용해 실제 환경에서 확인한다.
+1. **사전 준비 진행 중(I-11)**: Supabase 완료. 남은 것 — Vercel 가입·로그인, 무료 AI 키 발급(OD-11), 휴대폰 Expo Go 설치. 끝나면 #3부터 #8까지 멈추지 않고 이어서 진행한다.
 2. **Issue #3** 착수: `이슈 #3 해 줘` → Remote MCP 서버(도구 7종). 쓰기는 `app.*` 함수를 토큰 주인의 `user_id`로 부른다(`service_role` 전용 래퍼 또는 사용자 JWT — #3에서 정한다). 토큰 검증 함수도 #3에서 추가.
 3. 이후 순서: #7 → #4 → #8. (#7 전에 OD-05, #4 전에 OD-01, #8 전에 OD-11 확정)
 
