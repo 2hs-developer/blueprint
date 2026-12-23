@@ -74,7 +74,7 @@ supabase db reset
 
 ## AI 초안 함수 배포 (이슈 #8)
 
-운영 Supabase에 올리는 명령이다. **아직 실행하지 않았다**(운영 환경 변경이라 사용자 확인 후 실행). `supabase` 폴더에서 실행한다.
+운영 Supabase에 올리는 명령이다. 2026-12-24에 한 번 실행해 배포돼 있다(코드를 고치면 다시 실행). `supabase` 폴더에서 실행한다.
 
 ```powershell
 pnpm --filter @blueprint/shared-types build
@@ -95,4 +95,4 @@ pnpm exec supabase functions deploy generate-board-draft
 - `.env.functions`는 `LLM_PROVIDER` · `LLM_API_KEY`(· 선택 `LLM_MODEL` · `AI_DRAFT_DAILY_LIMIT`)만 담은 파일이다. 커밋되지 않는다(`.env*` 무시).
 - 다른 제공자로 바꾸려면 `functions/_shared/<이름>.ts` 어댑터를 추가하고 `providers.ts`에 한 줄을 더한 뒤 `LLM_PROVIDER`를 바꾼다.
 - 함수가 배포되지 않은 동안에도 앱은 동작한다: 새 계획은 빈 보드로 시작한다.
-- Deno에서의 묶음(공용 타입을 `packages/shared-types/dist`에서 가져오는 `functions/deno.json`)은 배포 때 처음 실행된다. 로직 자체는 Node 테스트와 실제 Gemini 호출로 확인했다.
+- 공용 타입은 `functions/generate-board-draft/deno.json`이 `packages/shared-types/dist`에서 가져온다. 그래서 배포 전에 `shared-types`를 빌드해야 하고, 이 설정 파일은 함수 폴더 안에 있어야 한다.
