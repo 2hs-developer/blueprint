@@ -6,7 +6,7 @@ import {
   VIEW_LABELS,
   defaultPlanYear,
   newPlanBlocker,
-  planFromInput,
+  startPlan,
   toAppError,
 } from '@blueprint/client';
 import { useRouter } from 'next/navigation';
@@ -22,6 +22,7 @@ import {
   Sheet,
 } from '../../components/ui';
 import { useBoardsApi, viewRegistry } from '../../lib/boards';
+import { getSupabase } from '../../lib/supabase';
 
 const THIS_YEAR = new Date().getFullYear();
 
@@ -54,8 +55,11 @@ export default function NewPlanPage() {
     setBusy(true);
     setError(null);
     try {
-      const id = await api.createBoard(planFromInput(text, year));
-      router.replace(`/b/${id}`);
+      const client = getSupabase();
+      if (!client) return;
+      // The AI drafts the sub goals; if it cannot, the board starts empty.
+      const plan = await startPlan(client, api, text, year);
+      router.replace(`/b/${plan.boardId}${plan.drafted ? '' : `?notice=${plan.reason}`}`);
     } catch (cause) {
       setError(`보드를 만들지 못했어요. ${toAppError(cause).message}`);
       setBusy(false);
@@ -158,6 +162,11 @@ export default function NewPlanPage() {
           <Button busy={busy} onClick={() => void create()}>
             이걸로 시작하기
           </Button>
+          {busy ? (
+            <p className="caption center" role="status">
+              AI가 초안을 만드는 중이에요. 잠시만 기다려 주세요…
+            </p>
+          ) : null}
           <button type="button" className="link" onClick={() => setFormats(true)}>
             다른 포맷 보기
           </button>

@@ -4,7 +4,7 @@ import {
   VIEW_LABELS,
   defaultPlanYear,
   newPlanBlocker,
-  planFromInput,
+  startPlan,
   radius,
   toAppError,
 } from '@blueprint/client';
@@ -14,6 +14,7 @@ import { BackHandler, StyleSheet, TextInput, View } from 'react-native';
 import { useAccount } from '../src/account';
 import { Collapsible, FormatSheet, MiniMandalart, Pill } from '../src/board-ui';
 import { registry, useBoardsApi } from '../src/boards';
+import { getSupabase } from '../src/lib/supabase';
 import { useRequireUser } from '../src/guard';
 import { nextExampleIndex, yearChoices } from '../src/lib/board-logic';
 import {
@@ -93,8 +94,11 @@ export default function NewPlanScreen() {
     setBusy(true);
     setError(null);
     try {
-      const boardId = await api.createBoard(planFromInput(text, year));
-      router.replace(`/b/${boardId}`);
+      const client = getSupabase();
+      if (!client) return;
+      // The AI drafts the sub goals; if it cannot, the board starts empty.
+      const plan = await startPlan(client, api, text, year);
+      router.replace(`/b/${plan.boardId}${plan.drafted ? '' : `?notice=${plan.reason}`}`);
     } catch (cause) {
       setError(toAppError(cause).message);
       setBusy(false);
@@ -209,6 +213,11 @@ export default function NewPlanScreen() {
 
             <View style={layout.bottom}>
               <AppButton label="이걸로 시작하기" busy={busy} onPress={() => void create()} />
+              {busy ? (
+                <T size="caption" center>
+                  AI가 초안을 만드는 중이에요. 잠시만 기다려 주세요…
+                </T>
+              ) : null}
               <View style={layout.centerItems}>
                 <LinkText label="다른 포맷 보기" onPress={() => setFormats(true)} />
               </View>

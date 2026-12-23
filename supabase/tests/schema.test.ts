@@ -28,7 +28,7 @@ beforeAll(async () => {
 });
 
 describe('migrations and seed', () => {
-  it('apply cleanly and create the twelve tables', async () => {
+  it('apply cleanly and create every table', async () => {
     expect(migrationFiles().length).toBeGreaterThanOrEqual(2);
     const tables = await db.query<{ tablename: string }>(
       `select tablename from pg_tables where schemaname = 'public'`,

@@ -7,6 +7,7 @@ import {
   countDescendants,
   createBoardsApi,
   createRendererRegistry,
+  startPlan,
   defaultPlanYear,
   describeLog,
   draftOf,
@@ -377,5 +378,58 @@ describe('boards api', () => {
     await expect(failing.api.saveProgress(uuid(1), { progress_pct: 10 })).rejects.toMatchObject({
       code: 'invalid_input',
     });
+  });
+});
+
+describe('starting a plan with the in-app AI', () => {
+  const DRAFT = {
+    core_goal: '건강하게 한 해 보내기',
+    sub_goals: [{ title: '운동', actions: ['주 3회 달리기'] }],
+  };
+  function setup(invoke: () => Promise<{ data: unknown; error: unknown }>) {
+    const created: unknown[] = [];
+    const client = {
+      functions: { invoke },
+      rpc: async (_fn: string, args: unknown) => {
+        created.push(args);
+        return { data: uuid(77), error: null };
+      },
+    } as unknown as SupabaseClient;
+    return { client, api: createBoardsApi(client, 'web'), created };
+  }
+
+  it('creates the board with the draft when the AI answers', async () => {
+    const { client, api, created } = setup(async () => ({ data: { draft: DRAFT }, error: null }));
+    expect(await startPlan(client, api, '건강하게 한 해 보내기', 2027)).toEqual({
+      boardId: uuid(77),
+      drafted: true,
+    });
+    expect(created[0]).toMatchObject({ p_year: 2027, p_sub_goals: DRAFT.sub_goals });
+  });
+
+  it('still creates the board, empty, whenever the draft fails', async () => {
+    const cases: [() => Promise<{ data: unknown; error: unknown }>, string][] = [
+      [
+        async () => ({ data: { draft: null, reason: 'rate_limited' }, error: null }),
+        'rate_limited',
+      ],
+      [async () => ({ data: null, error: { message: 'Function not found' } }), 'provider_error'],
+      [async () => ({ data: { something: 'else' }, error: null }), 'provider_error'],
+      [
+        async () => {
+          throw new Error('Failed to fetch');
+        },
+        'provider_error',
+      ],
+    ];
+    for (const [invoke, reason] of cases) {
+      const { client, api, created } = setup(invoke);
+      expect(await startPlan(client, api, '건강하게 한 해 보내기', 2027)).toEqual({
+        boardId: uuid(77),
+        drafted: false,
+        reason,
+      });
+      expect(created[0]).toMatchObject({ p_core_goal: '건강하게 한 해 보내기', p_sub_goals: [] });
+    }
   });
 });

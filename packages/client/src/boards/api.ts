@@ -13,6 +13,7 @@ import {
   type GoalPeriod,
   type GoalStatus,
   type ProgressLog,
+  type SubGoalDraft,
 } from '@blueprint/shared-types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError, toAppError } from '../account/errors.js';
@@ -38,6 +39,8 @@ export interface NewBoardInput {
   title: string;
   year: number;
   core_goal: string;
+  /** An AI draft of sub goals and actions (issue #8). */
+  sub_goals?: SubGoalDraft[];
 }
 
 export interface ProgressChangeInput {
@@ -111,6 +114,7 @@ export function createBoardsApi(client: SupabaseClient, source: ClientSource) {
         p_title: input.title,
         p_year: input.year,
         p_core_goal: input.core_goal,
+        p_sub_goals: input.sub_goals ?? [],
       });
     },
 

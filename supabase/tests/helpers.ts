@@ -22,6 +22,7 @@ export const ALL_TABLES = [
   'entitlements',
   'print_exports',
   'share_tokens',
+  'ai_draft_requests',
 ] as const;
 
 const read = (...parts: string[]) => readFileSync(join(supabaseDir, ...parts), 'utf8');
@@ -48,7 +49,7 @@ export async function createDatabase(options: { seed?: boolean } = {}): Promise<
   return db;
 }
 
-type Role = 'authenticated' | 'anon';
+type Role = 'authenticated' | 'anon' | 'service_role';
 
 /**
  * Runs `fn` the way the API would for a signed-in user (or a visitor):

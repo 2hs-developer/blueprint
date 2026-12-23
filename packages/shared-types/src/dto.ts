@@ -129,3 +129,35 @@ export const CreateContextualReminderInputSchema = z.object({
   scheduled_for: TimestampSchema,
 });
 export type CreateContextualReminderInput = z.infer<typeof CreateContextualReminderInputSchema>;
+
+// ---------------------------------------------------------------------------
+// In-app AI board draft (issue #8, PRD 5.3)
+// ---------------------------------------------------------------------------
+
+/** What the user typed on S-02, plus the year the plan is for. */
+export const GenerateBoardDraftInputSchema = z.object({
+  prompt: z.string().trim().min(5).max(200),
+  year: z.number().int().min(2000).max(2100),
+});
+export type GenerateBoardDraftInput = z.infer<typeof GenerateBoardDraftInputSchema>;
+
+/** Why a board was started empty instead of with an AI draft. */
+export const DraftFallbackReasonSchema = z.enum([
+  'not_configured',
+  'rate_limited',
+  'timeout',
+  'provider_error',
+  'invalid_output',
+]);
+export type DraftFallbackReason = z.infer<typeof DraftFallbackReasonSchema>;
+
+/**
+ * Result of the `generate-board-draft` function. It only drafts; the app
+ * then creates the board with `create_board`, with or without the draft, so
+ * a failed draft never blocks starting a plan (REQ-03).
+ */
+export const GenerateBoardDraftResultSchema = z.union([
+  z.object({ draft: BoardDraftSchema }),
+  z.object({ draft: z.null(), reason: DraftFallbackReasonSchema }),
+]);
+export type GenerateBoardDraftResult = z.infer<typeof GenerateBoardDraftResultSchema>;

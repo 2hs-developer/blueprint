@@ -1,4 +1,5 @@
 import {
+  DRAFT_FALLBACK_MESSAGES,
   VIEW_LABELS,
   openBoard,
   toAppError,
@@ -49,7 +50,11 @@ export default function BoardScreen() {
   const ready = useRequireUser();
   const router = useRouter();
   const api = useBoardsApi();
-  const params = useLocalSearchParams<{ boardId: string; goal?: string }>();
+  const params = useLocalSearchParams<{ boardId: string; goal?: string; notice?: string }>();
+  const draftNotice =
+    params.notice && params.notice in DRAFT_FALLBACK_MESSAGES
+      ? DRAFT_FALLBACK_MESSAGES[params.notice as keyof typeof DRAFT_FALLBACK_MESSAGES]
+      : null;
   const boardId = params.boardId;
   const { toast, show } = useToast();
 
@@ -198,6 +203,7 @@ export default function BoardScreen() {
         </View>
 
         {refreshError ? <ErrorBanner message={refreshError} onRetry={() => void reload()} /> : null}
+        {draftNotice ? <InfoBanner message={draftNotice} /> : null}
 
         <View style={layout.centerItems}>
           <Pill

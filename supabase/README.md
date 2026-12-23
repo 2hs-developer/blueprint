@@ -6,6 +6,8 @@
 | `migrations/20261223000100_write_functions.sql` | 쓰기 함수 5개(`create_board` · `upsert_cell` · `update_progress` · `delete_cell` · `duplicate_board`) |
 | `seed.sql` | **로컬 전용** 예시 데이터: 73칸을 모두 채운 보드 1개 + 일부만 채운 보드 1개 |
 | `migrations/20261224000000_goal_period.sql` | 목표의 기간(`period`)을 저장하는 함수 `set_goal_period` (이슈 #4) |
+| `migrations/20261224000100_ai_draft_quota.sql` | AI 초안 요청 기록 표 `ai_draft_requests`와 하루 횟수 제한 함수 `ai_claim_draft` (이슈 #8) |
+| `functions/generate-board-draft/` | AI 보드 초안 Edge Function. 로직은 `functions/_shared/`(프롬프트 · 응답 검증 · 제공자 어댑터 · 요청 처리)에 있고 `tests/draft.test.ts`가 검증한다 |
 | `tests/` | 내장 PostgreSQL(PGlite)로 마이그레이션·시드·RLS·쓰기 함수를 검증하는 테스트 |
 
 ## 검증
@@ -68,3 +70,29 @@ supabase db reset
 | `share_tokens` | 본인 | 서버만 | 서버만 | 서버만 | 접근 불가 |
 
 자식 표의 `user_id`·`board_id`는 복합 외래 키로 묶여 있어, 본인 `user_id`를 적고 남의 보드에 행을 붙이는 것도 막힌다.
+
+
+## AI 초안 함수 배포 (이슈 #8)
+
+운영 Supabase에 올리는 명령이다. **아직 실행하지 않았다**(운영 환경 변경이라 사용자 확인 후 실행). `supabase` 폴더에서 실행한다.
+
+```powershell
+pnpm --filter @blueprint/shared-types build
+```
+
+```powershell
+pnpm exec supabase db push --linked
+```
+
+```powershell
+pnpm exec supabase secrets set --env-file ../.env.functions
+```
+
+```powershell
+pnpm exec supabase functions deploy generate-board-draft
+```
+
+- `.env.functions`는 `LLM_PROVIDER` · `LLM_API_KEY`(· 선택 `LLM_MODEL` · `AI_DRAFT_DAILY_LIMIT`)만 담은 파일이다. 커밋되지 않는다(`.env*` 무시).
+- 다른 제공자로 바꾸려면 `functions/_shared/<이름>.ts` 어댑터를 추가하고 `providers.ts`에 한 줄을 더한 뒤 `LLM_PROVIDER`를 바꾼다.
+- 함수가 배포되지 않은 동안에도 앱은 동작한다: 새 계획은 빈 보드로 시작한다.
+- Deno에서의 묶음(공용 타입을 `packages/shared-types/dist`에서 가져오는 `functions/deno.json`)은 배포 때 처음 실행된다. 로직 자체는 Node 테스트와 실제 Gemini 호출로 확인했다.

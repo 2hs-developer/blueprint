@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  DRAFT_FALLBACK_MESSAGES,
   openBoard,
   targetOfSquare,
   toAppError,
@@ -18,6 +19,7 @@ import {
   ButtonLink,
   ErrorBanner,
   Header,
+  InfoBanner,
   LoadingScreen,
   OfflineBanner,
   ProgressBar,
@@ -44,6 +46,15 @@ export default function BoardPage() {
   const [menu, setMenu] = useState(false);
   const [formats, setFormats] = useState(false);
   const deepLinked = useRef(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // A board that could not get an AI draft says so once (S-02 fallback).
+  useEffect(() => {
+    const reason = new URLSearchParams(window.location.search).get('notice');
+    if (reason && reason in DRAFT_FALLBACK_MESSAGES) {
+      setNotice(DRAFT_FALLBACK_MESSAGES[reason as keyof typeof DRAFT_FALLBACK_MESSAGES]);
+    }
+  }, []);
 
   const load = useCallback(async () => {
     if (!api || !boardId) return;
@@ -141,6 +152,7 @@ export default function BoardPage() {
       />
       <OfflineBanner />
       {error ? <ErrorBanner message={error} onRetry={() => void load()} /> : null}
+      {notice ? <InfoBanner>{notice}</InfoBanner> : null}
 
       <section className="stack" aria-label="전체 달성률">
         <div className="row">

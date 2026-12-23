@@ -6,6 +6,12 @@ Blueprint의 주요 변경 사항을 최신순으로 기록합니다.
 
 ## [Unreleased]
 
+### 2026-12-24 — 앱 내 AI 보드 초안 (Issue #8)
+
+#### Added
+- **AI 초안**: 새 계획의 한두 줄 입력으로 세부 목표 8개와 실행 목표 초안을 채운 보드를 만든다. Supabase Edge Function `generate-board-draft`가 LLM을 부르고, 제공자는 환경변수로 바꾼다(지금은 Gemini 무료 등급).
+- AI가 실패하거나 꺼져 있어도 입력을 핵심 목표로 둔 빈 보드로 시작한다. 사용자당 하루 횟수 제한(`ai_draft_requests`).
+
 ### 2026-12-24 — 보드 화면: 홈 · 새 계획 · 만다라트 · 목표 편집 (Issue #4)
 
 #### Added

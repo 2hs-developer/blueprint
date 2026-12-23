@@ -136,3 +136,7 @@ begin
   );
 end;
 $$;
+
+-- One recorded AI draft request (issue #8), so access tests cover the table.
+insert into public.ai_draft_requests (user_id)
+values ('00000000-0000-4000-8000-000000000001');
