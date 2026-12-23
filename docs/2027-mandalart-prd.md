@@ -94,7 +94,7 @@ blueprint/ (Monorepo - pnpm / Turborepo)
 - **View 설정**: `board_views` (`view_type`: `mandalart` | `quarterly_roadmap` | `monthly_roadmap` | `okr` | `eisenhower` | `routine_table` | `mindmap`, `config` JSONB).
 - **렌더러**: `ViewRenderer` 인터페이스(입력: Goal Graph + `board_views.config` → 출력: React 컴포넌트). Phase 1은 `mandalart` View #1만 구현하고, 다른 View는 같은 인터페이스로 등록한다.
 - **매핑 로직**: Goal Graph ↔ 만다라트 9×9·3×3 투영, View 전환 헬퍼는 `packages/core` 순수 함수로 두고 단위 테스트로 고정한다.
-- **쓰기 경로**: 모든 변경은 Goal Graph에 먼저 쓰고, `cells` 투영은 같은 트랜잭션에서 재계산한다(이중 진실 금지).
+- **쓰기 경로**: 모든 변경은 Goal Graph에 먼저 쓰고, `cells` 투영은 같은 트랜잭션에서 재계산한다(이중 진실 금지). 웹·앱은 Supabase에 직접 쓰므로 별도 서비스 계층이 없다. 따라서 쓰기는 **DB 함수(RPC) 하나**로 모으고 웹·앱·MCP 서버가 모두 그 함수를 호출한다. 클라이언트가 `goal_nodes`·`cells`를 따로따로 직접 수정하지 않는다.
 
 ### 위젯 데이터 동기화 전략
 - **공통 원칙**: 위젯은 웹뷰가 아닌 OS 네이티브 코드로 구현한다.
@@ -120,10 +120,14 @@ blueprint/ (Monorepo - pnpm / Turborepo)
   - `id`, `user_id`, `title`, `year`, `period_start`, `period_end`, `theme_color`, `is_archived`, `created_at`
 - `cells` (만다라트 View #1 투영·호환 레이어 — 기존 유지 + `goal_node_id`)
   - `id`, `board_id`, `goal_node_id` (FK → `goal_nodes.id`), `level` (`core` | `sub` | `action`), `parent_cell_id`, `position_index` (`0..8`, View 좌표), `title`, `memo`, `color`, `status` (`todo` | `in_progress` | `done`), `progress_pct` (`0..100`), `target_date`, `updated_at`, `updated_by` (`user` | `ai_mcp`)
-  - `cells`는 만다라트 `board_views`에서 Goal Graph를 9×9(73칸: 핵심 1 + 세부 8 + 실행 64)로 투영한 결과다. 정규 값의 원천은 `goal_nodes`이며, `title`·`memo`·`status`·`progress_pct`·`target_date` 등은 투영 시 동기화한다(Phase 1은 서비스 계층 트랜잭션 동기화, 이후 구체화 뷰(materialized view)로 대체 가능).
+  - `cells`는 만다라트 `board_views`에서 Goal Graph를 9×9(73칸: 핵심 1 + 세부 8 + 실행 64)로 투영한 결과다. 정규 값의 원천은 `goal_nodes`이며, `title`·`memo`·`status`·`progress_pct`·`target_date` 등은 투영 시 동기화한다(Phase 1은 쓰기용 DB 함수 안에서 한 트랜잭션으로 동기화, 이후 구체화 뷰(materialized view)로 대체 가능).
+  - 제목이 없는 빈 칸은 `goal_nodes`·`cells` 행을 만들지 않는다. 빈 칸은 `packages/core`의 투영이 자리만 채워 그린다.
 - `progress_logs` (진행 기록·체크 히스토리)
-  - `id`, `cell_id` (nullable 호환), `goal_node_id`, `delta_note`, `previous_pct`, `new_pct`, `source` (`app` | `web` | `widget` | `mcp`), `logged_at`
+  - `id`, `cell_id` (nullable 호환), `goal_node_id` (**필수**), `delta_note`, `previous_pct`, `new_pct`, `source` (`app` | `web` | `widget` | `mcp`), `logged_at`
   - `goal_node_id`로 View와 무관하게 목표별 진행 기록을 보존한다.
+- `profiles` (사용자 프로필·성향 — S-08)
+  - `user_id` (PK, FK → `auth.users.id`), `role` (`employee` | `student` | `freelancer` | `founder` | `other`), `planning_style` (`big_picture` | `step_by_step` | `daily_routine`), `review_cadence` (`daily` | `weekly` | `monthly`), `theme_mode` (`system` | `light` | `dark`), `onboarded_at` (nullable), `created_at`, `updated_at`
+  - 포맷 추천(S-02)과 리마인드 맥락에만 쓴다. 민감 정보는 저장하지 않는다.
 - `reminders` (맥락형 리마인드)
   - `id`, `user_id`, `board_id`, `cell_id` (nullable), `goal_node_id` (nullable), `cadence` (`weekly` | `monthly` | `contextual`), `message`, `reason_context`, `scheduled_for`, `status` (`pending` | `sent` | `accepted` | `dismissed`)
 - `mcp_tokens` (AI 에이전트 연동 토큰 — 사용자별 스코프 제어)
@@ -136,6 +140,9 @@ blueprint/ (Monorepo - pnpm / Turborepo)
 - `entitlements` (경량 하이브리드 권한)
   - `id`, `user_id`, `tier` (`free` | `plus` | `pro`), `feature_key` (예: `print_export`, `season_pack`, `multi_view`, `mcp_coaching`, `contextual_reminder`) 또는 `feature_flags` JSONB, `source` (`subscription` | `one_time` | `promo` | `trial`), `status` (`active` | `expired` | `revoked`), `valid_from`, `valid_until`, `metadata` JSONB, `created_at`
   - Phase 1에서는 마이그레이션·타입만 준비하고 과금 연동·게이팅은 Phase 2(#6)에서 활성화한다.
+- `share_tokens` (읽기 전용 공유 링크·QR 토큰)
+  - `id`, `user_id`, `board_id`, `view_id` (FK → `board_views.id`, nullable), `token_hash` (UNIQUE), `expires_at` (nullable), `revoked_at` (nullable), `created_at`
+  - 원문 토큰은 생성 시 1회만 보여 주고 해시만 저장한다. `/share/:token` 페이지와 인쇄물 QR이 이 토큰을 쓴다(§7.2).
 
 ### 4.3 테이블 역할 요약
 
@@ -147,7 +154,24 @@ blueprint/ (Monorepo - pnpm / Turborepo)
 | `cells` | Phase 1 | 만다라트 View #1 투영·호환 | 만다라트 좌표 |
 | `progress_logs` | Phase 1 | 진행 히스토리 | 없음(`goal_node_id` 기준) |
 | `reminders` / `mcp_tokens` | Phase 1 | 리마인드·MCP 토큰 | 없음 |
-| `print_exports` / `entitlements` | Phase 2 placeholder | 인쇄 작업·경량 권한 | 없음 |
+| `profiles` | Phase 1 | 사용자 프로필·성향·테마 설정 | 없음 |
+| `print_exports` / `entitlements` / `share_tokens` | Phase 2 placeholder | 인쇄 작업·경량 권한·공유 토큰 | 없음 |
+
+### 4.4 진행률·달성률 계산 규칙
+
+> 용어: 목표 하나의 값은 **진행률**(`progress_pct`), 영역·보드 단위로 모은 값은 **달성률**이다. 이 규칙은 `packages/core`의 순수 함수로 구현하고 단위 테스트로 고정한다.
+
+1. **모든 깊이의 목표가 진행률을 가진다.** 핵심·세부·실행 어느 단계든 `progress_pct`(정수 `0..100`)가 있다.
+2. **하위 목표가 없는 목표는 직접 입력한다.** 실행 칸은 항상 직접 입력이다. 실행 칸을 하나도 채우지 않은 세부 목표, 세부 목표를 하나도 채우지 않은 핵심 목표도 직접 입력할 수 있다.
+3. **하위 목표가 하나라도 있는 목표는 자동 계산한다.** 값은 하위 8칸의 진행률 평균이고, **빈 칸은 0%로 센다**(분모는 항상 8). 이때 직접 입력은 막는다. 하위 목표가 모두 지워지면 다시 직접 입력으로 돌아간다(마지막 계산값을 유지).
+4. **영역 달성률**은 그 세부 목표의 진행률이고, **전체 달성률**은 핵심 목표의 진행률이다. 64개 실행 칸이 모두 채워진 보드에서는 73칸 평균과 같은 값이 된다.
+5. **반올림**: 평균은 반올림하지 않은 하위 값으로 계산하고, 저장·표시할 때만 정수로 반올림한다(0.5는 올림).
+6. **상태와 진행률의 일관성**:
+   - `done`이면 100, 100이면 `done`이다.
+   - `todo`이면 0이다.
+   - 진행률을 1~99로 바꾸면 `in_progress`가 된다. 100에서 내리면 `in_progress`, 0으로 내리면 직전 상태가 `in_progress`일 때는 그대로 두고 그 밖에는 `todo`가 된다.
+   - 자동 계산되는 목표의 상태도 같은 규칙으로 정한다(0 → `todo`, 100 → `done`, 그 밖 → `in_progress`).
+7. **기록**: 직접 입력으로 값이 바뀔 때만 `progress_logs`에 남긴다. 자동 계산으로 바뀐 상위 목표의 값은 기록하지 않는다.
 
 ---
 
@@ -167,6 +191,9 @@ AI 에이전트가 만다라트를 자연스럽게 읽고, 업데이트하고, �
 | `get_stale_or_focus_goals` | 최근 기록이 없거나 이번 주/이번 달 집중이 필요한 목표 추천 | `board_id`, `timeframe` (`week`\|`month`), `limit` |
 | `create_contextual_reminder` | AI가 파악한 생활 맥락에 맞춘 개인화 리마인드 등록 | `board_id`, `cell_id`, `message`, `reason_context`, `scheduled_for` |
 
+- `create_board`의 `sub_goals[]` 각 항목은 `{ title, actions?: string[] }`이다. `actions`는 그 세부 목표 아래 실행 계획 제목(최대 8개)이며, 주면 핵심·세부·실행 초안을 한 번에 만든다.
+- 도구 입력의 `cell_id`는 만다라트 투영의 칸을 가리킨다. 서버는 그 칸의 `goal_node_id`를 찾아 Goal Graph에 쓴다(§3 쓰기 경로).
+
 ### 5.2 Phase 2 후보 도구 (Phase 1에는 구현하지 않음)
 
 | Tool 이름 | 설명 | 주요 입력 |
@@ -176,6 +203,17 @@ AI 에이전트가 만다라트를 자연스럽게 읽고, 업데이트하고, �
 | `export_printable_plan` | 인쇄용 PDF/PNG 내보내기 요청(프리셋·QR 포함) — `print_exports` 작업 생성 후 다운로드 URL 반환 | `board_id`, `view_id?`, `preset`, `format` (`pdf`\|`png`), `include_qr?` |
 
 > **보안 원칙**: 모든 MCP 요청은 사용자별 토큰(`Bearer`) 또는 OAuth로 인증되며, Supabase RLS를 통해 본인 데이터에만 접근한다. Phase 2 후보 도구는 `entitlements`(예: `print_export`, `multi_view`, `mcp_coaching`)로 게이팅한다.
+
+### 5.3 앱 내 AI 초안 생성 (Phase 1)
+
+MCP는 외부 AI 에이전트(Claude, Pickle 등)가 보드를 다루는 길이고, 이 절은 **앱·웹이 직접 AI를 불러** "한두 줄 입력 → 보드 초안"(S-02, REQ-03)을 만드는 길이다.
+
+- **지금은 무료 등급 LLM API를 쓴다.** 품질·속도·호출 한도의 한계는 받아들인다. 서비스 단계에서 유료 모델로 바꾼다(`docs/owner-intent.md` I-03).
+- **제공자는 교체 가능해야 한다.** 호출 코드는 `generateBoardDraft(input) → { core_goal, sub_goals[] }` 형태의 인터페이스 하나 뒤에 두고, 제공자·모델은 환경변수로 고른다. 출력은 `create_board` 입력과 같은 Zod 스키마로 검증한다.
+- **호출은 서버에서만 한다.** Supabase Edge Function이 로그인한 사용자의 요청만 받아 LLM을 부른다. API 키는 클라이언트·저장소에 두지 않는다.
+- **실패해도 막히지 않는다.** 타임아웃·한도 초과·검증 실패 시 빈 만다라트 보드로 시작하게 한다(REQ-03 ⑤).
+- **입력 UI는 챗봇이 아니다.** 입력창 하나와 결과 카드 하나만 쓴다(screen-spec UX-03).
+- 제공자 선택과 사용자 입력의 학습 이용 여부는 `requirements.md` OD-11에서 정한다.
 
 ---
 
@@ -209,9 +247,9 @@ AI 에이전트가 만다라트를 자연스럽게 읽고, 업데이트하고, �
 - 해상도: 300DPI 이상. 화면용 월페이퍼는 3x 픽셀 기준.
 
 ### 7.2 QR 코드 — 종이 ↔ 라이브 보드 연결
-- 인쇄물 모서리/하단에 QR 배치. 스캔 시 해당 보드의 **라이브 진행 페이지**(`/b/<board_id>?view=<view_id>`)로 이동한다.
-- 공유 범위: 기본은 소유자 본인(로그인) 링크. 공개 인쇄물용으로는 **만료·철회 가능한 읽기 전용 공유 토큰** 옵션을 제공한다(토큰은 해시 저장, 범위는 해당 보드·View로 최소화).
-- 개인정보: QR에 개인 식별 정보를 직접 넣지 않는다(보드 ID + 토큰만).
+- 인쇄물 모서리/하단에 QR 배치. 스캔 시 해당 보드의 **읽기 전용 라이브 진행 페이지**(`/share/:token`)로 이동한다.
+- 공유 범위: QR과 공유 링크는 **만료·철회 가능한 읽기 전용 공유 토큰**(`share_tokens`, §4.2)을 쓴다. 토큰은 해시로 저장하고 범위는 해당 보드·View로 최소화한다. 소유자가 로그인한 상태로 열면 편집 가능한 `/b/:boardId`로 갈 수 있는 링크를 함께 보여 준다.
+- 개인정보: QR에는 토큰만 넣는다. 보드 ID와 개인 식별 정보는 넣지 않는다(서버가 토큰으로 보드·View를 찾는다).
 - QR은 서버에서 생성하며 `print_exports.include_qr`·`qr_target_url`로 기록한다.
 
 ### 7.3 시즌/연말 결산 포스터

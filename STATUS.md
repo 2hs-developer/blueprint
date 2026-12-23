@@ -4,14 +4,17 @@
 > 작업 시작 시 이 파일을 먼저 읽고, 작업 완료·방향 변경·막힘 발생 시 짧고 사실 위주로 갱신해 커밋·푸시한다.
 > 제품·데이터 모델·MCP 명세의 단일 진실 소스는 [`docs/2027-mandalart-prd.md`](docs/2027-mandalart-prd.md), 작업 규칙은 [`CLAUDE.md`](CLAUDE.md), 전체 아이디어 원천은 [`docs/ideas-backlog.md`](docs/ideas-backlog.md)다.
 
-_최종 갱신: 2026-12-23 (Pickle)_
+_최종 갱신: 2026-12-23 (Claude Code)_
 
 ## 현재 상태
-- 단계: **기획·저장소 초기 세팅 + 제품 방향 업그레이드 완료**. Phase 1 구현은 아직 시작 전(Issue #1 착수 대기).
+- 단계: **기획·저장소 초기 세팅 + 제품 방향 업그레이드 완료 + 요구사항 교차 검토 완료(v0.4)**. 사용자 PC 개발 환경 세팅도 끝났다. Phase 1 구현은 아직 시작 전(Issue #1 착수 가능).
+- 사용자 PC 개발 환경(Windows 11): Git · GitHub CLI(`gh`, `2hs-developer` 로그인) · Node.js LTS · pnpm 설치 완료, 저장소는 `C:\2hs\projects\blueprint`에 클론.
+- **작업 브랜치**: 교차 검토 반영은 `docs/requirements-cross-review` 브랜치에 있다. `main`에 합쳐지기 전에는 Pickle이 `main`에서 이 내용을 볼 수 없다.
+- `docs/owner-intent.md` — **사용자 의도·판단 기준·결정 기록**(신규). 작업 시작 시 이 파일 다음으로 읽는다.
 - 저장소: `2hs-developer/blueprint` (**공개/Public** — 친구 공유를 위해 의도적으로 공개 전환됨), 기본 브랜치 `main`. (2026-12-23 `mandalart-2027` → `blueprint`로 이름 변경)
 - 준비된 것:
   - `docs/2027-mandalart-prd.md` — PRD를 **AI 계획 OS**로 확장(Goal Graph ↔ View 분리, 인쇄/내보내기, 하이브리드 수익화, MCP Phase 2 후보, 새 로드맵)
-  - `docs/requirements.md` — **사용자 관점 요구사항 명세서 v0.2 초안**(Claude Code 교차 검토·사용자 확정 대기): 기존 앱 리뷰 불만 `PP-01`~`PP-12` → `REQ-xx` 추적표, Must(Phase 1) 14 · Should(Phase 2) 12 · Later 6 요구사항과 수용 기준, NFR 10건, Open Decisions 10건(**OD-01~OD-09 + OD-10 온보딩·저장 아키텍처 미확정** — 로그인 후 DB 단일화 vs 로컬 체험 후 병합)
+  - `docs/requirements.md` — **사용자 관점 요구사항 명세서 v0.4 — Phase 1 구현 기준**(Claude Code 교차 검토 반영): 기존 앱 리뷰 불만 `PP-01`~`PP-12` → `REQ-xx` 추적표, Must(Phase 1) 14 · Should(Phase 2) 13 · Later 6 요구사항과 수용 기준, NFR 10건, Open Decisions 11건(OD-09 종료 · OD-10 옵션 1 확정 · OD-11 무료 LLM 제공자 신설)
   - `docs/screen-spec.md` — **화면 설계서 v0.2.1 초안**: Core UX 원칙(한 화면에 할 일 하나 / 점진적 공개), **§4 한 화면 동적 점진 공개 확정 패턴**(v0.2.1 — 이전 응답은 상단 요약 칩으로 접히고 다음 질문만 현재 포커스), UX-07 OD-10 트레이드오프, IA·라우트, ASCII 화면 흐름도, 화면별 명세 `S-01`~`S-11`(인증 `S-07G`·`S-07L`·`S-07S` · 프로필 `S-08` · 결제·계정 `S-09`·`S-09P`·`S-10`·`S-11`) + `W-01`~`W-04`(위젯 4종), 통일 버튼 규격, 프로토타입 v3 갭 표
   - `docs/mockups/index.html` — **전체 화면 Figma식 시안 보드 v0.3**(단일 자기완결 HTML, 외부 CDN·폰트·이미지 0): **23개 아트보드 / 5개 섹션** — 01 온보딩·인증(`S-07G` 둘러보기·로그인 게이트 · `S-07L` 로그인 · `S-07S` 회원가입 · `S-08` 프로필·성향) · 02 핵심 계획(`S-01`·`S-02A`·`S-02C`·`S-03`·`S-04`·`S-05`) · 03 결제·구독·계정(`S-06`·`S-09` 요금제 · `S-09P` 결제 · `S-10` 구독 관리 · `S-11` 회원탈퇴) · 04 네이티브 위젯(`W-01` Android 2×2·4×2 · `W-02` Android 4×4 · `W-03` iOS 홈 · `W-04` iOS 잠금) · 05 브랜드·심볼 적용 ver(`B-01` 브랜드 키트 & 앱 아이콘 · `B-02` S-07L 로그인 · `B-03` S-08 온보딩 1/3 · `B-04` S-01 빈 상태·리마인드 — 기존 19개 구성은 두고 로고마크·마스코트만 적용한 비교 시안). **v0.2.1 동적 점진 공개**(v0.2.2에서 `S-08`·`S-07S` 중복 STEP 라벨 제거 + 요약 칩 상·하 여백 정리, v0.2.3에서 요약 칩 위·아래 여백 16px 대칭 + 옵션 카드 `›`/`✓`를 광학 중앙 정렬 인라인 SVG로 교체, v0.2.4에서 CTA 위 알림 배너 `.prog-done` 여백·패딩·라운드 통일, v0.3에서 `05 브랜드·심볼 적용 ver`와 320px WebP data URI 임베드·“Blueprint와 함께” 카피): `S-08` Hero(1/3 직업·역할 → 2/3 계획 스타일 → 3/3 돌아보는 주기 → `Blueprint 시작하기`, 요약 칩 탭 수정) · `S-07S`(이메일 → 이름 → 약관·가입 CTA) · `S-10`(해지 방법 선택 시 사유·환불 기준 펼침) · `S-11`(확인 체크 시 `탈퇴하기` 비활성→빨간 활성) — 아트보드 하단 `미리보기 1·2·3` 토글 + 옵션 클릭으로 실제 진행, Focus/Drawer 클론도 동기화. 툴바 섹션 필터(전체/온보딩·인증/핵심 계획/결제·계정/위젯) · 보드/한 장 보기 · `◐` 라이트·다크 토글은 **폰 시안 화면에만** 적용(바깥 Figma 캔버스·툴바·캡션·명세 드로어는 항상 라이트) · 아트보드별 명세 드로어 · 버튼은 하나의 규격(44px · 16px 패딩 · 14px 라운드 · 13px/800)
   - **라이브 시안 보드(읽기 전용)** — https://pickle.com/m/kbM1_DM9KiHq20eZVPXdgQ (브라우저·Pickle 앱에서 바로 보는 시안 보드. `mini-app update` 후 v0.3 반영. 라이트/다크 토글은 폰 시안 화면에만 적용)
@@ -46,17 +49,27 @@ _최종 갱신: 2026-12-23 (Pickle)_
 - **원칙**: 완성도 최우선. 최소 프롬프트 워크플로 — 사용자는 `이슈 #N 해 줘`처럼 짧게 지시, 에이전트는 합리적 기본값으로 진행하고 짧은 한국어로 보고. 비용·권한·되돌리기 어려운 결정만 질문.
 
 ## 다음 할 일
-1. 사용자 Windows 11 개발 환경 세팅: **VS Code**(Claude Code 확장), **Git**, **Node.js LTS**, **pnpm**.
-2. 저장소 클론 후 Claude Code로 `blueprint` 폴더 열기(`CLAUDE.md`·`STATUS.md` 자동 인식).
-3. **Issue #1** 착수: `이슈 #1 해 줘` → pnpm + Turborepo 모노레포 뼈대, `packages/shared-types`(Goal Graph·`board_views` 포함)·`packages/core` 구현·단위 테스트.
+1. ~~사용자 Windows 11 개발 환경 세팅~~ — 완료(2026-12-23). Claude 데스크톱 앱의 Code 탭을 쓰므로 VS Code는 설치하지 않았다.
+2. ~~저장소 클론 후 Claude Code로 `blueprint` 폴더 열기~~ — 완료(2026-12-23).
+3. `docs/requirements-cross-review` 브랜치를 `main`에 합치기(사용자 승인 필요).
+4. 이슈 본문을 v0.4에 맞추기(아래 "이슈 본문 갱신 필요", 사용자 승인 필요).
+5. **Issue #1** 착수: `이슈 #1 해 줘` → pnpm + Turborepo 모노레포 뼈대, `packages/shared-types`(Goal Graph·`board_views`·`profiles` 포함)·`packages/core`(PRD §4.4 계산 규칙) 구현·단위 테스트.
+
+## 이슈 본문 갱신 필요 (v0.4 반영 — 아직 이슈는 고치지 않음)
+- **#1**: `shared-types`에 `profiles`·`share_tokens` 스키마 추가, `create_board` 입력의 `sub_goals[]` 형태, 달성률 계산은 PRD §4.4 기준.
+- **#2**: `profiles` 테이블과 RLS, `share_tokens` placeholder, `progress_logs.goal_node_id` 필수, 쓰기용 DB 함수(RPC), 인덱스를 `goal_node_id` 기준으로.
+- **#3**: 쓰기는 #2의 DB 함수를 호출. 토큰 **발급**은 이 이슈가 아니라 설정 화면(S-06)에서 한다.
+- **#4**: 둘로 나누는 것을 추천 — (가) 인증·온보딩·설정(`S-07G`·`S-07L`·`S-07S`·`S-08`·`S-06`의 테마와 MCP 토큰 발급), (나) 보드 UI(`S-01`~`S-04`)와 앱 내 AI 초안 생성(PRD §5.3).
+- **#6**: QR·공유 주소를 `/b/<board_id>?view=<view_id>`에서 `/share/:token`으로.
+- **신규 이슈 필요**: REQ-17(습관), REQ-18(캘린더), REQ-26(오프라인·동기화), REQ-33(회원탈퇴).
 
 ## 미해결 / 확인 필요
+- **OD-11 앱 내 AI의 무료 LLM 제공자** — 앱 내 AI를 구현하기 전에 그 시점의 무료 한도·약관(입력의 학습 이용 여부)을 확인해 고른다. API 키 발급은 사용자가 직접 가입해야 한다.
 - ⚠️ **공개 저장소 보안 주의(Claude Code 필독)**: 저장소가 `공개(Public)`이므로 `.env` / API 키 / 토큰 / Supabase service role key 등 비밀값을 **절대 커밋하지 말 것**. Issue #1 착수 시 **가장 먼저 `.gitignore`에 `.env*`·키 파일·시크릿을 등록**하고, 예제 값은 `.env.example`에 플레이스홀더로만 둘 것. 커밋 전 `git diff --cached`로 시크릿 포함 여부를 확인할 것.
 - Issue #1을 막는 항목 없음.
-- `docs/requirements.md`·`docs/screen-spec.md`는 **초안 v0.2** — Claude Code 정밀 교차 검토 + 사용자 lock-in 필요(OD-09). 미확정 결정: OD-01 최종 입력 UX(A/C/절충), OD-02 무료·유료 경계, OD-03 결제 수단, OD-04 인쇄 실물 규격, OD-05 로그인 수단, OD-06 위젯 구성, OD-07 습관 반복 스키마, OD-08 캘린더 연동 범위, **OD-10 온보딩·저장 아키텍처(로그인 후 DB 단일화 vs 로컬 체험 후 로그인 시 병합 — Claude Code 기술 검토 후 사용자 결정)**.
+- `docs/requirements.md`는 **v0.4 — Phase 1 구현 기준**(OD-09 종료, **OD-10은 옵션 1 확정**). `docs/screen-spec.md`는 상단 "v0.4 교차 검토 반영" 메모로 읽는다(본문의 OD-10 미확정·오프라인 서술은 아직 그대로다). 남은 미확정: OD-01 최종 입력 UX(A/C/절충), OD-02 무료·유료 경계, OD-03 결제 수단, OD-04 인쇄 실물 규격, OD-05 로그인 수단, OD-06 위젯 구성, OD-07 습관 반복 스키마, OD-08 캘린더 연동 범위, OD-11 무료 LLM 제공자.
 - Prototype v3는 A/B/C 입력 UX 비교용이라 리뷰 불만 기능 상당수가 미반영 — 반영/미반영 현황은 `screen-spec.md` §6 갭 표 참고. 실제 구현 기준은 `requirements.md`·`screen-spec.md`다.
 - Windows 11에서는 iOS 위젯 로컬 빌드가 불가 → Phase 2(#5)에서 **EAS Build(클라우드 빌드)** 또는 Mac 환경이 필요한지 확인 필요.
-- Issue #1 착수는 사용자가 PC 개발 환경 세팅을 마치는지에 달려 있음(아직 클론 전).
 - 인쇄 프리셋 실물 규격(다이어리 내지 바인더 종류, POD 포스터 최종 사이즈·용지)과 결제 수단(PG/앱스토어 IAP)은 Phase 2(#6) 착수 시 확정 필요.
 
 ## 크로스체크 메모
@@ -65,12 +78,12 @@ _최종 갱신: 2026-12-23 (Pickle)_
 
 | 날짜 | 검토자 | 검토 대상(작성자·커밋) | 잘된 점 | 놓친 점 / 리스크 / 개선 제안 | 사용자 결정 필요 |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-23 | Claude Code | `a0b52bb`까지의 문서 전체(Pickle) — `requirements.md` v0.2~v0.3 · `screen-spec.md` · PRD · 이슈 #1·#2 | 리뷰 불만(PP) → REQ → 화면(S) → 이슈 추적이 일관되고, 미확정을 OD로 분리해 임의 확정을 막았다 | 달성률 계산식 부재, 앱 내 AI를 맡을 주체 부재, MCP 토큰 발급 화면이 어느 이슈에도 없음, `profiles`·`share_tokens` 테이블 부재, 공유 주소 불일치(`/b/…` vs `/share/:token`), "서비스 계층"이 실제로는 없음, Phase 1 화면에 Phase 2 오프라인 요구가 섞임, 보드 복제·회원탈퇴 REQ 누락 → v0.4에 반영 | 이슈 본문 갱신·#4 분할·신규 이슈 생성 승인, OD-11 |
 | 2026-12-23 | Pickle | `f7ec9c3` (Pickle) — Claude Code 작업 아님 | — | — | — |
-
-_아직 Claude Code 작업 이력이 없어 교차 검토 항목 없음. Claude Code의 첫 작업 이후 첫 턴에서 이 표에 기록한다._
 
 ## 최근 핸드오프 로그
 | 날짜 | 작성자 | 내용 | 관련 커밋·이슈 |
+| 2026-12-23 | Claude Code | **요구사항 교차 검토 반영(v0.4) + `docs/owner-intent.md` 신규**: 사용자 PC 개발 환경 세팅·클론 완료. 교차 검토 12건을 사용자가 고른 대로 반영 — 진행률 계산 규칙(PRD §4.4), 앱 내 AI 초안 생성(PRD §5.3, 무료 LLM, OD-11), OD-10 옵션 1, Phase 1 온라인 전용, `profiles`·`share_tokens`, 쓰기용 DB 함수, `/share/:token` 통일, REQ-33. 사용자 의도(I-01~I-10)와 판단 기준을 `owner-intent.md`에 기록하고 `CLAUDE.md`에 읽기·쓰기 규칙 추가. **브랜치 `docs/requirements-cross-review`**(아직 `main`에 합치지 않음), 이슈 본문은 고치지 않음 | 이 커밋 |
 | 2026-12-23 | Pickle | 시안 보드 **v0.3 — 브랜드 자산 저장 + “Blueprint와 함께” + `05 브랜드·심볼 적용 ver`**: 로고마크·마스코트를 `docs/assets/`에 저장(원본 sha256 동일), 320px WebP data URI로 HTML에 **각 1회만** 임베드(총 ~16KB), `S-07L`·캡션·명세·README·screen-spec·requirements의 “AI와 함께”→“Blueprint와 함께” 카피 전환, 기존 19개 구성은 둔 채 `B-01`~`B-04` 비교 시안 · `브랜드` 필터 · 명세 드로어 추가(총 23개 아트보드 / 5개 섹션) | 이 커밋 |
 | 2026-12-23 | Pickle | 시안 보드 **v0.2.4 — CTA 위 알림 배너 간격 통일**: `.prog-done`을 `margin: 12px 0; padding: 10px 12px; border-radius: 12px;`로 통일해 `S-07S`·`S-08`·`S-10`·`S-11`의 알림 배너가 CTA 버튼과 맞닿지 않게 정리 | 이 커밋 |
 | 2026-12-23 | Pickle | 시안 보드 **v0.2.3 — `S-08`·`S-07S` 여백·화살표 정렬 수정**: `.prog-sum` 요약 칩 위·아래 여백 16px/16px 대칭(진행 바 `margin-bottom: 16px` · 칩 `margin: 0 0 16px` · 질문 `margin-top: 0`), `.opt-mark`의 `›`/`✓` 텍스트 글리프를 16×16 인라인 SVG 화살표·체크로 교체해 광학 중앙 정렬 | 이 커밋 |

@@ -6,6 +6,24 @@ Blueprint의 주요 변경 사항을 최신순으로 기록합니다.
 
 ## [Unreleased]
 
+### 2026-12-23 — 요구사항 **v0.4** — Claude Code 교차 검토 반영 · 사용자 의도 문서 도입
+
+#### Added
+- **`docs/owner-intent.md`** — 사용자 의도(I-01~I-10), "누가 무엇을 정하는가" 판단 기준, 결정 기록(D-01~D-12)을 저장소에 둔다. 사용자가 대화에서 고민하고 정한 내용을 여기에 쌓아 같은 판단을 다시 묻지 않게 한다.
+- **진행률·달성률 계산 규칙(PRD §4.4)** — 모든 깊이의 목표가 진행률을 가진다. 하위 목표가 없으면 직접 입력, 있으면 하위 8칸 평균(빈 칸 0%).
+- **앱 내 AI 초안 생성(PRD §5.3, REQ-03)** — 앱·웹이 Supabase Edge Function을 통해 LLM을 불러 "한두 줄 → 보드 초안"을 만든다. 지금은 무료 등급, 제공자는 교체 가능(OD-11).
+- **테이블** — `profiles`(Phase 1, S-08 프로필·테마 설정), `share_tokens`(Phase 2 placeholder).
+- **REQ-33 회원탈퇴·데이터 삭제**, REQ-02에 보드 이름 변경·복제·삭제.
+
+#### Changed
+- **OD-09 종료** — `requirements.md` v0.4를 Phase 1 구현 기준으로 쓴다.
+- **OD-10 확정: 옵션 1** — 로그인 후 DB 단일화. 비로그인은 읽기 전용이다.
+- **Phase 1은 온라인 전용** — 오프라인 읽기와 재연결 동기화는 Phase 2(REQ-26).
+- **쓰기 경로** — "서비스 계층" 대신 DB 함수(RPC) 하나로 모으고 웹·앱·MCP가 모두 호출한다.
+- **공유 주소** — QR과 공유 링크를 `/share/:token`으로 통일(PRD §7.2).
+- `create_board`의 `sub_goals[]` 항목 형태를 `{ title, actions?: string[] }`로 명시. `progress_logs.goal_node_id`는 필수.
+- `CLAUDE.md` — 사용자 의도 기록·의도 충돌 시 질문 규칙 추가, 쓰기 경로·화면 ID 범위·계산 규칙 참조 갱신.
+
 ### 2026-12-23 — 시안 보드 `docs/mockups/index.html` **v0.3** — 브랜드 자산 저장 · “Blueprint와 함께” 카피 · `05 브랜드·심볼 적용 ver`(B-01~B-04)
 
 #### Added

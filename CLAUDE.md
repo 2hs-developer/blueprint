@@ -5,6 +5,7 @@
 [`docs/2027-mandalart-prd.md`](docs/2027-mandalart-prd.md)다. 작업 전 해당 이슈와 PRD의 관련 섹션을 반드시 읽어라.
 단계별 전체 아이디어 원천 목록은 [`docs/ideas-backlog.md`](docs/ideas-backlog.md)다.
 사용자 관점 요구사항·수용 기준은 [`docs/requirements.md`](docs/requirements.md), 화면 IA·흐름·화면별 명세는 [`docs/screen-spec.md`](docs/screen-spec.md)다.
+사용자의 의도와 "누가 무엇을 정하는가"의 기준, 결정 기록은 [`docs/owner-intent.md`](docs/owner-intent.md)다.
 
 ## 이 프로젝트가 하는 일
 - **AI 계획 OS**: 사용자가 말로 자유롭게 계획을 이야기하면 AI가 **Goal Graph**(정규 목표 데이터)로 구조화하고, AI가 추천한 **포맷(View)** 으로 보여 주며, 진행률·맥락형 리마인드·홈·잠금화면 네이티브 위젯·아날로그 인쇄(고해상도 PDF/QR)까지 이어 주는 2027년 서비스.
@@ -20,6 +21,7 @@
 | MCP 서버 | TypeScript MCP SDK, Remote MCP Server, Streamable HTTP (`apps/mcp-server`) |
 | 백엔드 | Supabase (PostgreSQL + Auth + RLS + Edge Functions) |
 | 네이티브 위젯 | Android Kotlin + Jetpack Glance, iOS Swift + WidgetKit |
+| 앱 내 AI | Supabase Edge Function에서 LLM API 호출. 지금은 무료 등급, 제공자는 교체 가능한 인터페이스 뒤에 둔다(PRD §5.3, 제공자는 OD-11) |
 | 품질 | TypeScript `strict`, Zod, Vitest(단위 테스트), ESLint/Prettier |
 
 ## 목표 저장소 구조
@@ -37,6 +39,7 @@ blueprint/
 │   ├── 2027-mandalart-prd.md
 │   ├── requirements.md
 │   ├── screen-spec.md
+│   ├── owner-intent.md
 │   └── ideas-backlog.md
 └── supabase/            # SQL migrations (PostgreSQL + Auth + RLS + Edge Functions)
 ```
@@ -45,13 +48,13 @@ blueprint/
 - **Goal Graph가 단일 정규 데이터(canonical)** 다: 목표·계층·관계·진행률·메모·기간은 `goal_nodes` / `goal_relations`에만 저장한다. View(배치·좌표·그룹핑)는 데이터가 아니다.
 - **View는 렌더링 렌즈**다: `board_views`(`view_type`: `mandalart` | `quarterly_roadmap` | `monthly_roadmap` | `okr` | `eisenhower` | `routine_table` | `mindmap`)가 View별 설정(`config`)만 보관하고, 렌더러는 Goal Graph를 읽어 그린다.
 - View를 바꾸거나 추가해도 **Goal Graph 데이터를 복제·마이그레이션하지 않는다**. View 전환은 `board_views` 행을 추가·선택하는 것으로 끝난다.
-- 기존 `boards` / `cells`는 **만다라트 View #1의 호환·투영 레이어**로 유지한다: `cells.goal_node_id`가 `goal_nodes.id`를 가리키고, 9×9 매핑은 `packages/core`의 Goal Graph ↔ Mandalart 매퍼가 담당한다(Phase 1 쓰기는 서비스 계층에서 Goal Graph와 투영을 한 트랜잭션으로 동기화).
+- 기존 `boards` / `cells`는 **만다라트 View #1의 호환·투영 레이어**로 유지한다: `cells.goal_node_id`가 `goal_nodes.id`를 가리키고, 9×9 매핑은 `packages/core`의 Goal Graph ↔ Mandalart 매퍼가 담당한다(Phase 1 쓰기는 DB 함수(RPC) 하나에서 Goal Graph와 투영을 한 트랜잭션으로 동기화하고, 웹·앱·MCP 서버가 모두 그 함수를 호출한다).
 - 새 View는 `ViewRenderer` 인터페이스(등록 지점)만 구현하면 붙는다. UI·서버에서 Goal Graph를 직접 중복 해석하지 않는다.
 
 ## 작업 규칙 (최소 프롬프트 워크플로)
 **구현 전 기준 확인**: [`docs/requirements.md`](docs/requirements.md)의 해당 `REQ-xx` 수용 기준과 [`docs/screen-spec.md`](docs/screen-spec.md)의 화면 명세(`S-xx`·`W-01`)를 먼저 확인한다. `Open Decisions`(OD-xx)로 남은 사항은 임의로 확정하지 말고, 기본값이 필요하면 이유를 남긴다.
 1. **이슈 먼저 읽기**: 이슈 번호가 주어지면(예: `#3 해 줘`) `gh issue view <N>`으로 본문을 읽는다. Scope 밖 구현은 하지 않되, Done criteria는 모두 충족한다.
-2. **질문은 최소화**: 사용자는 GitHub·개발 도구가 익숙하지 않다. 세부 사항은 합리적 기본값으로 정하고, 무엇을 왜 골랐는지 **짧은 한국어**로 알려준다. 되돌리기 어렵거나 비용·권한이 드는 결정(유료 API, 계정 생성, 배포)만 묻는다.
+2. **질문은 최소화**: 사용자는 GitHub·개발 도구가 익숙하지 않고, 직접 읽고 판단하는 일을 줄이고 싶어 한다. 누가 정하는지는 [`docs/owner-intent.md`](docs/owner-intent.md) §1을 따른다. AI가 정해도 되는 것은 합리적 기본값으로 정하고 무엇을 왜 골랐는지 **짧은 한국어**로 알린다. 사용자에게 물을 때는 선택지와 추천안을 함께 낸다.
 3. **직접 로컬 검증**: 구현 후 `pnpm install` → `pnpm typecheck` → `pnpm test` → `pnpm build`(해당 패키지 범위)를 실행해 확인한다. 실패하면 고친 뒤 보고한다.
 4. **완료 보고**: 바뀐 내용 요약, 복붙 가능한 확인 명령어, 남은 일을 짧은 한국어로 정리한다. 이슈 체크리스트를 갱신하고, Done criteria를 충족하면 이슈를 닫는다.
 5. **다음 단계 제안**: 다음에 진행할 이슈 번호를 하나 추천한다.
@@ -64,13 +67,15 @@ blueprint/
   - 놓친 점 / 리스크 / 개선 제안 (1~2줄, 없으면 "특이사항 없음")
   - 사용자 결정이 필요한 부분 (있을 때만)
   - 작업을 막는 공식 감사가 아니라, 서로의 사각지대를 빠르게 메우는 가벼운 기록으로 유지한다.
+- **사용자 의도 기록**: 작업 시작 시 `STATUS.md` 다음으로 [`docs/owner-intent.md`](docs/owner-intent.md)를 읽는다. 사용자가 대화에서 고민·선택·수정한 내용이 있으면 그 턴 안에 이 문서의 `사용자 의도`·`결정 기록`에 남기고 커밋·푸시한다. 맥락은 대화나 개별 AI의 메모가 아니라 저장소에 둔다.
+- **의도가 달라졌을 때**: 사용자의 새 지시가 `owner-intent.md`에 적힌 의도와 맞지 않으면 조용히 한쪽을 따르지 말고 "이전에 정리한 의도(I-xx)와 맞지 않는 부분이 있습니다. 어느 쪽으로 할까요?"라고 묻는다.
 - 사용자에게 다음 행동을 안내할 때는 GitHub Issues(`#1`~`#6`)와 `STATUS.md` 기준으로 최소 프롬프트로 이어갈 수 있게 적는다.
 - 제품·기능에 의미 있는 변경(새 기능·방향 변경·주요 문서 결정)이 있으면 [`CHANGELOG.md`](CHANGELOG.md)에 항목을 추가하고, `README.md`는 항상 현재형의 깔끔한 정규 소개로 유지한다(변경 서술은 CHANGELOG에만).
 
 ## 코딩 컨벤션
-- 도메인 타입과 Zod 스키마는 `packages/shared-types`에만 정의하고, 앱·서버는 그것을 import한다. 테이블: Phase 1 정규 `goal_nodes`, `goal_relations`, `board_views` + `boards`, `cells`, `progress_logs`, `reminders`, `mcp_tokens`, Phase 2 placeholder `print_exports`, `entitlements`.
+- 도메인 타입과 Zod 스키마는 `packages/shared-types`에만 정의하고, 앱·서버는 그것을 import한다. 테이블: Phase 1 정규 `goal_nodes`, `goal_relations`, `board_views` + `boards`, `cells`, `progress_logs`, `reminders`, `mcp_tokens`, `profiles`, Phase 2 placeholder `print_exports`, `entitlements`, `share_tokens`.
 - 9×9/3×3 매핑, Goal Graph ↔ View 투영, 달성률 계산, 리마인드 규칙 같은 순수 로직은 `packages/core`에 둔다. UI·서버에서 중복 구현하지 않는다.
-- 달성률은 73칸 기준(핵심 1 + 세부 8 + 실행 64). 계산 규칙은 PRD §1·§4를 따르고 단위 테스트로 고정한다.
+- 달성률은 73칸 기준(핵심 1 + 세부 8 + 실행 64). 계산 규칙은 PRD §4.4를 따르고 단위 테스트로 고정한다.
 - Supabase는 모든 테이블에 RLS를 적용해 사용자 본인 데이터만 접근 가능하게 한다. `mcp_tokens`는 해시만 저장하고 원문 토큰을 로그·커밋에 남기지 않는다.
 - MCP 도구 7종의 이름과 입력은 PRD §5.1 표를 그대로 따르며 Phase 1에서 고정한다: `list_boards`, `get_board`, `create_board`, `upsert_cell`, `update_progress`, `get_stale_or_focus_goals`, `create_contextual_reminder`. Phase 2 후보 도구(`recommend_format`, `switch_view`, `export_printable_plan`)는 Phase 1에 구현하지 않는다.
 - 권한(`entitlements`) 판정은 서버/RLS에서 한다. 클라이언트 기능 플래그를 신뢰하지 않는다.
@@ -89,7 +94,8 @@ blueprint/
 - PRD: `docs/2027-mandalart-prd.md`
 - 요구사항 명세서: `docs/requirements.md`
 - 화면 설계서: `docs/screen-spec.md`
-- 구현 전 확인: `docs/requirements.md`의 REQ 수용 기준 · `docs/screen-spec.md`의 화면 명세(S-01~S-07·W-01)
+- 구현 전 확인: `docs/requirements.md`의 REQ 수용 기준 · `docs/screen-spec.md`의 화면 명세(S-01~S-11·W-01~W-04)
+- 사용자 의도·판단 기준·결정 기록: `docs/owner-intent.md`
 - 아이디어 백로그: `docs/ideas-backlog.md`
 - 변경 이력: `CHANGELOG.md`
 - 이슈 목록: `gh issue list`
