@@ -134,6 +134,7 @@ pnpm check
 | --- | --- |
 | `pnpm typecheck` / `pnpm test` / `pnpm build` / `pnpm lint` | 전체 패키지에 각각 실행 |
 | `pnpm format` | Prettier로 코드 정리 |
+| `pnpm --filter @blueprint/supabase test` | 데이터베이스 구조 · 접근 권한 · 쓰기 함수 검증 (Docker 불필요, [`supabase/README.md`](supabase/README.md)) |
 | `pnpm --filter @blueprint/web dev` | 웹 개발 서버 (http://localhost:3000) |
 | `pnpm --filter @blueprint/mcp-server build` 후 `pnpm --filter @blueprint/mcp-server start` | MCP 서버 뼈대 (http://localhost:8787/health) |
 | `pnpm --filter @blueprint/mobile start` | Expo 개발 서버 (휴대폰의 Expo Go 앱으로 확인) |

@@ -7,7 +7,8 @@
 _최종 갱신: 2026-12-23 (Claude Code)_
 
 ## 현재 상태
-- 단계: **Phase 1 구현 중 — Issue #1 완료**(모노레포 뼈대 · `shared-types` · `core`). 다음은 Issue #2(Supabase 스키마·RLS).
+- 단계: **Phase 1 구현 중 — Issue #1 · #2 완료**(모노레포 · 공용 패키지 · DB 스키마 · RLS · 쓰기 함수). 다음은 Issue #3(Remote MCP 서버).
+- DB: `supabase/migrations`의 SQL은 내장 PostgreSQL 테스트로 검증했고(`pnpm --filter @blueprint/supabase test`), **실제 Supabase 프로젝트에는 아직 적용하지 않았다**(사용자가 프로젝트를 만든 뒤 적용). 쓰기 규칙·접근 권한 표는 `supabase/README.md`.
 - 코드 검증: 저장소 폴더에서 `pnpm install` 후 `pnpm check`(타입 검사 · 단위 테스트 · 빌드). 실행 방법은 `README.md`의 "로컬 실행 · 검증".
 - 도구 버전: Node.js 26 · pnpm 12 · TypeScript 6.0.x(7.x는 typescript-eslint 미지원이라 고정 — `owner-intent.md` D-15) · Next.js 16 · Expo SDK 58 · Zod 4 · Vitest 5.
 - 사용자 PC 개발 환경(Windows 11): Git · GitHub CLI(`gh`, `2hs-developer` 로그인) · Node.js LTS · pnpm 설치 완료, 저장소는 `C:\2hs\projects\blueprint`에 클론.
@@ -25,9 +26,9 @@ _최종 갱신: 2026-12-23 (Claude Code)_
   - `CHANGELOG.md` — 프로젝트 초기부터 현재까지의 변경 이력(Keep a Changelog 형식)
   - **라이브 UI 프로토타입(읽기 전용 · 시안 확정까지 업데이트 보류)** — https://pickle.com/m/IFAn7oDFSycTJL0ZqHTz0A (입력 UX 비교용 v3 프론트 프로토타입: A 스텝형 / B 대화형 / C 한 장 집중 스위처, 만다라트·로드맵·OKR·루틴 뷰 전환, 라이트·다크. 서버 저장·AI 연동 전)
   - `CLAUDE.md` — 작업 규칙(확정 스택·아키텍처 원칙 Goal Graph↔View·품질 기준·최소 프롬프트 워크플로·Context Sync·교차 검토)
-  - GitHub Issues #1~#12 — **#1 완료(CLOSED)**, 나머지 OPEN. #1·#2·#3·#4·#6 본문 끝에 **v0.4 교차 검토 반영** 섹션이 있고, 본문과 다르면 그 섹션이 우선한다
+  - GitHub Issues #1~#12 — **#1 · #2 완료(CLOSED)**, 나머지 OPEN. #1·#2·#3·#4·#6 본문 끝에 **v0.4 교차 검토 반영** 섹션이 있고, 본문과 다르면 그 섹션이 우선한다
 - 사용자 환경: **Windows 11**, GitHub·개발 도구가 처음이라 단계별 안내 필요. 한국어로 짧게 지시하는 스타일.
-- 열린 이슈 — **Phase 1**: #2 Supabase 스키마·RLS · #3 Remote MCP 서버 · #7 인증·온보딩·설정(MCP 토큰 발급) · #4 웹/앱 보드 UI(만다라트 View #1) · #8 앱 내 AI 보드 초안 생성 / **Phase 2**: #5 네이티브 위젯·맥락형 리마인드 · #6 인쇄용 PDF/PNG 내보내기(QR 포함) & 하이브리드 권한 · #9 오프라인 읽기·재연결 동기화 · #10 습관·루틴 체크 · #11 캘린더 연동 · #12 회원탈퇴(iOS 출시 전 필수)
+- 열린 이슈 — **Phase 1**: #3 Remote MCP 서버 · #7 인증·온보딩·설정(MCP 토큰 발급) · #4 웹/앱 보드 UI(만다라트 View #1) · #8 앱 내 AI 보드 초안 생성 / **Phase 2**: #5 네이티브 위젯·맥락형 리마인드 · #6 인쇄용 PDF/PNG 내보내기(QR 포함) & 하이브리드 권한 · #9 오프라인 읽기·재연결 동기화 · #10 습관·루틴 체크 · #11 캘린더 연동 · #12 회원탈퇴(iOS 출시 전 필수)
 
 ## 확정된 결정 사항
 - **제품 비전**: 만다라트 전용 앱 → **AI 계획 OS**. 자유 대화 → AI가 **Goal Graph**로 구조화 → 추천 포맷(View)으로 렌더링 → 리마인드·위젯·인쇄까지 연결. 만다라트(9×9)는 **첫 번째 플래그십 View**.
@@ -50,14 +51,15 @@ _최종 갱신: 2026-12-23 (Claude Code)_
 - **원칙**: 완성도 최우선. 최소 프롬프트 워크플로 — 사용자는 `이슈 #N 해 줘`처럼 짧게 지시, 에이전트는 합리적 기본값으로 진행하고 짧은 한국어로 보고. 비용·권한·되돌리기 어려운 결정만 질문.
 
 ## 다음 할 일
-1. **Issue #2** 착수: `이슈 #2 해 줘` → Supabase 스키마·RLS·쓰기용 DB 함수(RPC). 테이블 모양은 `packages/shared-types/src/tables.ts`, 칸 배치·진행률 규칙은 `packages/core`와 맞춘다. **사용자가 Supabase 계정·프로젝트를 만들어야 한다**(무료 등급) — 착수 시 안내.
-2. 이후 순서: #3 → #7 → #4 → #8. (#7 전에 OD-05, #4 전에 OD-01, #8 전에 OD-11 확정)
+1. **사용자 할 일**: Supabase 무료 계정·프로젝트 만들기(Claude Code가 단계별 안내). 만든 뒤 마이그레이션을 적용해 실제 환경에서 확인한다.
+2. **Issue #3** 착수: `이슈 #3 해 줘` → Remote MCP 서버(도구 7종). 쓰기는 `app.*` 함수를 토큰 주인의 `user_id`로 부른다(`service_role` 전용 래퍼 또는 사용자 JWT — #3에서 정한다). 토큰 검증 함수도 #3에서 추가.
+3. 이후 순서: #7 → #4 → #8. (#7 전에 OD-05, #4 전에 OD-01, #8 전에 OD-11 확정)
 
 ## 미해결 / 확인 필요
 - **OD-11 앱 내 AI의 무료 LLM 제공자** — Issue #8 착수 전에 그 시점의 무료 한도·약관(입력의 학습 이용 여부)을 확인해 고른다. API 키 발급은 사용자가 직접 가입해야 한다.
 - ⚠️ **공개 저장소 보안 주의(Claude Code 필독)**: 저장소가 `공개(Public)`이므로 `.env` / API 키 / 토큰 / Supabase service role key 등 비밀값을 **절대 커밋하지 말 것**. Issue #1 착수 시 **가장 먼저 `.gitignore`에 `.env*`·키 파일·시크릿을 등록**하고, 예제 값은 `.env.example`에 플레이스홀더로만 둘 것. 커밋 전 `git diff --cached`로 시크릿 포함 여부를 확인할 것.
-- Issue #2는 사용자의 Supabase 가입·프로젝트 생성이 필요하다(로컬 SQL 작성·검증은 그 전에도 가능). 로컬 Supabase 실행에는 Docker Desktop이 필요하다.
-- `core`의 만다라트 칸 배치는 `board_views.config.placements`를 읽는다. #2에서 `cells.position_index`(투영 레이어)와 이 값을 DB 함수가 같이 맞추도록 한다.
+- **실제 Supabase 미검증**: SQL은 내장 PostgreSQL(PGlite)과 Supabase 흉내(`tests/supabase-stub.sql`)로만 확인했다. 실제 프로젝트의 기본 권한·`auth` 스키마와 어긋나는 곳이 있으면 적용할 때 드러난다. 시드의 예시 사용자는 비밀번호가 없어 로그인할 수 없다(#7에서 로그인 수단을 정한 뒤 보완).
+- 이 PC에는 Docker가 없다. 로컬 Supabase(`supabase start`)가 필요해지면 Docker Desktop 설치가 필요하다.
 - `docs/requirements.md`는 **v0.4 — Phase 1 구현 기준**(OD-09 종료, **OD-10은 옵션 1 확정**). `docs/screen-spec.md`는 상단 "v0.4 교차 검토 반영" 메모로 읽는다(본문의 OD-10 미확정·오프라인 서술은 아직 그대로다). 남은 미확정: OD-01 최종 입력 UX(A/C/절충), OD-02 무료·유료 경계, OD-03 결제 수단, OD-04 인쇄 실물 규격, OD-05 로그인 수단, OD-06 위젯 구성, OD-07 습관 반복 스키마, OD-08 캘린더 연동 범위, OD-11 무료 LLM 제공자.
 - Prototype v3는 A/B/C 입력 UX 비교용이라 리뷰 불만 기능 상당수가 미반영 — 반영/미반영 현황은 `screen-spec.md` §6 갭 표 참고. 실제 구현 기준은 `requirements.md`·`screen-spec.md`다.
 - Windows 11에서는 iOS 위젯 로컬 빌드가 불가 → Phase 2(#5)에서 **EAS Build(클라우드 빌드)** 또는 Mac 환경이 필요한지 확인 필요.
@@ -75,6 +77,7 @@ _최종 갱신: 2026-12-23 (Claude Code)_
 ## 최근 핸드오프 로그
 | 날짜 | 작성자 | 내용 | 관련 커밋·이슈 |
 | --- | --- | --- | --- |
+| 2026-12-23 | Claude Code | **Issue #2 완료**: `supabase/migrations`(표 12개 · 제약 · RLS · 권한, 쓰기 함수 5개 `create_board`·`upsert_cell`·`update_progress`·`delete_cell`·`duplicate_board`), `supabase/seed.sql`(73칸 보드 + 일부만 채운 보드), `supabase/tests`(PGlite 테스트 35개: 사용자 격리 · 쓰기 함수 · `core` 계산과 일치). 이슈 본문과 다르게 한 것은 `owner-intent.md` D-19~D-23. 실제 Supabase 적용은 아직 | 이 커밋 · #2 |
 | 2026-12-23 | Claude Code | **Issue #1 완료**: pnpm + Turborepo 모노레포, `packages/shared-types`(12개 테이블 Zod 스키마 · MCP 도구 7종 입력 · 만다라트 상수), `packages/core`(9×9↔3×3 좌표, Goal Graph → 73칸 투영, PRD §4.4 진행률, 진행 기록·방치 판정, View 등록 지점), `apps/web`·`apps/mobile`·`apps/mcp-server` 뼈대. `pnpm check` 통과(타입 검사 · 테스트 62개 · 빌드). AI가 정한 기본값은 `owner-intent.md` D-15~D-18 | 이 커밋 · #1 |
 | 2026-12-23 | Claude Code | **이슈 정리(v0.4 반영)**: #4를 둘로 나눔(#7 인증·온보딩·설정 / #4 보드 UI), 신규 이슈 #8 앱 내 AI 초안 생성 · #9 오프라인 동기화 · #10 습관 · #11 캘린더 · #12 회원탈퇴 생성, #1·#2·#3·#4·#6 본문 끝에 v0.4 반영 섹션 추가. `requirements.md`·`CLAUDE.md`·`README.md`의 이슈 번호 갱신 | 이 커밋 · #1~#12 |
 | 2026-12-23 | Claude Code | **요구사항 교차 검토 반영(v0.4) + `docs/owner-intent.md` 신규**: 사용자 PC 개발 환경 세팅·클론 완료. 교차 검토 12건을 사용자가 고른 대로 반영 — 진행률 계산 규칙(PRD §4.4), 앱 내 AI 초안 생성(PRD §5.3, 무료 LLM, OD-11), OD-10 옵션 1, Phase 1 온라인 전용, `profiles`·`share_tokens`, 쓰기용 DB 함수, `/share/:token` 통일, REQ-33. 사용자 의도(I-01~I-10)와 판단 기준을 `owner-intent.md`에 기록하고 `CLAUDE.md`에 읽기·쓰기 규칙 추가. `main`에 반영 | `936c94f` |

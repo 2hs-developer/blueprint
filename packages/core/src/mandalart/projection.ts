@@ -207,3 +207,15 @@ export function focusBlock<T extends GoalLike>(
       : area.actions.find((cell) => cell.position_index === inner),
   );
 }
+
+/**
+ * Builds the mandalart layout from stored `cells` rows: goal id -> slot.
+ * In the database the slot of a goal lives in `cells.position_index`.
+ */
+export function placementsFromCells(
+  cells: readonly { goal_node_id: string; position_index: number }[],
+): MandalartViewConfig {
+  const placements: Record<string, number> = {};
+  for (const cell of cells) placements[cell.goal_node_id] = cell.position_index;
+  return { placements };
+}

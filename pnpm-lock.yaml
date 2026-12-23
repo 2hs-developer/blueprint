@@ -284,6 +284,18 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
+  supabase:
+    devDependencies:
+      '@blueprint/core':
+        specifier: workspace:*
+        version: link:../packages/core
+      '@blueprint/shared-types':
+        specifier: workspace:*
+        version: link:../packages/shared-types
+      '@electric-sql/pglite':
+        specifier: ^0.6.4
+        version: 0.6.4
+
 packages:
 
   2g@1.0.1:
@@ -649,6 +661,9 @@ packages:
 
   '@cacheable/utils@2.5.2':
     resolution: {integrity: sha512-tg+/fHidqcD3cDa1n3CzrGjCVL9UzxP4UORvMgNtR1qSa3k95v8qkD3JfigHJwkoyec3ewI4pDlSIvWbs709pQ==}
+
+  '@electric-sql/pglite@0.6.4':
+    resolution: {integrity: sha512-iRuBmkwJ0/vjJ9YQDJC1kk5s1eZI+hiNE9bvLXF7FaO0nvLyYc31l4sek+oDmBkBYz8rJp/XK6gg3SnTdNs0vQ==}
 
   '@emnapi/runtime@1.11.3':
     resolution: {integrity: sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==}
@@ -3847,6 +3862,8 @@ snapshots:
     dependencies:
       hashery: 3.0.6
       keyv: 5.6.0
+
+  '@electric-sql/pglite@0.6.4': {}
 
   '@emnapi/runtime@1.11.3':
     dependencies:

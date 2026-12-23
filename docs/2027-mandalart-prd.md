@@ -121,6 +121,7 @@ blueprint/ (Monorepo - pnpm / Turborepo)
 - `cells` (만다라트 View #1 투영·호환 레이어 — 기존 유지 + `goal_node_id`)
   - `id`, `board_id`, `goal_node_id` (FK → `goal_nodes.id`), `level` (`core` | `sub` | `action`), `parent_cell_id`, `position_index` (`0..8`, View 좌표), `title`, `memo`, `color`, `status` (`todo` | `in_progress` | `done`), `progress_pct` (`0..100`), `target_date`, `updated_at`, `updated_by` (`user` | `ai_mcp`)
   - `cells`는 만다라트 `board_views`에서 Goal Graph를 9×9(73칸: 핵심 1 + 세부 8 + 실행 64)로 투영한 결과다. 정규 값의 원천은 `goal_nodes`이며, `title`·`memo`·`status`·`progress_pct`·`target_date` 등은 투영 시 동기화한다(Phase 1은 쓰기용 DB 함수 안에서 한 트랜잭션으로 동기화, 이후 구체화 뷰(materialized view)로 대체 가능).
+  - 만다라트에서 목표가 놓인 칸은 `cells.position_index` 한 곳에만 저장한다(`board_views.config`에 중복 저장하지 않는다).
   - 제목이 없는 빈 칸은 `goal_nodes`·`cells` 행을 만들지 않는다. 빈 칸은 `packages/core`의 투영이 자리만 채워 그린다.
 - `progress_logs` (진행 기록·체크 히스토리)
   - `id`, `cell_id` (nullable 호환), `goal_node_id` (**필수**), `delta_note`, `previous_pct`, `new_pct`, `source` (`app` | `web` | `widget` | `mcp`), `logged_at`

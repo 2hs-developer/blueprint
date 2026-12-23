@@ -10,6 +10,7 @@ import {
   focusBlock,
   GoalGraphError,
   mandalartProjector,
+  placementsFromCells,
   projectMandalart,
   resolveActiveView,
   setDefaultView,
@@ -217,5 +218,21 @@ describe('views never move goal data', () => {
     );
     expect(mandalartProjector.parseConfig(null)).toEqual({});
     expect(() => mandalartProjector.parseConfig({ placements: { x: 1 } })).toThrow();
+  });
+});
+
+describe('layout from stored cells', () => {
+  it('turns cells rows into placements', () => {
+    const fixture = board(2, [0, 0]);
+    const [a, b] = fixture.subs as [(typeof fixture.subs)[0], (typeof fixture.subs)[0]];
+    const config = placementsFromCells([
+      { goal_node_id: fixture.core.id, position_index: 4 },
+      { goal_node_id: a.id, position_index: 7 },
+      { goal_node_id: b.id, position_index: 2 },
+    ]);
+    const projection = projectMandalart(fixture.nodes, config);
+    expect(findMandalartCell(projection, 'sub', 7)?.goal).toBe(a);
+    expect(findMandalartCell(projection, 'sub', 2)?.goal).toBe(b);
+    expect(projection.core.goal).toBe(fixture.core);
   });
 });

@@ -6,6 +6,18 @@ Blueprint의 주요 변경 사항을 최신순으로 기록합니다.
 
 ## [Unreleased]
 
+### 2026-12-23 — Supabase 스키마 · RLS · 쓰기 함수 (Issue #2)
+
+#### Added
+- **`supabase/migrations`**: 표 12개(Goal Graph 3 · 보드/칸/기록 · 프로필 · 리마인드 · MCP 토큰 · Phase 2 placeholder 3)와 제약 · 인덱스 · `updated_at` 트리거. 모든 표에 RLS를 켜고, 로그인하지 않은 방문자는 아무것도 읽지 못한다.
+- **쓰기 함수 5개**: `create_board` · `upsert_cell` · `update_progress` · `delete_cell` · `duplicate_board`. 목표 쓰기 → 상위 진행률 재계산(PRD §4.4) → `cells` 동기화 → 진행 기록을 한 트랜잭션에서 처리한다. `goal_nodes` · `cells` · `progress_logs`는 함수로만 쓸 수 있다.
+- **`supabase/seed.sql`**(로컬 전용): 73칸을 모두 채운 예시 보드와 일부만 채운 보드.
+- **`supabase/tests`**: 내장 PostgreSQL(PGlite)로 마이그레이션 · 시드 · 사용자 간 격리 · 쓰기 함수를 검증하는 테스트 35개. DB가 저장한 진행률을 `packages/core` 계산 결과와 비교한다.
+- `packages/core`: 저장된 칸에서 만다라트 배치를 만드는 `placementsFromCells`.
+
+#### Changed
+- 만다라트에서 목표가 놓인 칸은 `cells.position_index`에 저장한다(`board_views.config`는 Phase 1에서 비워 둔다).
+
 ### 2026-12-23 — 모노레포 뼈대 · `shared-types` · `core` (Issue #1)
 
 #### Added

@@ -60,6 +60,11 @@ _최종 갱신: 2026-12-23 (Claude Code)_
 
 | 날짜 | ID | 결정 | 이유 | 버린 선택지 | 정한 사람 | 반영된 곳 |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-23 | D-23 | 로컬 DB 검증은 Docker 대신 내장 PostgreSQL(PGlite) 테스트로 한다 | 이 PC에 Docker가 없고, 테스트는 명령 하나로 누구나(다른 AI도) 돌릴 수 있다 (I-01, I-03). 실제 Supabase 적용 확인은 프로젝트를 만든 뒤에 한다 | Docker Desktop 설치 후 `supabase db reset` | AI (Claude Code) | `supabase/tests`, `supabase/README.md` |
+| 2026-12-23 | D-22 | 보드 복제는 진행률을 그대로 복사하는 것이 기본이고, "0%에서 다시 시작" 옵션을 함수에 둔다. 화면에서 무엇을 기본으로 보여 줄지는 #4에서 정한다 | 같은 계획을 내년에 다시 쓰는 경우와 백업용 복사가 둘 다 있을 수 있다 | 항상 0%로 초기화 / 항상 그대로 | AI (Claude Code) | `duplicate_board` |
+| 2026-12-23 | D-21 | 칸을 비우는 함수 `delete_cell`을 추가. 그 아래 목표도 함께 지워지고, 핵심 목표는 지울 수 없다(보드를 삭제) | "빈 칸은 행이 없다"는 규칙이라 칸을 비우려면 삭제가 필요한데 이슈에 없었다 | 제목을 빈 문자열로 저장 | AI (Claude Code) | `delete_cell` |
+| 2026-12-23 | D-20 | 권한·인쇄 작업·공유 토큰(`entitlements` · `print_exports` · `share_tokens`)은 사용자가 읽기만 하고 서버만 쓴다. 보드 생성도 함수로만 한다 | 이슈 #2 본문은 본인 행의 추가·수정·삭제를 허용했지만, 그러면 사용자가 스스로 유료 권한을 줄 수 있다(`CLAUDE.md`: 권한 판정은 서버에서) | 본인 행 전체 허용 | AI (Claude Code) | `supabase/migrations`, `supabase/README.md` 접근 권한 표 |
+| 2026-12-23 | D-19 | 만다라트에서 목표가 놓인 칸은 `cells.position_index`에 저장한다(D-17의 "`board_views.config.placements`에 둔다"를 고침). `goal_relations`에는 교차 관계만 두고 부모-자식은 `parent_goal_id` 하나로만 표현한다 | 같은 값을 두 곳에 두면 어긋난다. `cells`가 이미 만다라트 좌표 표다. 화면은 `placementsFromCells`로 읽는다 | `config`에도 중복 저장 | AI (Claude Code) | `supabase/migrations`, `packages/core` |
 | 2026-12-23 | D-18 | "이번 주/이번 달에 방치됐다"의 기준은 마지막 진행 기록 뒤 7일/30일 | `get_stale_or_focus_goals`의 `timeframe`(week/month)에 맞춘 단순한 기본값. 값 하나만 바꾸면 된다 | — | AI (Claude Code) | `packages/core` `progress/logs.ts` |
 | 2026-12-23 | D-17 | 만다라트 칸 배치(어느 칸에 놓이는지)는 `board_views.config.placements`에 두고, 73칸에 안 들어가는 목표(9번째 형제 · 4단계 이하)는 지우지 않고 "넘침" 목록으로 알려 준다. 하위 목표가 8개를 넘는 목표는 하위 개수로 나눈다 | Goal Graph에는 화면 좌표를 두지 않는다는 원칙. 다른 View에서 만든 목표가 만다라트에서 조용히 사라지면 안 된다 | `goal_nodes.position_index`를 칸 좌표로 사용 | AI (Claude Code) | `packages/core` `mandalart/projection.ts`, `shared-types` `MandalartViewConfigSchema` |
 | 2026-12-23 | D-16 | 진행률 100%인 목표의 상태를 "진행 중"으로 바꾸면 99%가 된다. 상태와 % 를 함께 보냈는데 서로 어긋나면 "완료"·"시작 전" 상태가 이긴다 | PRD §4.4의 "완료 ⇔ 100%"를 지키려면 둘 중 하나가 양보해야 한다. 완료를 푼 사람의 뜻은 "아직 덜 됐다"이다 | 0%로 되돌림 / 요청 거부 | AI (Claude Code) | `packages/core` `progress/rules.ts` |
