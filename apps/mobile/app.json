@@ -6,6 +6,11 @@
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "scheme": "blueprint",
-    "plugins": ["expo-status-bar"]
+    "plugins": ["expo-router", "expo-secure-store"],
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "icon": "./assets/logo-mark.png"
   }
 }

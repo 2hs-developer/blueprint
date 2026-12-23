@@ -53,3 +53,6 @@ next-env.d.ts
 
 # Vercel
 .vercel/
+
+# Expo
+expo-env.d.ts

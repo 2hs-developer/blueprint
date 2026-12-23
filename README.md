@@ -84,7 +84,8 @@ blueprint/
 │   └── mcp-server/      # Remote MCP Server (Streamable HTTP)
 ├── packages/
 │   ├── shared-types/    # 도메인 타입 · Zod 스키마 (웹/앱/MCP 공유)
-│   └── core/            # Goal Graph↔View 매핑, 9×9/3×3 매핑, 달성률 계산, 리마인드 규칙 (순수 로직)
+│   ├── core/            # Goal Graph↔View 매핑, 9×9/3×3 매핑, 달성률 계산, 리마인드 규칙 (순수 로직)
+│   └── client/          # 웹·앱 공용: 디자인 토큰, 화면 문구·단계 흐름, Supabase 계정 데이터 접근
 ├── docs/
 │   ├── 2027-mandalart-prd.md
 │   ├── requirements.md
@@ -135,9 +136,10 @@ pnpm check
 | `pnpm typecheck` / `pnpm test` / `pnpm build` / `pnpm lint` | 전체 패키지에 각각 실행 |
 | `pnpm format` | Prettier로 코드 정리 |
 | `pnpm --filter @blueprint/supabase test` | 데이터베이스 구조 · 접근 권한 · 쓰기 함수 검증 (Docker 불필요, [`supabase/README.md`](supabase/README.md)) |
-| `pnpm --filter @blueprint/web dev` | 웹 개발 서버 (http://localhost:3000) |
-| `pnpm --filter @blueprint/mcp-server build` 후 `pnpm --filter @blueprint/mcp-server start` | MCP 서버 뼈대 (http://localhost:8787/health) |
-| `pnpm --filter @blueprint/mobile start` | Expo 개발 서버 (휴대폰의 Expo Go 앱으로 확인) |
+| `pnpm --filter @blueprint/web dev` | 웹 개발 서버 (http://localhost:3000) — 둘러보기 · 로그인 · 회원가입 · 설정 |
+| `pnpm --filter @blueprint/mcp-server build` 후 `pnpm --filter @blueprint/mcp-server start` | AI 연결 서버 (http://localhost:8787/health, 사용법은 [`apps/mcp-server/README.md`](apps/mcp-server/README.md)) |
+| `pnpm --filter @blueprint/mobile start` | Expo 개발 서버 (휴대폰의 Expo Go 앱으로 QR을 찍어 확인, PC와 같은 Wi-Fi) |
+| `pnpm --filter @blueprint/mobile web` | 모바일 앱을 PC 브라우저에서 미리보기 |
 
 비밀값은 `.env.example`을 복사한 `.env`에만 두며, `.env`는 커밋되지 않습니다.
 

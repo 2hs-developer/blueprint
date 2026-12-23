@@ -34,7 +34,8 @@ blueprint/
 │   └── mcp-server/      # Remote MCP Server (Streamable HTTP)
 ├── packages/
 │   ├── shared-types/    # 도메인 타입·Zod 스키마 (웹/앱/MCP 공유)
-│   └── core/            # Goal Graph↔View 매핑, 9×9/3×3 매핑, 달성률 계산, 리마인드 규칙 (순수 로직)
+│   ├── core/            # Goal Graph↔View 매핑, 9×9/3×3 매핑, 달성률 계산, 리마인드 규칙 (순수 로직)
+│   └── client/          # 웹·앱 공용: 디자인 토큰, 화면 문구·단계 흐름, Supabase 계정 데이터 접근
 ├── docs/
 │   ├── 2027-mandalart-prd.md
 │   ├── requirements.md
@@ -75,6 +76,7 @@ blueprint/
 ## 코딩 컨벤션
 - 도메인 타입과 Zod 스키마는 `packages/shared-types`에만 정의하고, 앱·서버는 그것을 import한다. 테이블: Phase 1 정규 `goal_nodes`, `goal_relations`, `board_views` + `boards`, `cells`, `progress_logs`, `reminders`, `mcp_tokens`, `profiles`, Phase 2 placeholder `print_exports`, `entitlements`, `share_tokens`.
 - 9×9/3×3 매핑, Goal Graph ↔ View 투영, 달성률 계산, 리마인드 규칙 같은 순수 로직은 `packages/core`에 둔다. UI·서버에서 중복 구현하지 않는다.
+- 웹과 앱이 함께 쓰는 것(디자인 토큰 · 버튼 규격 · 화면 문구 · 단계 흐름 · Supabase 데이터 접근)은 `packages/client`에 둔다. 색상·문구를 앱마다 따로 적지 않는다.
 - 달성률은 73칸 기준(핵심 1 + 세부 8 + 실행 64). 계산 규칙은 PRD §4.4를 따르고 단위 테스트로 고정한다.
 - Supabase는 모든 테이블에 RLS를 적용해 사용자 본인 데이터만 접근 가능하게 한다. `mcp_tokens`는 해시만 저장하고 원문 토큰을 로그·커밋에 남기지 않는다.
 - MCP 도구 7종의 이름과 입력은 PRD §5.1 표를 그대로 따르며 Phase 1에서 고정한다: `list_boards`, `get_board`, `create_board`, `upsert_cell`, `update_progress`, `get_stale_or_focus_goals`, `create_contextual_reminder`. Phase 2 후보 도구(`recommend_format`, `switch_view`, `export_printable_plan`)는 Phase 1에 구현하지 않는다.

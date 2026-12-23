@@ -1,0 +1,202 @@
+import {
+  DEFAULT_PROFILE,
+  ProfileSchema,
+  type Profile,
+  type ThemeMode,
+} from '@blueprint/shared-types';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { ProfileAnswers } from '../flows/onboarding.js';
+import type { Consents } from '../flows/signup.js';
+import { AppError, toAppError } from './errors.js';
+
+export interface AccountUser {
+  id: string;
+  email: string;
+  name: string;
+}
+
+export interface McpTokenSummary {
+  id: string;
+  label: string;
+  scopes: string[];
+  last_used_at: string | null;
+  created_at: string;
+}
+
+/** A newly made token. `token` is the raw value, shown once and never stored. */
+export interface CreatedMcpToken extends McpTokenSummary {
+  token: string;
+}
+
+export type SignUpResult =
+  | { status: 'signed_in'; user: AccountUser }
+  /** The account exists but the email must be confirmed first. */
+  | { status: 'confirm_email' };
+
+interface SignUpInput {
+  email: string;
+  password: string;
+  name: string;
+  consents: Consents;
+  /** Where the confirmation link should land (web URL). */
+  redirectTo?: string;
+}
+
+function toUser(user: {
+  id: string;
+  email?: string | null;
+  user_metadata?: Record<string, unknown> | null;
+}): AccountUser {
+  const name = user.user_metadata?.name;
+  return { id: user.id, email: user.email ?? '', name: typeof name === 'string' ? name : '' };
+}
+
+/**
+ * Everything the account screens need from Supabase, shared by web and mobile.
+ * Every method throws `AppError` with a message that is safe to show.
+ */
+export function createAccountApi(client: SupabaseClient) {
+  async function currentUserId(): Promise<string> {
+    const { data } = await client.auth.getSession();
+    const id = data.session?.user.id;
+    if (!id) throw new AppError('session_expired');
+    return id;
+  }
+
+  return {
+    async getUser(): Promise<AccountUser | null> {
+      const { data, error } = await client.auth.getSession();
+      if (error) throw toAppError(error);
+      return data.session ? toUser(data.session.user) : null;
+    },
+
+    async signIn(email: string, password: string): Promise<AccountUser> {
+      const { data, error } = await client.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+      if (error || !data.user) throw toAppError(error);
+      return toUser(data.user);
+    },
+
+    async signUp(input: SignUpInput): Promise<SignUpResult> {
+      const { data, error } = await client.auth.signUp({
+        email: input.email.trim(),
+        password: input.password,
+        options: {
+          emailRedirectTo: input.redirectTo,
+          data: {
+            name: input.name.trim(),
+            terms_agreed_at: new Date().toISOString(),
+            marketing_opt_in: input.consents.marketing,
+          },
+        },
+      });
+      if (error) throw toAppError(error);
+      // With email confirmation on, an existing address comes back as a user without identities.
+      if (data.user && data.user.identities && data.user.identities.length === 0) {
+        throw new AppError('already_registered');
+      }
+      if (data.session && data.user) return { status: 'signed_in', user: toUser(data.user) };
+      return { status: 'confirm_email' };
+    },
+
+    async resendConfirmation(email: string, redirectTo?: string): Promise<void> {
+      const { error } = await client.auth.resend({
+        type: 'signup',
+        email: email.trim(),
+        options: { emailRedirectTo: redirectTo },
+      });
+      if (error) throw toAppError(error);
+    },
+
+    async requestPasswordReset(email: string, redirectTo?: string): Promise<void> {
+      const { error } = await client.auth.resetPasswordForEmail(email.trim(), { redirectTo });
+      if (error) throw toAppError(error);
+    },
+
+    async updatePassword(password: string): Promise<void> {
+      const { error } = await client.auth.updateUser({ password });
+      if (error) throw toAppError(error);
+    },
+
+    async signOut(): Promise<void> {
+      // `local` clears this device even when the network is down.
+      const { error } = await client.auth.signOut({ scope: 'local' });
+      if (error) throw toAppError(error);
+    },
+
+    /** Null until the user has finished or skipped onboarding. */
+    async getProfile(): Promise<Profile | null> {
+      const userId = await currentUserId();
+      const { data, error } = await client
+        .from('profiles')
+        .select('*')
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (error) throw toAppError(error);
+      return data ? ProfileSchema.parse(data) : null;
+    },
+
+    /**
+     * Saves onboarding answers (or the defaults when skipped) and marks
+     * onboarding as done, so it is shown only once.
+     */
+    async saveProfile(answers: ProfileAnswers = DEFAULT_PROFILE): Promise<Profile> {
+      const userId = await currentUserId();
+      const { data, error } = await client
+        .from('profiles')
+        .upsert(
+          {
+            user_id: userId,
+            role: answers.role,
+            planning_style: answers.planning_style,
+            review_cadence: answers.review_cadence,
+            onboarded_at: new Date().toISOString(),
+          },
+          { onConflict: 'user_id' },
+        )
+        .select('*')
+        .single();
+      if (error) throw toAppError(error);
+      return ProfileSchema.parse(data);
+    },
+
+    async saveThemeMode(mode: ThemeMode): Promise<void> {
+      const userId = await currentUserId();
+      const { error } = await client
+        .from('profiles')
+        .upsert({ user_id: userId, theme_mode: mode }, { onConflict: 'user_id' });
+      if (error) throw toAppError(error);
+    },
+
+    async listTokens(): Promise<McpTokenSummary[]> {
+      const { data, error } = await client
+        .from('mcp_tokens')
+        .select('id, label, scopes, last_used_at, created_at')
+        .order('created_at', { ascending: false });
+      if (error) throw toAppError(error);
+      return (data ?? []) as McpTokenSummary[];
+    },
+
+    /** The database makes the token and stores only its hash. */
+    async createToken(
+      label: string,
+      scopes: string[] = ['read', 'write'],
+    ): Promise<CreatedMcpToken> {
+      const { data, error } = await client.rpc('create_mcp_token', {
+        p_label: label.trim(),
+        p_scopes: scopes,
+      });
+      if (error || !data) throw toAppError(error);
+      return { last_used_at: null, ...(data as Omit<CreatedMcpToken, 'last_used_at'>) };
+    },
+
+    async revokeToken(id: string): Promise<void> {
+      const { error } = await client.from('mcp_tokens').delete().eq('id', id);
+      if (error) throw toAppError(error);
+    },
+  };
+}
+
+export type AccountApi = ReturnType<typeof createAccountApi>;

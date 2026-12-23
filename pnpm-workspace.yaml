@@ -6,3 +6,7 @@ packages:
 # esbuild works without its install script (it only re-checks the binary).
 allowBuilds:
   esbuild: false
+
+minimumReleaseAgeExclude:
+  - expo-linking@58.0.18
+  - expo-router@58.1.2

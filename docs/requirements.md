@@ -207,7 +207,7 @@
 | **OD-02** | 무료/유료 경계와 가격 | 무료 보드 수, 프리셋 워터마크 범위, 구독 범위 | PRD §8.2 초안(무료=만다라트 View·보드 1~2개·기본 MCP·워터마크 저해상도 미리보기)만 있고 확정 안 됨 | REQ-23, S-05, S-06 | Issue #6 착수 전 |
 | **OD-03** | 결제 수단 | PG(웹) · 앱스토어 IAP(Apple/Google 정책) · 조합 | 미확정. Phase 1은 결제 연동 없음 | REQ-23 | Phase 2 후속 이슈 |
 | **OD-04** | 인쇄 실물 규격 | 다이어리 내지 바인더 종류(6공·A5 등), POD 포스터 최종 사이즈·용지 | PRD §7.1 기준값만 있음 | REQ-19, REQ-22, S-05 | Issue #6 착수 전 |
-| **OD-05** | 로그인 수단 | 이메일 매직링크 · Google/Apple/Kakao 소셜 · 조합 | **확정(2026-12-23): 이메일 로그인**(Supabase Auth 기본). 소셜 로그인(Google·Apple·Kakao)은 나중에 추가 (`owner-intent.md` D-24) | REQ-01, S-07 | Issue #4 착수 전 |
+| **OD-05** | 로그인 수단 | 이메일 매직링크 · Google/Apple/Kakao 소셜 · 조합 | **확정(2026-12-23): 이메일 로그인**(Supabase Auth). 방식은 이메일 + 비밀번호(2026-12-24, D-32). 소셜 로그인(Google·Apple·Kakao)은 나중에 추가 (`owner-intent.md` D-24) | REQ-01, S-07 | Issue #4 착수 전 |
 | **OD-06** | 위젯 구성 | 크기별 표시 항목, 잠금화면 지원 범위(Android는 Glance 홈 표준, iOS는 홈+잠금 accessory) | 미확정 | REQ-15, W-01 | Issue #5 착수 전 |
 | **OD-07** | 습관·루틴 반복 규칙 스키마 | Phase 2 vs Phase 3, 반복 규칙 필드 | `ideas-backlog.md`는 "반복 규칙은 추후 스키마 확장"으로만 기록 | REQ-17 | Issue #5 착수 전 |
 | **OD-08** | 캘린더 연동 범위 | 기기 캘린더만 vs Google Calendar 등 외부 연동 | 미확정 | REQ-18 | Issue #5 착수 전 |

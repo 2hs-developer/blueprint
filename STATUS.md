@@ -7,7 +7,7 @@
 _최종 갱신: 2026-12-23 (Claude Code)_
 
 ## 현재 상태
-- 단계: **Phase 1 구현 중 — Issue #1 · #2 · #3 완료**(모노레포 · 공용 패키지 · DB 스키마 · RLS · 쓰기 함수 · MCP 서버). 다음은 Issue #7(인증·온보딩·설정).
+- 단계: **Phase 1 구현 중 — Issue #1 · #2 · #3 완료**(모노레포 · 공용 패키지 · DB 스키마 · RLS · 쓰기 함수 · MCP 서버). **Issue #7(로그인·온보딩·설정)은 구현·검증을 마쳤고, 실제 계정으로 하는 확인만 남았다**(아래 "다음 할 일" 1번). 그다음은 Issue #4.
 - MCP 서버: `https://blueprint-mcp.vercel.app/mcp`(Vercel 프로젝트 `blueprint-mcp`, 상태 확인 `/health`). 연결 방법은 `apps/mcp-server/README.md`. MCP를 직접 등록할 수 없는 AI는 같은 서버의 REST(`GET /api/tools`, `POST /api/tools/<도구 이름>`)를 쓴다. **실제 토큰으로 도구를 호출하는 확인은 아직**(#7에서 가입·토큰 발급 화면이 생긴 뒤).
 - DB: `supabase/migrations`의 SQL은 내장 PostgreSQL 테스트로 검증했고(`pnpm --filter @blueprint/supabase test`), **실제 Supabase 프로젝트(이름 `blueprint`, 무료 등급)에 2026-12-23 적용했다**(`supabase db push --remote`, 표 12개 RLS 켜짐·권한 설정 읽기 전용 조회로 확인. 시드는 넣지 않았다). 이 PC는 `supabase login`·`supabase link` 완료, DB 비밀번호는 커밋되지 않는 `.env`의 `SUPABASE_DB_PASSWORD`. 쓰기 규칙·접근 권한 표는 `supabase/README.md`.
 - 코드 검증: 저장소 폴더에서 `pnpm install` 후 `pnpm check`(타입 검사 · 단위 테스트 · 빌드). 실행 방법은 `README.md`의 "로컬 실행 · 검증".
@@ -52,11 +52,14 @@ _최종 갱신: 2026-12-23 (Claude Code)_
 - **원칙**: 완성도 최우선. 최소 프롬프트 워크플로 — 사용자는 `이슈 #N 해 줘`처럼 짧게 지시, 에이전트는 합리적 기본값으로 진행하고 짧은 한국어로 보고. 비용·권한·되돌리기 어려운 결정만 질문.
 
 ## 다음 할 일
-1. **사전 준비 완료(I-11)**: Supabase · Vercel 로그인, Gemini 키(루트 `.env`의 `LLM_API_KEY`, 커밋 안 됨), 휴대폰 Expo Go. 이 PC의 `.env`에 Supabase 주소·키가 들어 있다.
-2. **#7 → #4 → #8을 멈추지 않고 이어서 진행**(I-11). #7: 이메일 로그인 · 온보딩 · 설정(테마 · MCP 토큰 발급은 `create_mcp_token` 함수 사용). #4: A 스텝형 입력 + 만다라트 화면. #8: Gemini 무료 등급(Supabase Edge Function).
+1. **#7 마무리(사용자 확인 필요)**: 실제 계정으로 가입 → 내 정보 → 홈, 설정에서 토큰 만들기 → MCP 서버 연결 → 토큰 지우면 401, 을 확인해야 이슈를 닫을 수 있다. 가입 메일은 Supabase 기본 메일이라 **프로젝트 소유자 주소로만** 간다. 사용자에게 (가) 본인이 직접 가입해 보기, (나) AI가 검증용 시험 계정을 만들어도 되는지, (다) Supabase 로그인 설정에 웹 주소를 등록해도 되는지를 물었다.
+2. **#4 → #8**: #4는 A 스텝형 입력 + 만다라트 화면(홈의 "아직 계획이 없어요" 자리에 보드 목록과 `+ 새 계획`). 로그인한 화면을 검증하려면 1번의 계정이 필요하다. 웹을 Vercel에 올리는 일도 #4에서 한다(아직 안 올림). #8: Gemini 무료 등급(Supabase Edge Function).
+3. 이 PC의 `.env`에 Supabase 주소·키, Gemini 키가 들어 있다(커밋 안 됨). 휴대폰에서 보려면 `pnpm --filter @blueprint/mobile start` 후 Expo Go로 QR.
 
 ## 미해결 / 확인 필요
 - **OD-11은 Gemini 무료 등급으로 확정(D-27)**. Issue #8 착수 때 공식 문서에서 무료 한도·약관(입력의 학습 이용 여부)을 다시 확인한다. 다른 사람에게 공개하기 전에 유료 등급이나 다른 제공자로 바꾼다.
+- **공개 전에 필요한 것**: 자체 메일 발송(SMTP) 설정(지금은 시간당 2통 · 소유자 주소로만 발송, D-32), 약관·개인정보처리방침 전문(D-34), AI 제공자 유료 전환(D-27), Vercel 유료 플랜(무료는 비상업용).
+- **기기에서 미확인**: 모바일 앱은 안드로이드 번들 생성과 PC 브라우저 미리보기로만 확인했다. 실제 휴대폰(Expo Go)에서는 아직 안 돌려 봤다 — 보안 저장소·키보드 동작은 기기에서 확인이 필요하다.
 - ⚠️ **공개 저장소 보안 주의(Claude Code 필독)**: 저장소가 `공개(Public)`이므로 `.env` / API 키 / 토큰 / Supabase service role key 등 비밀값을 **절대 커밋하지 말 것**. Issue #1 착수 시 **가장 먼저 `.gitignore`에 `.env*`·키 파일·시크릿을 등록**하고, 예제 값은 `.env.example`에 플레이스홀더로만 둘 것. 커밋 전 `git diff --cached`로 시크릿 포함 여부를 확인할 것.
 - **실제 Supabase**: 마이그레이션 3개를 적용했고 권한은 읽기 전용 조회로 확인했다(RLS 12개 표, anon 접근 0). 실제 사용자로 쓰는 확인은 #7에서 가입 화면이 생긴 뒤에 한다(D-28). 시드는 실제 프로젝트에 넣지 않았다.
 - 이 PC에는 Docker가 없다. 로컬 Supabase(`supabase start`)가 필요해지면 Docker Desktop 설치가 필요하다.
@@ -78,6 +81,7 @@ _최종 갱신: 2026-12-23 (Claude Code)_
 ## 최근 핸드오프 로그
 | 날짜 | 작성자 | 내용 | 관련 커밋·이슈 |
 | --- | --- | --- | --- |
+| 2026-12-24 | Claude Code | **Issue #7 구현**: `packages/client`(공용 토큰·문구·단계 흐름·계정 데이터 접근), 웹·앱에 둘러보기 · 로그인 · 회원가입 · 내 정보 온보딩 · 설정(테마 3모드 · AI 연결 토큰). 로그인 방식은 이메일 + 비밀번호(D-32). 검증: `pnpm check` 19개 작업 통과(client 20 · web 5 · mobile 3 테스트), 웹은 브라우저에서 둘러보기·로그인 오류·가입 단계·다크 모드·로그인 보호 확인, 앱은 안드로이드 번들 생성 + 브라우저 미리보기 확인. **실제 계정으로 하는 확인은 아직**(이슈 열어 둠). 결정 D-32~D-34 | 이 커밋 · #7 |
 | 2026-12-24 | Claude Code | **REST 엔드포인트 추가 · 화면 설계서 정리**(사용자 요청): MCP 서버에 `GET /api/tools` · `POST /api/tools/<도구 이름>` 추가(Bearer 토큰, MCP와 같은 도구 정의·Zod 검증·오류 코드), 재배포. `screen-spec.md` v0.5 — 확정 결정을 본문에 반영. 테스트: mcp-server 30. 결정 D-30·D-31, 의도 I-12 | 이 커밋 · #3 |
 | 2026-12-23 | Claude Code | **Issue #3 완료 + 사전 준비**: 사용자가 Supabase 프로젝트 · Vercel · Gemini 키를 준비, 마이그레이션 3개를 실제 프로젝트에 적용. `apps/mcp-server`(Streamable HTTP · Bearer 토큰 · 도구 7종 · 권한 `read`/`write`)를 구현해 `https://blueprint-mcp.vercel.app`에 배포. 서버는 `mcp_*` DB 함수만 부른다. 테스트: mcp-server 21 · supabase 39 · core 53. 결정 D-24~D-29 | 이 커밋 · #3 |
 | 2026-12-23 | Claude Code | **Issue #2 완료**: `supabase/migrations`(표 12개 · 제약 · RLS · 권한, 쓰기 함수 5개 `create_board`·`upsert_cell`·`update_progress`·`delete_cell`·`duplicate_board`), `supabase/seed.sql`(73칸 보드 + 일부만 채운 보드), `supabase/tests`(PGlite 테스트 35개: 사용자 격리 · 쓰기 함수 · `core` 계산과 일치). 이슈 본문과 다르게 한 것은 `owner-intent.md` D-19~D-23. 실제 Supabase 적용은 아직 | 이 커밋 · #2 |
