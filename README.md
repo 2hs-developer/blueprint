@@ -1,55 +1,122 @@
-# 2027 AI-Native 만다라트 — AI 계획 OS
+# Blueprint
 
-> 사람이 앱을 열어 손으로 칸을 채우고 관리하는 수고를 최소화하고, **AI 에이전트(Claude, Pickle 등)와 MCP로 연결**되어 계획을 쉽게 세우고, 맥락에 맞게 리마인드 받고, 진행 상황을 편하게 업데이트하는 2027년 **AI 계획 OS**. 만다라트(9×9)는 첫 번째 플래그십 View이며, 같은 Goal Graph를 다른 포맷(View)으로 데이터 이전 없이 전환할 수 있습니다.
+> **말로 짜고, 원하는 포맷으로 보고, 벽에도 붙이는 AI 계획 OS**
 
-## 이 서비스가 해결하는 것
+Blueprint는 빈 칸을 손으로 채우는 대신 **AI와 대화하듯 계획을 말하면**, AI가 목표를 구조화하고 목적에 맞는 **포맷(View)** 으로 보여 주며, 맥락형 리마인드 · 네이티브 위젯 · 종이 인쇄까지 이어 주는 2027년 **AI 계획 OS**입니다.
 
-1. **계획 세우기가 쉽다** — 빈 9×9 칸을 혼자 고민하지 않고, AI와 대화하며 핵심 목표 → 세부 목표 → 실행 계획까지 자연스럽게 채워진다.
-2. **진행 상태 파악이 쉽다** — 완료/미완료 토글이 아니라 진행률(%), 메모, 기간, 여러 개의 만다라트 보드(연도별 아카이브)를 한눈에 본다.
-3. **놓치지 않기가 쉽다** — 8개 목표를 나열하는 기계적 알림 대신, AI가 생활 맥락을 이해하고 지금 필요한 1~2개만 짚어주는 **맥락형 리마인드**와 **홈·잠금화면 네이티브 위젯**을 제공한다.
+- **Goal Graph가 정규 데이터(canonical)** 이고 **View는 렌더링 렌즈**입니다. 같은 목표 데이터를 만다라트(9×9), 분기/월간 로드맵, OKR, 루틴 표 등으로 **데이터 이전 없이** 바꿔 볼 수 있습니다.
+- **만다라트(9×9, 핵심 1 + 세부 8 + 실행 64 = 73칸)** 는 첫 번째 플래그십 View입니다.
+- **Claude, Pickle 같은 AI 에이전트**가 **Remote MCP**로 연결되어 계획 작성 · 업데이트 · 맥락형 리마인드를 대신 수행합니다.
 
-## 기획서 (PRD)
+## 왜 Blueprint인가
 
-전체 기획과 기술 아키텍처는 **[docs/2027-mandalart-prd.md](docs/2027-mandalart-prd.md)** 를 참고하세요.
+1. **계획 세우기가 쉽다** — 빈 9×9 칸을 혼자 고민하지 않고, AI와 대화하며 핵심 목표 → 세부 목표 → 실행 계획까지 자연스럽게 채워집니다.
+2. **진행 상태 파악이 쉽다** — 단순 완료/미완료 토글이 아니라 진행률(%), 메모, 기간, 연도별 아카이브(다중 보드)를 한눈에 봅니다.
+3. **놓치지 않기가 쉽다** — 8개 목표를 나열하는 기계적 알림 대신, AI가 생활 맥락을 이해하고 지금 필요한 1~2개만 짚어 주는 **맥락형 리마인드**와 **홈·잠금화면 네이티브 위젯**을 제공합니다.
 
-포함 내용: AI 계획 OS 비전(Goal Graph ↔ View 분리) · 참고 앱(Mojise 만다라트) 분석 및 차별화 · 권장 아키텍처 · 핵심 데이터 모델(PostgreSQL/Supabase) · MCP 도구 명세 7종 + Phase 2 후보 · 맥락형 AI 리마인드 UX · 아날로그 인쇄/내보내기(PDF/PNG/QR) · 하이브리드 수익화 로드맵 · 단계별 구현 로드맵(2027).
+## 핵심 기능
 
-## 아이디어 백로그
+### 1. AI Conversational Intake & Format Recommendation
+- 평소 대화하듯 계획을 이야기하면 AI가 목표를 추출해 **Goal Graph**(`goal_nodes`, `goal_relations`)로 구조화합니다.
+- 목적에 가장 잘 맞는 **View(포맷)** 를 추천합니다. 예: "올해 큰 목표 8개" → 만다라트, "분기별 실행" → 분기 로드맵.
+- Phase 1은 기본 MCP 도구 7종으로 대화 → Goal Graph 흐름을 완성하고, Phase 3+에서 `recommend_format` · `switch_view` 자동 추천을 붙입니다.
 
-단계별(**MVP / Phase 2 / Phase 3+ / Future Business**)로 정리한 전체 아이디어는 **[docs/ideas-backlog.md](docs/ideas-backlog.md)** 에 보관합니다. View 후보, 인쇄/내보내기, MCP·AI 코칭, 비즈니스 확장 6가지, 창업자 적합 수익화 모델 5가지를 아이디어를 버리지 않고 단계만 표시해 관리합니다.
+### 2. Goal Graph ↔ View 분리 (Mandalart · Roadmap · OKR · Routine)
+- **Goal Graph**: 목표 · 계층 · 관계 · 진행률 · 메모 · 기간을 담는 정규 데이터. View와 독립적입니다.
+- **View**: `board_views`에 View별 설정(`config`)만 저장하는 렌더링 렌즈. 전환 · 추가는 행 추가 · 선택만으로 끝나며 **데이터를 복제 · 이전하지 않습니다**.
+- View 후보: **만다라트(플래그십 View #1)** · 분기/월간 로드맵 · OKR · 아이젠하워 매트릭스 · 데일리/위클리 루틴 표 · 마인드맵.
+- 새 View는 `ViewRenderer` 인터페이스만 구현해 등록합니다.
 
-## 기술 스택 (요약)
+### 3. Remote MCP & Contextual AI Reminders
+- **Remote MCP Server**(Streamable HTTP + OAuth/API Key)로 Claude · Pickle 등 AI 에이전트가 보드를 직접 읽고 갱신합니다.
+- Phase 1 고정 도구 7종: `list_boards` · `get_board` · `create_board` · `upsert_cell` · `update_progress` · `get_stale_or_focus_goals` · `create_contextual_reminder`
+- **맥락형 리마인드**: 일정 · 최근 대화 맥락과 진행 로그를 비교해 지금 현실적으로 시도할 수 있는 **1~2개**만 골라 부드럽게 제안하고, **"할게요 / 미룰게요 / 완료!"** 원탭 응답으로 `progress_logs`를 갱신합니다.
+- **네이티브 위젯**: Android(Kotlin + Jetpack Glance) · iOS(Swift + WidgetKit) 홈 · 잠금화면 위젯.
 
-- **모노레포**: pnpm + Turborepo, 전 계층 TypeScript 통일
-- **앱**: React Native (Expo) — iOS & Android, 네이티브 위젯(Android Jetpack Glance / iOS WidgetKit)
+### 4. Analog Print / Export — PDF · PNG · QR · Retrospective Poster
+- **300DPI 고해상도 내보내기 프리셋**: A4 · A3 · 포스터(A2) · 다이어리 내지 · 폰/태블릿 월페이퍼 · 시즌 결산 포스터.
+- **QR 코드**: 인쇄물 모서리의 QR로 해당 보드의 **라이브 진행 페이지**에 연결. 공개 인쇄물용은 만료 · 철회 가능한 읽기 전용 토큰을 사용합니다.
+- **시즌/연말 결산 포스터**: "진행률 도장 찍힌" 스탬프와 하이라이트, 다음 시즌 미리보기를 담은 SNS 공유용 4:5 · 1:1 이미지.
+
+### 5. Neutral + Cobalt Design System (System / Light / Dark)
+- 깔끔한 **중립 캔버스**(라이트 `#F6F7F9` / `#FFFFFF`, 다크 `#0F1115` / `#171A21`)의 모던 생산성 앱 스타일.
+- **Blueprint Cobalt**(라이트 `#2B59FF` / 다크 `#6E8FFF`)는 활성 상태 · 주요 액션 · 진행률 바에만 절제해 사용합니다.
+- 테마 모드는 **시스템 따름 기본** + 라이트 / 다크 / 시스템 수동 선택. 다크 모드 완성도를 우선합니다.
+- 클래식 청사진 블루(cyanotype)는 인쇄/내보내기 포스터의 선택 테마로만 허용합니다.
+
+### 6. Hybrid Monetization Foundation
+- **하이브리드(Hybrid) 수익화** 방향: Freemium base + 건당 Export/시즌팩 + 구독(멀티뷰 · MCP 코칭 · 맥락 리마인드).
+- Phase 1은 결제 연동 없이 `entitlements` · `print_exports` placeholder와 **서버/RLS 게이팅 지점**만 준비합니다. 권한 판정은 항상 서버에서 합니다.
+
+## 기술 스택
+
+- **모노레포**: pnpm workspaces + Turborepo, 전 계층 TypeScript(`strict`)
+- **모바일**: React Native (Expo) — iOS & Android, 네이티브 위젯(Android Kotlin + Jetpack Glance, iOS Swift + WidgetKit)
 - **웹**: Next.js (App Router)
-- **MCP 서버**: Remote MCP Server (Streamable HTTP + OAuth/API Key) — `list_boards`, `get_board`, `create_board`, `upsert_cell`, `update_progress`, `get_stale_or_focus_goals`, `create_contextual_reminder`
+- **MCP 서버**: TypeScript MCP SDK · Remote MCP Server(Streamable HTTP + OAuth/API Key)
 - **백엔드**: Supabase (PostgreSQL + Auth + RLS + Edge Functions)
+- **품질**: Zod · Vitest · ESLint / Prettier
 
-## 목표 저장소 구조
+## 아키텍처 (목표 저장소 구조)
 
 ```text
 blueprint/
 ├── apps/
-│   ├── mobile/          # React Native (Expo) - iOS & Android
+│   ├── mobile/          # React Native (Expo) — iOS & Android
 │   │   └── targets/     # 네이티브 위젯 (android-widget, ios-widget)
 │   ├── web/             # Next.js (App Router)
-│   └── mcp-server/      # Remote MCP Server
+│   └── mcp-server/      # Remote MCP Server (Streamable HTTP)
 ├── packages/
-│   ├── shared-types/    # 도메인 타입, Zod 스키마
-│   └── core/            # 달성률 계산, 9x9 매핑, 리마인드 규칙 로직
+│   ├── shared-types/    # 도메인 타입 · Zod 스키마 (웹/앱/MCP 공유)
+│   └── core/            # Goal Graph↔View 매핑, 9×9/3×3 매핑, 달성률 계산, 리마인드 규칙 (순수 로직)
 ├── docs/
 │   ├── 2027-mandalart-prd.md
 │   └── ideas-backlog.md
-└── supabase/            # PostgreSQL + Auth + RLS + Edge Functions
+├── supabase/            # PostgreSQL + Auth + RLS + Edge Functions
+├── CLAUDE.md            # AI 에이전트 작업 규칙
+├── STATUS.md            # Pickle ↔ Claude Code 맥락 공유 보드
+└── CHANGELOG.md         # 변경 이력
 ```
 
-## Claude Code 시작 프롬프트
+**데이터 흐름**: `대화(AI/MCP) → Goal Graph(goal_nodes · goal_relations) → View(board_views) 렌더링 → 리마인드 · 위젯 · 인쇄/내보내기`
 
-```text
-첨부한 `docs/2027-mandalart-prd.md`를 기반으로 프로젝트 초기 세팅을 시작해 줘.
-1. pnpm + Turborepo 모노레포 구조(apps/mobile, apps/web, apps/mcp-server, packages/shared-types, packages/core)를 생성해 줘.
-2. 먼저 `packages/shared-types`에 boards, cells(9x9/3x3 매핑 포함), progress_logs, reminders Zod 스키마와 타입을 정의하고, `packages/core`에 전체/세부 달성률 계산 함수를 작성해 줘.
-3. 이어서 `apps/mcp-server`에 MCP TypeScript SDK 기반 Streamable HTTP 서버 스캐폴딩과 7개 도구 스텁을 만들어 줘.
-4. 각 단계마다 로컬 실행 확인 방법을 짧게 알려줘.
-```
+## 빠른 시작 (Windows 11 + Claude Code)
+
+1. **준비물**: VS Code(Claude Code 확장) · Git · Node.js LTS · pnpm
+2. **저장소 클론** (PowerShell):
+   ```powershell
+   git clone https://github.com/2hs-developer/blueprint.git
+   cd blueprint
+   ```
+3. **Claude Code로 폴더 열기** — `CLAUDE.md`와 `STATUS.md`를 자동으로 읽어 작업 맥락을 파악합니다.
+4. **이슈 하나만 짧게 지시** — 예:
+   ```text
+   이슈 #1 해 줘
+   ```
+   Claude Code가 `gh issue view 1`로 이슈를 읽고, PRD · 작업 규칙에 따라 구현 · 검증 · 보고까지 진행합니다.
+5. 이슈 목록은 `gh issue list`, 상세는 `gh issue view <N>`으로 확인합니다.
+
+> 저장소는 비공개(Private)입니다. GitHub 계정으로 로그인된 환경에서 클론하세요.
+
+## 문서
+
+| 문서 | 내용 |
+| --- | --- |
+| [`CLAUDE.md`](CLAUDE.md) | AI 에이전트 작업 규칙 — 확정 스택, Goal Graph ↔ View 원칙, 품질 기준, 최소 프롬프트 워크플로, Context Sync |
+| [`STATUS.md`](STATUS.md) | Pickle ↔ Claude Code 공유 현황 보드 — 현재 상태, 확정 결정, 다음 할 일, 핸드오프 로그 |
+| [`docs/2027-mandalart-prd.md`](docs/2027-mandalart-prd.md) | 제품 · 데이터 모델 · MCP 도구 · 리마인드 · 인쇄/내보내기 · 수익화 · 로드맵 단일 진실 소스(PRD) |
+| [`docs/ideas-backlog.md`](docs/ideas-backlog.md) | View · 인쇄 · MCP 코칭 · 비즈니스 확장(6) · 수익화 모델(5) 아이디어를 단계별로 보관하는 백로그 |
+| [`CHANGELOG.md`](CHANGELOG.md) | 프로젝트 초기(2027 만다라트 PRD)부터 현재 Blueprint까지의 변경 이력 |
+
+## 변경 이력 (Changelog)
+
+Blueprint는 **2027 만다라트 기획서**에서 출발해 **AI 계획 OS**로 진화했습니다. 최근 흐름 요약:
+
+- **2026-12-23 · 프로젝트 시작** — 2027 만다라트 PRD와 초기 `README.md` 작성 (`6f25b43`)
+- **2026-12-23 · 작업 규칙 & 이슈 세팅** — `CLAUDE.md` 추가, Phase 1–2 GitHub 이슈 #1~#5 생성 (`8665ef4`)
+- **2026-12-23 · 맥락 동기화** — `STATUS.md` 도입, Context Sync · 교차 검토 규칙 추가 (`f7ec9c3`)
+- **2026-12-23 · AI 계획 OS 확장** — Goal Graph ↔ View 분리, 인쇄용 PDF/PNG · QR, 하이브리드 수익화 기반, `docs/ideas-backlog.md`, Issue #6 (`8e5841a`)
+- **2026-12-23 · 저장소 이름 변경 & 디자인 시스템 확정** — `mandalart-2027` → `blueprint`, 뉴트럴 화이트/차콜 + Blueprint Cobalt, System/Light/Dark (`65ce546`, `d64b4a5`)
+- **2026-12-23 · 문서 체계 정리** — `README.md` 전면 재작성, `CHANGELOG.md` 도입 (이 커밋)
+
+**[전체 변경 이력 보기 (CHANGELOG.md)](CHANGELOG.md)**

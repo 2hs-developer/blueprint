@@ -61,6 +61,7 @@ blueprint/
   - 사용자 결정이 필요한 부분 (있을 때만)
   - 작업을 막는 공식 감사가 아니라, 서로의 사각지대를 빠르게 메우는 가벼운 기록으로 유지한다.
 - 사용자에게 다음 행동을 안내할 때는 GitHub Issues(`#1`~`#6`)와 `STATUS.md` 기준으로 최소 프롬프트로 이어갈 수 있게 적는다.
+- 제품·기능에 의미 있는 변경(새 기능·방향 변경·주요 문서 결정)이 있으면 [`CHANGELOG.md`](CHANGELOG.md)에 항목을 추가하고, `README.md`는 항상 현재형의 깔끔한 정규 소개로 유지한다(변경 서술은 CHANGELOG에만).
 
 ## 코딩 컨벤션
 - 도메인 타입과 Zod 스키마는 `packages/shared-types`에만 정의하고, 앱·서버는 그것을 import한다. 테이블: Phase 1 정규 `goal_nodes`, `goal_relations`, `board_views` + `boards`, `cells`, `progress_logs`, `reminders`, `mcp_tokens`, Phase 2 placeholder `print_exports`, `entitlements`.
@@ -83,5 +84,6 @@ blueprint/
 - 현황 보드: `STATUS.md`
 - PRD: `docs/2027-mandalart-prd.md`
 - 아이디어 백로그: `docs/ideas-backlog.md`
+- 변경 이력: `CHANGELOG.md`
 - 이슈 목록: `gh issue list`
 - 이슈 상세: `gh issue view <N>`

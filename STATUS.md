@@ -12,7 +12,8 @@ _최종 갱신: 2026-12-23 (Pickle)_
 - 준비된 것:
   - `docs/2027-mandalart-prd.md` — PRD를 **AI 계획 OS**로 확장(Goal Graph ↔ View 분리, 인쇄/내보내기, 하이브리드 수익화, MCP Phase 2 후보, 새 로드맵)
   - `docs/ideas-backlog.md` — View·인쇄·MCP 코칭·비즈니스 확장(6)·수익화 모델(5) 아이디어를 단계별로 전부 보관
-  - `README.md` — 프로젝트 소개 + Claude Code 시작 프롬프트 + 아이디어 백로그 링크
+  - `README.md` — Blueprint 기준 정규 소개(핵심 기능·아키텍처·빠른 시작·문서 링크·변경 이력 요약)
+  - `CHANGELOG.md` — 프로젝트 초기부터 현재까지의 변경 이력(Keep a Changelog 형식)
   - `CLAUDE.md` — 작업 규칙(확정 스택·아키텍처 원칙 Goal Graph↔View·품질 기준·최소 프롬프트 워크플로·Context Sync·교차 검토)
   - GitHub Issues #1~#6 — 모두 OPEN, 체크리스트 전부 미완료(#1·#2·#4는 Goal Graph·View 반영해 본문 보강)
 - 사용자 환경: **Windows 11**, GitHub·개발 도구가 처음이라 단계별 안내 필요. 한국어로 짧게 지시하는 스타일.
@@ -59,6 +60,7 @@ _아직 Claude Code 작업 이력이 없어 교차 검토 항목 없음. Claude 
 ## 최근 핸드오프 로그
 | 날짜 | 작성자 | 내용 | 관련 커밋·이슈 |
 | --- | --- | --- | --- |
+| 2026-12-23 | Pickle | `README.md`를 현재 Blueprint 기준 정규 소개로 전면 재작성, `CHANGELOG.md` 신규 도입, `CLAUDE.md` 빠른 참조·Context Sync에 변경 이력 기록 규칙 추가 | 이 커밋 |
 | 2026-12-23 | Pickle | UI 디자인 시스템·테마 원칙 확정(중립 캔버스 + Blueprint Cobalt 절제, 청사진 블루는 인쇄 포스터 한정, 테마 모드 System/Light/Dark) — PRD §2.1 추가, #4 수용 기준 반영 | 이 커밋 · #4 |
 | 2026-12-23 | Pickle | 저장소 이름 변경 반영: `2hs-developer/mandalart-2027` → `2hs-developer/blueprint` (로컬 remote URL·문서 참조 동기화, PRD 파일명 `docs/2027-mandalart-prd.md`는 이슈 링크 유지를 위해 유지) | 이 커밋 |
 | 2026-12-23 | Pickle | PRD를 AI 계획 OS로 확장(Goal Graph↔View, 인쇄/내보내기, 하이브리드 수익화), `docs/ideas-backlog.md` 신규·크로스체크 규칙 추가, `CLAUDE.md`·`STATUS.md`·`README.md` 갱신, #1·#2·#4 보강 및 #6 생성 | 이 커밋 · #1 #2 #4 #6 |
