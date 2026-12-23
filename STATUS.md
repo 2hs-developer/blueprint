@@ -1,45 +1,64 @@
-# STATUS.md — 2027 AI-Native 만다라트 공유 현황
+# STATUS.md — 2027 AI 계획 OS 공유 현황
 
 > Pickle과 Claude Code가 서로 맥락을 맞추는 **단일 공유 보드**.
 > 작업 시작 시 이 파일을 먼저 읽고, 작업 완료·방향 변경·막힘 발생 시 짧고 사실 위주로 갱신해 커밋·푸시한다.
-> 제품·데이터 모델·MCP 명세의 단일 진실 소스는 [`docs/2027-mandalart-prd.md`](docs/2027-mandalart-prd.md), 작업 규칙은 [`CLAUDE.md`](CLAUDE.md)다.
+> 제품·데이터 모델·MCP 명세의 단일 진실 소스는 [`docs/2027-mandalart-prd.md`](docs/2027-mandalart-prd.md), 작업 규칙은 [`CLAUDE.md`](CLAUDE.md), 전체 아이디어 원천은 [`docs/ideas-backlog.md`](docs/ideas-backlog.md)다.
 
 _최종 갱신: 2026-12-23 (Pickle)_
 
 ## 현재 상태
-- 단계: **기획·저장소 초기 세팅 완료**. Phase 1 구현은 아직 시작 전(Issue #1 착수 대기).
+- 단계: **기획·저장소 초기 세팅 + 제품 방향 업그레이드 완료**. Phase 1 구현은 아직 시작 전(Issue #1 착수 대기).
 - 저장소: `2hs-developer/mandalart-2027` (비공개/Private), 기본 브랜치 `main`.
 - 준비된 것:
-  - `docs/2027-mandalart-prd.md` — PRD(아키텍처·데이터 모델·MCP 도구 7종·로드맵)
-  - `README.md` — 프로젝트 소개 + Claude Code 시작 프롬프트
-  - `CLAUDE.md` — Claude Code 작업 규칙(확정 스택·품질 기준·최소 프롬프트 워크플로·Context Sync)
-  - GitHub Issues #1~#5 — 모두 OPEN, 체크리스트 전부 미완료
+  - `docs/2027-mandalart-prd.md` — PRD를 **AI 계획 OS**로 확장(Goal Graph ↔ View 분리, 인쇄/내보내기, 하이브리드 수익화, MCP Phase 2 후보, 새 로드맵)
+  - `docs/ideas-backlog.md` — View·인쇄·MCP 코칭·비즈니스 확장(6)·수익화 모델(5) 아이디어를 단계별로 전부 보관
+  - `README.md` — 프로젝트 소개 + Claude Code 시작 프롬프트 + 아이디어 백로그 링크
+  - `CLAUDE.md` — 작업 규칙(확정 스택·아키텍처 원칙 Goal Graph↔View·품질 기준·최소 프롬프트 워크플로·Context Sync·교차 검토)
+  - GitHub Issues #1~#6 — 모두 OPEN, 체크리스트 전부 미완료(#1·#2·#4는 Goal Graph·View 반영해 본문 보강)
 - 사용자 환경: **Windows 11**, GitHub·개발 도구가 처음이라 단계별 안내 필요. 한국어로 짧게 지시하는 스타일.
-- 열린 이슈: #1 모노레포 초기 세팅 · #2 Supabase 스키마·RLS · #3 Remote MCP 서버 · #4 웹/앱 핵심 UI · #5 네이티브 위젯·맥락형 리마인드
+- 열린 이슈: #1 모노레포 초기 세팅 · #2 Supabase 스키마·RLS · #3 Remote MCP 서버 · #4 웹/앱 핵심 UI(만다라트 View #1) · #5 네이티브 위젯·맥락형 리마인드 · #6 아날로그 인쇄용 PDF/PNG 내보내기(QR 포함) & 하이브리드 권한 구조
 
 ## 확정된 결정 사항
+- **제품 비전**: 만다라트 전용 앱 → **AI 계획 OS**. 자유 대화 → AI가 **Goal Graph**로 구조화 → 추천 포맷(View)으로 렌더링 → 리마인드·위젯·인쇄까지 연결. 만다라트(9×9)는 **첫 번째 플래그십 View**.
+- **데이터 아키텍처**: **Goal Graph(canonical: `goal_nodes`, `goal_relations`) ↔ View(렌더링 렌즈: `board_views`)** 분리. View 전환·추가는 `board_views` 행 추가/선택만으로 하며 Goal Graph 데이터는 이전·복제하지 않는다. `boards`/`cells`는 만다라트 View #1의 호환·투영 레이어(`cells.goal_node_id`).
+- **아날로그 인쇄/내보내기**(Phase 2, #6): 고해상도 PDF/PNG 프리셋(A4/A3/포스터/다이어리 내지/폰·태블릿 월페이퍼), 라이브 진행 페이지로 연결되는 QR(만료·철회 가능 읽기 전용 토큰), 시즌/연말 결산 포스터("진행률 도장 찍힌 결산 포스터") 초안.
+- **수익화**: **하이브리드(Hybrid)** 방향 — Freemium base + Pay-per-Export/시즌팩 + 구독(멀티뷰·MCP 코칭·맥락 리마인드). Phase 1은 과금 없이 `entitlements`·`print_exports` placeholder와 서버 게이팅 지점만 준비. 5개 수익화 모델·6개 확장 트랙은 `docs/ideas-backlog.md`.
+- **MCP 도구**: Phase 1 핵심 7종 고정(`list_boards`, `get_board`, `create_board`, `upsert_cell`, `update_progress`, `get_stale_or_focus_goals`, `create_contextual_reminder`). Phase 2 후보: `recommend_format`, `switch_view`, `export_printable_plan`.
 - **모노레포**: pnpm workspaces + Turborepo, 전 계층 TypeScript(`strict`). `apps/mobile`, `apps/web`, `apps/mcp-server`, `packages/shared-types`, `packages/core`, `supabase/`.
 - **모바일 앱**: React Native (Expo) — iOS & Android. (웹뷰/PWA 아님, 위젯은 네이티브 코드로 붙임)
 - **웹**: Next.js (App Router).
-- **MCP**: TypeScript MCP SDK 기반 Remote MCP Server(Streamable HTTP, `apps/mcp-server`), 도구 7종 — `list_boards`, `get_board`, `create_board`, `upsert_cell`, `update_progress`, `get_stale_or_focus_goals`, `create_contextual_reminder`.
-- **백엔드**: Supabase (PostgreSQL + Auth + RLS + Edge Functions). 테이블 `boards`, `cells`, `progress_logs`, `reminders`, `mcp_tokens`. 모든 테이블 RLS 적용, `mcp_tokens`는 해시만 저장.
+- **백엔드**: Supabase (PostgreSQL + Auth + RLS + Edge Functions). 모든 테이블 RLS 적용, `mcp_tokens`는 해시만 저장.
 - **위젯**: Android Kotlin + Jetpack Glance(홈 화면), iOS Swift + WidgetKit(홈 화면 + 잠금 화면).
 - **만다라트 규격**: 9×9, 73칸(핵심 1 + 세부 8 + 실행 64) 기준 달성률(%), 메모·기간 관리, 다중 보드(연도별 아카이브).
+- **아이디어 관리**: 아이디어는 버리지 않고 `docs/ideas-backlog.md`에 단계(MVP / Phase 2 / Phase 3+ / Future Business)만 표시해 보관.
+- **협업 규칙**: Pickle ↔ Claude Code **교차 검토(크로스체크)** — 상대 AI 작업 후 턴을 시작하면 잘된 점·놓친 점/리스크·사용자 결정 필요 사항을 1~2줄씩 `크로스체크 메모`에 기록.
 - **원칙**: 완성도 최우선. 최소 프롬프트 워크플로 — 사용자는 `이슈 #N 해 줘`처럼 짧게 지시, 에이전트는 합리적 기본값으로 진행하고 짧은 한국어로 보고. 비용·권한·되돌리기 어려운 결정만 질문.
 
 ## 다음 할 일
 1. 사용자 Windows 11 개발 환경 세팅: **VS Code**(Claude Code 확장), **Git**, **Node.js LTS**, **pnpm**.
 2. 저장소 클론 후 Claude Code로 `mandalart-2027` 폴더 열기(`CLAUDE.md`·`STATUS.md` 자동 인식).
-3. **Issue #1** 착수: `이슈 #1 해 줘` → pnpm + Turborepo 모노레포 뼈대, `packages/shared-types`·`packages/core` 구현·단위 테스트.
+3. **Issue #1** 착수: `이슈 #1 해 줘` → pnpm + Turborepo 모노레포 뼈대, `packages/shared-types`(Goal Graph·`board_views` 포함)·`packages/core` 구현·단위 테스트.
 
 ## 미해결 / 확인 필요
 - Issue #1을 막는 항목 없음.
 - Windows 11에서는 iOS 위젯 로컬 빌드가 불가 → Phase 2(#5)에서 **EAS Build(클라우드 빌드)** 또는 Mac 환경이 필요한지 확인 필요.
 - Issue #1 착수는 사용자가 PC 개발 환경 세팅을 마치는지에 달려 있음(아직 클론 전).
+- 인쇄 프리셋 실물 규격(다이어리 내지 바인더 종류, POD 포스터 최종 사이즈·용지)과 결제 수단(PG/앱스토어 IAP)은 Phase 2(#6) 착수 시 확정 필요.
+
+## 크로스체크 메모
+> 상대 AI가 작업한 뒤 턴을 시작할 때 `최근 핸드오프 로그`의 작성자를 확인하고, 아래를 1~2줄씩 가볍게 기록한다. (작업을 막지 않는 상호 사각지대 점검)
+> - 잘된 점 (1~2줄) · 놓친 점/리스크/개선 제안 (1~2줄, 없으면 "특이사항 없음") · 사용자 결정이 필요한 부분 (있을 때만)
+
+| 날짜 | 검토자 | 검토 대상(작성자·커밋) | 잘된 점 | 놓친 점 / 리스크 / 개선 제안 | 사용자 결정 필요 |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-23 | Pickle | `f7ec9c3` (Pickle) — Claude Code 작업 아님 | — | — | — |
+
+_아직 Claude Code 작업 이력이 없어 교차 검토 항목 없음. Claude Code의 첫 작업 이후 첫 턴에서 이 표에 기록한다._
 
 ## 최근 핸드오프 로그
 | 날짜 | 작성자 | 내용 | 관련 커밋·이슈 |
 | --- | --- | --- | --- |
-| 2026-12-23 | Pickle | `STATUS.md` 신규 추가, `CLAUDE.md`에 Context Sync 규칙 추가 | 이 커밋 |
+| 2026-12-23 | Pickle | PRD를 AI 계획 OS로 확장(Goal Graph↔View, 인쇄/내보내기, 하이브리드 수익화), `docs/ideas-backlog.md` 신규·크로스체크 규칙 추가, `CLAUDE.md`·`STATUS.md`·`README.md` 갱신, #1·#2·#4 보강 및 #6 생성 | 이 커밋 · #1 #2 #4 #6 |
+| 2026-12-23 | Pickle | `STATUS.md` 신규 추가, `CLAUDE.md`에 Context Sync 규칙 추가 | `f7ec9c3` |
 | 2026-12-23 | Pickle | `CLAUDE.md` 추가(작업 규칙·확정 스택·로드맵), GitHub Issues #1~#5 생성 | `8665ef4` · #1~#5 |
 | 2026-12-23 | Pickle | 2027 만다라트 PRD·README 초기 문서 작성, 비공개 저장소 `mandalart-2027`에 업로드 | `6f25b43` |

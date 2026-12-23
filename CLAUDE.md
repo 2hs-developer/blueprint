@@ -1,11 +1,13 @@
-# CLAUDE.md — 2027 AI-Native 만다라트
+# CLAUDE.md — 2027 AI 계획 OS (만다라트 View #1)
 
 이 파일은 이 저장소에서 작업하는 AI 에이전트(Claude Code)가 가장 먼저 읽는 작업 규칙이다.
 제품·데이터 모델·MCP 도구 명세의 **단일 진실 소스(Source of Truth)** 는
 [`docs/2027-mandalart-prd.md`](docs/2027-mandalart-prd.md)다. 작업 전 해당 이슈와 PRD의 관련 섹션을 반드시 읽어라.
+단계별 전체 아이디어 원천 목록은 [`docs/ideas-backlog.md`](docs/ideas-backlog.md)다.
 
 ## 이 프로젝트가 하는 일
-- 9×9 만다라트(핵심 1 + 세부 8 + 실행 64 = 73칸)를 AI 에이전트와 MCP로 쉽게 세우고, 진행률(%)·메모·기간으로 관리하고, 맥락형 리마인드와 홈·잠금화면 네이티브 위젯으로 이어 가는 2027년 서비스.
+- **AI 계획 OS**: 사용자가 말로 자유롭게 계획을 이야기하면 AI가 **Goal Graph**(정규 목표 데이터)로 구조화하고, AI가 추천한 **포맷(View)** 으로 보여 주며, 진행률·맥락형 리마인드·홈·잠금화면 네이티브 위젯·아날로그 인쇄(고해상도 PDF/QR)까지 이어 주는 2027년 서비스.
+- **만다라트(9×9, 핵심 1 + 세부 8 + 실행 64 = 73칸)** 는 첫 번째 **플래그십 View**다. 같은 Goal Graph를 분기/월간 로드맵, OKR, 아이젠하워 매트릭스, 루틴 표, 마인드맵 등으로 **데이터 이전 없이** 전환할 수 있다.
 - 사용자는 한국어로 아주 짧게 지시한다. 예: `이슈 #1 해 줘`.
 
 ## 확정 기술 스택 (임의 변경 금지)
@@ -29,11 +31,19 @@ mandalart-2027/
 │   └── mcp-server/      # Remote MCP Server (Streamable HTTP)
 ├── packages/
 │   ├── shared-types/    # 도메인 타입·Zod 스키마 (웹/앱/MCP 공유)
-│   └── core/            # 9×9/3×3 매핑, 달성률 계산, 리마인드 규칙 (순수 로직)
+│   └── core/            # Goal Graph↔View 매핑, 9×9/3×3 매핑, 달성률 계산, 리마인드 규칙 (순수 로직)
 ├── docs/
-│   └── 2027-mandalart-prd.md
+│   ├── 2027-mandalart-prd.md
+│   └── ideas-backlog.md
 └── supabase/            # SQL migrations (PostgreSQL + Auth + RLS + Edge Functions)
 ```
+
+## 아키텍처 원칙: Goal Graph ↔ View(Format) 분리
+- **Goal Graph가 단일 정규 데이터(canonical)** 다: 목표·계층·관계·진행률·메모·기간은 `goal_nodes` / `goal_relations`에만 저장한다. View(배치·좌표·그룹핑)는 데이터가 아니다.
+- **View는 렌더링 렌즈**다: `board_views`(`view_type`: `mandalart` | `quarterly_roadmap` | `monthly_roadmap` | `okr` | `eisenhower` | `routine_table` | `mindmap`)가 View별 설정(`config`)만 보관하고, 렌더러는 Goal Graph를 읽어 그린다.
+- View를 바꾸거나 추가해도 **Goal Graph 데이터를 복제·마이그레이션하지 않는다**. View 전환은 `board_views` 행을 추가·선택하는 것으로 끝난다.
+- 기존 `boards` / `cells`는 **만다라트 View #1의 호환·투영 레이어**로 유지한다: `cells.goal_node_id`가 `goal_nodes.id`를 가리키고, 9×9 매핑은 `packages/core`의 Goal Graph ↔ Mandalart 매퍼가 담당한다(Phase 1 쓰기는 서비스 계층에서 Goal Graph와 투영을 한 트랜잭션으로 동기화).
+- 새 View는 `ViewRenderer` 인터페이스(등록 지점)만 구현하면 붙는다. UI·서버에서 Goal Graph를 직접 중복 해석하지 않는다.
 
 ## 작업 규칙 (최소 프롬프트 워크플로)
 1. **이슈 먼저 읽기**: 이슈 번호가 주어지면(예: `#3 해 줘`) `gh issue view <N>`으로 본문을 읽는다. Scope 밖 구현은 하지 않되, Done criteria는 모두 충족한다.
@@ -45,25 +55,33 @@ mandalart-2027/
 ## Context Sync (Pickle ↔ Claude Code)
 - 작업 시작 시 [`STATUS.md`](STATUS.md)를 먼저 읽어 최신 맥락·결정 사항·이슈 상태를 확인한다.
 - 작업 완료 시(또는 방향 변경·막힘 발생 시) `STATUS.md`의 현재 상태·다음 할 일·미해결·최근 핸드오프 로그(최신 항목이 위로)를 짧고 사실 위주로 갱신하고, 커밋·푸시에 포함한다.
-- 사용자에게 다음 행동을 안내할 때는 GitHub Issues(`#1`~`#5`)와 `STATUS.md` 기준으로 최소 프롬프트로 이어갈 수 있게 적는다.
+- **교차 검토(크로스체크)**: 턴/작업을 시작할 때 `STATUS.md`의 `최근 핸드오프 로그` 작성자로 직전 작업을 확인하고, **다른 AI 에이전트**가 바꾼 뒤라면 이전 작업을 가볍게 교차 검토해 `STATUS.md`의 `크로스체크 메모`에 1~2줄씩 기록한다.
+  - 잘된 점 (1~2줄)
+  - 놓친 점 / 리스크 / 개선 제안 (1~2줄, 없으면 "특이사항 없음")
+  - 사용자 결정이 필요한 부분 (있을 때만)
+  - 작업을 막는 공식 감사가 아니라, 서로의 사각지대를 빠르게 메우는 가벼운 기록으로 유지한다.
+- 사용자에게 다음 행동을 안내할 때는 GitHub Issues(`#1`~`#6`)와 `STATUS.md` 기준으로 최소 프롬프트로 이어갈 수 있게 적는다.
 
 ## 코딩 컨벤션
-- 도메인 타입과 Zod 스키마는 `packages/shared-types`에만 정의하고, 앱·서버는 그것을 import한다. 테이블: `boards`, `cells`, `progress_logs`, `reminders`, `mcp_tokens`.
-- 9×9/3×3 매핑, 달성률 계산, 리마인드 규칙 같은 순수 로직은 `packages/core`에 둔다. UI·서버에서 중복 구현하지 않는다.
-- 달성률은 73칸 기준(핵심 1 + 세부 8 + 실행 64). 계산 규칙은 PRD §2·§4를 따르고 단위 테스트로 고정한다.
+- 도메인 타입과 Zod 스키마는 `packages/shared-types`에만 정의하고, 앱·서버는 그것을 import한다. 테이블: Phase 1 정규 `goal_nodes`, `goal_relations`, `board_views` + `boards`, `cells`, `progress_logs`, `reminders`, `mcp_tokens`, Phase 2 placeholder `print_exports`, `entitlements`.
+- 9×9/3×3 매핑, Goal Graph ↔ View 투영, 달성률 계산, 리마인드 규칙 같은 순수 로직은 `packages/core`에 둔다. UI·서버에서 중복 구현하지 않는다.
+- 달성률은 73칸 기준(핵심 1 + 세부 8 + 실행 64). 계산 규칙은 PRD §1·§4를 따르고 단위 테스트로 고정한다.
 - Supabase는 모든 테이블에 RLS를 적용해 사용자 본인 데이터만 접근 가능하게 한다. `mcp_tokens`는 해시만 저장하고 원문 토큰을 로그·커밋에 남기지 않는다.
-- MCP 도구 7종의 이름과 입력은 PRD §5 표를 그대로 따른다: `list_boards`, `get_board`, `create_board`, `upsert_cell`, `update_progress`, `get_stale_or_focus_goals`, `create_contextual_reminder`.
+- MCP 도구 7종의 이름과 입력은 PRD §5.1 표를 그대로 따르며 Phase 1에서 고정한다: `list_boards`, `get_board`, `create_board`, `upsert_cell`, `update_progress`, `get_stale_or_focus_goals`, `create_contextual_reminder`. Phase 2 후보 도구(`recommend_format`, `switch_view`, `export_printable_plan`)는 Phase 1에 구현하지 않는다.
+- 권한(`entitlements`) 판정은 서버/RLS에서 한다. 클라이언트 기능 플래그를 신뢰하지 않는다.
 - 비밀값(`.env`, 토큰, Supabase service role key) 커밋 금지. `.env.example`만 커밋한다.
 - 커밋은 Conventional Commits(`feat:`, `fix:`, `docs:`, `chore:`, `test:`)로 작고 명확하게. 관련 없는 패키지·설정을 깨뜨리지 않는다. 이슈 작업 커밋에는 `(#N)` 또는 `Closes #N`을 포함한다.
 - 코드·식별자·주석은 영어, 사용자에게 보이는 UI 문구와 보고는 한국어.
 - UI 작업 시 다크 모드·색상 테마·접근성을 기본으로 고려한다.
 
 ## 로드맵 ↔ 이슈
-- **Phase 1 (핵심 MVP)**: #1 모노레포·shared-types·core → #2 Supabase 스키마·RLS → #3 MCP 서버 → #4 웹/앱 핵심 UI
-- **Phase 2 (위젯·리마인드)**: #5 네이티브 위젯·맥락형 리마인드
+- **Phase 1 (핵심 MVP — Goal Graph 기반 + 만다라트 View #1 + MCP)**: #1 모노레포·shared-types·core → #2 Supabase 스키마·RLS → #3 Remote MCP 서버(7개 도구) → #4 웹/앱 핵심 UI(만다라트 View #1)
+- **Phase 2 (위젯·리마인드 + 인쇄/내보내기·하이브리드 권한)**: #5 네이티브 위젯·맥락형 리마인드 → #6 아날로그 인쇄용 PDF/PNG 내보내기(QR 포함) & 하이브리드 권한 구조
+- **Phase 3 (멀티뷰 & 확장)**: 분기/월간 로드맵·OKR·아이젠하워·루틴 표·마인드맵 View, `recommend_format`/`switch_view`, 시즌 회고 포스터 고도화, 확장 트랙(굿즈 POD·템플릿 마켓·챌린지·B2B·팀 OKR) — 아이디어는 `docs/ideas-backlog.md` 참조, 착수 시 이슈 분할
 
 ## 빠른 참조
 - 현황 보드: `STATUS.md`
 - PRD: `docs/2027-mandalart-prd.md`
+- 아이디어 백로그: `docs/ideas-backlog.md`
 - 이슈 목록: `gh issue list`
 - 이슈 상세: `gh issue view <N>`

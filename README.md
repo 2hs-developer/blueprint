@@ -1,6 +1,6 @@
-# 2027 AI-Native 만다라트
+# 2027 AI-Native 만다라트 — AI 계획 OS
 
-> 사람이 앱을 열어 손으로 칸을 채우고 관리하는 수고를 최소화하고, **AI 에이전트(Claude, Pickle 등)와 MCP로 연결**되어 계획을 쉽게 세우고, 맥락에 맞게 리마인드 받고, 진행 상황을 편하게 업데이트하는 2027년 만다라트 서비스.
+> 사람이 앱을 열어 손으로 칸을 채우고 관리하는 수고를 최소화하고, **AI 에이전트(Claude, Pickle 등)와 MCP로 연결**되어 계획을 쉽게 세우고, 맥락에 맞게 리마인드 받고, 진행 상황을 편하게 업데이트하는 2027년 **AI 계획 OS**. 만다라트(9×9)는 첫 번째 플래그십 View이며, 같은 Goal Graph를 다른 포맷(View)으로 데이터 이전 없이 전환할 수 있습니다.
 
 ## 이 서비스가 해결하는 것
 
@@ -12,7 +12,11 @@
 
 전체 기획과 기술 아키텍처는 **[docs/2027-mandalart-prd.md](docs/2027-mandalart-prd.md)** 를 참고하세요.
 
-포함 내용: 제품 철학 · 참고 앱(Mojise 만다라트) 분석 및 차별화 · 권장 아키텍처 · 핵심 데이터 모델(PostgreSQL/Supabase) · MCP 도구 명세 7종 · 맥락형 AI 리마인드 UX · 단계별 구현 로드맵(2027).
+포함 내용: AI 계획 OS 비전(Goal Graph ↔ View 분리) · 참고 앱(Mojise 만다라트) 분석 및 차별화 · 권장 아키텍처 · 핵심 데이터 모델(PostgreSQL/Supabase) · MCP 도구 명세 7종 + Phase 2 후보 · 맥락형 AI 리마인드 UX · 아날로그 인쇄/내보내기(PDF/PNG/QR) · 하이브리드 수익화 로드맵 · 단계별 구현 로드맵(2027).
+
+## 아이디어 백로그
+
+단계별(**MVP / Phase 2 / Phase 3+ / Future Business**)로 정리한 전체 아이디어는 **[docs/ideas-backlog.md](docs/ideas-backlog.md)** 에 보관합니다. View 후보, 인쇄/내보내기, MCP·AI 코칭, 비즈니스 확장 6가지, 창업자 적합 수익화 모델 5가지를 아이디어를 버리지 않고 단계만 표시해 관리합니다.
 
 ## 기술 스택 (요약)
 
@@ -35,7 +39,8 @@ mandalart-2027/
 │   ├── shared-types/    # 도메인 타입, Zod 스키마
 │   └── core/            # 달성률 계산, 9x9 매핑, 리마인드 규칙 로직
 ├── docs/
-│   └── 2027-mandalart-prd.md
+│   ├── 2027-mandalart-prd.md
+│   └── ideas-backlog.md
 └── supabase/            # PostgreSQL + Auth + RLS + Edge Functions
 ```
 
