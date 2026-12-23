@@ -22,6 +22,7 @@ _최종 갱신: 2026-12-23 (Pickle)_
 - **제품 비전**: 만다라트 전용 앱 → **AI 계획 OS**. 자유 대화 → AI가 **Goal Graph**로 구조화 → 추천 포맷(View)으로 렌더링 → 리마인드·위젯·인쇄까지 연결. 만다라트(9×9)는 **첫 번째 플래그십 View**.
 - **데이터 아키텍처**: **Goal Graph(canonical: `goal_nodes`, `goal_relations`) ↔ View(렌더링 렌즈: `board_views`)** 분리. View 전환·추가는 `board_views` 행 추가/선택만으로 하며 Goal Graph 데이터는 이전·복제하지 않는다. `boards`/`cells`는 만다라트 View #1의 호환·투영 레이어(`cells.goal_node_id`).
 - **아날로그 인쇄/내보내기**(Phase 2, #6): 고해상도 PDF/PNG 프리셋(A4/A3/포스터/다이어리 내지/폰·태블릿 월페이퍼), 라이브 진행 페이지로 연결되는 QR(만료·철회 가능 읽기 전용 토큰), 시즌/연말 결산 포스터("진행률 도장 찍힌 결산 포스터") 초안.
+- **UI 디자인 시스템 & 테마**: 중립 캔버스 우선(라이트 `#F6F7F9`/`#FFFFFF`, 다크 `#0F1115`/`#171A21`, Linear·Notion·Toss 스타일 — 풀스크린 블루 테마 아님). Blueprint Cobalt(`#2B59FF` 라이트 / `#6E8FFF` 다크)는 활성 상태·주요 액션·진행률 바에만 절제 사용. 청사진 블루(cyanotype)는 인쇄/내보내기 포스터의 선택 테마로만 허용(#6). 테마 모드는 **시스템 따름 기본** + 앱·웹 설정에서 라이트/다크/시스템 수동 선택(다크 모드 완성도 우선). PRD §2.1.
 - **수익화**: **하이브리드(Hybrid)** 방향 — Freemium base + Pay-per-Export/시즌팩 + 구독(멀티뷰·MCP 코칭·맥락 리마인드). Phase 1은 과금 없이 `entitlements`·`print_exports` placeholder와 서버 게이팅 지점만 준비. 5개 수익화 모델·6개 확장 트랙은 `docs/ideas-backlog.md`.
 - **MCP 도구**: Phase 1 핵심 7종 고정(`list_boards`, `get_board`, `create_board`, `upsert_cell`, `update_progress`, `get_stale_or_focus_goals`, `create_contextual_reminder`). Phase 2 후보: `recommend_format`, `switch_view`, `export_printable_plan`.
 - **모노레포**: pnpm workspaces + Turborepo, 전 계층 TypeScript(`strict`). `apps/mobile`, `apps/web`, `apps/mcp-server`, `packages/shared-types`, `packages/core`, `supabase/`.
@@ -58,6 +59,7 @@ _아직 Claude Code 작업 이력이 없어 교차 검토 항목 없음. Claude 
 ## 최근 핸드오프 로그
 | 날짜 | 작성자 | 내용 | 관련 커밋·이슈 |
 | --- | --- | --- | --- |
+| 2026-12-23 | Pickle | UI 디자인 시스템·테마 원칙 확정(중립 캔버스 + Blueprint Cobalt 절제, 청사진 블루는 인쇄 포스터 한정, 테마 모드 System/Light/Dark) — PRD §2.1 추가, #4 수용 기준 반영 | 이 커밋 · #4 |
 | 2026-12-23 | Pickle | 저장소 이름 변경 반영: `2hs-developer/mandalart-2027` → `2hs-developer/blueprint` (로컬 remote URL·문서 참조 동기화, PRD 파일명 `docs/2027-mandalart-prd.md`는 이슈 링크 유지를 위해 유지) | 이 커밋 |
 | 2026-12-23 | Pickle | PRD를 AI 계획 OS로 확장(Goal Graph↔View, 인쇄/내보내기, 하이브리드 수익화), `docs/ideas-backlog.md` 신규·크로스체크 규칙 추가, `CLAUDE.md`·`STATUS.md`·`README.md` 갱신, #1·#2·#4 보강 및 #6 생성 | 이 커밋 · #1 #2 #4 #6 |
 | 2026-12-23 | Pickle | `STATUS.md` 신규 추가, `CLAUDE.md`에 Context Sync 규칙 추가 | `f7ec9c3` |
