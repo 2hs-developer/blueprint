@@ -6,6 +6,16 @@ Blueprint의 주요 변경 사항을 최신순으로 기록합니다.
 
 ## [Unreleased]
 
+### 2026-12-23 — 라이브 UI 프로토타입 링크 추가 & 공개(Public) 상태 반영
+
+#### Added
+- `README.md`에 **라이브 UI 프로토타입** 섹션 추가 — 읽기 전용 체험 링크(https://pickle.com/m/IFAn7oDFSycTJL0ZqHTz0A), 홈 + 포맷 추천 / 만다라트·로드맵·OKR·루틴 뷰 전환 / 인쇄 포스터 미리보기 / 라이트·다크 테마 안내
+- `STATUS.md`에 프로토타입 URL 기록 및 공개 저장소 보안 주의 추가(`.env`·API 키·토큰 절대 커밋 금지, Issue #1에서 `.gitignore` 우선)
+
+#### Changed
+- `STATUS.md` 저장소 공개 상태를 `비공개(Private)` → `공개(Public)`으로 수정(친구 공유를 위한 의도적 공개)
+- `STATUS.md` 최근 핸드오프 로그 갱신, `README.md` 하단 변경 이력 요약 추가
+
 ### 2026-12-23 — README 전면 재작성 & `CHANGELOG.md` 도입
 
 #### Added
