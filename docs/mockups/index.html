@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="color-scheme" content="light" />
-<title>Blueprint · Screen Mockups v0.2 — 전체 화면 시안 보드</title>
+<title>Blueprint · Screen Mockups v0.2.1 — 전체 화면 시안 보드</title>
 <script>
   (function () {
     try {
@@ -1984,6 +1984,239 @@
   .onb-tag { font-weight: 500; }
 
   /* ============================================================
+     v0.2.1 — DYNAMIC PROGRESSIVE DISCLOSURE
+     Studio footer preview toggle (always light) + in-phone flow primitives
+     ============================================================ */
+  .prog-preview {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 5px 7px;
+    width: 100%;
+    margin-top: 10px;
+    padding: 0 4px;
+  }
+  .prog-preview .pp-label {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: var(--ink-muted);
+    white-space: nowrap;
+  }
+  .prog-preview .pp-btns {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 10px;
+    background: var(--panel-2);
+    border: 1px solid var(--panel-line);
+  }
+  .prog-preview .pp-btns button {
+    min-width: 26px;
+    height: 24px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--ink-sub);
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .prog-preview .pp-btns button.on {
+    background: var(--panel);
+    color: var(--accent);
+    box-shadow: 0 1px 3px rgba(17, 19, 24, 0.14);
+  }
+  .prog-preview .pp-hint {
+    width: 100%;
+    text-align: center;
+    font-size: 9px;
+    color: var(--ink-muted);
+    line-height: 1.4;
+  }
+  .spec-prog { margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px dashed var(--line-strong); }
+  .spec-prog .prog-preview { margin-top: 0; justify-content: flex-start; }
+  .drawer-preview { flex-direction: column; align-items: center; gap: 10px; }
+  .drawer-preview .prog-preview { margin-top: 0; }
+
+  .pscreen [hidden] { display: none !important; }
+  .pscreen button { font-family: inherit; letter-spacing: inherit; }
+  input.field {
+    width: 100%;
+    outline: none;
+    font-family: inherit;
+    -webkit-appearance: none;
+    appearance: none;
+    line-height: 1.4;
+  }
+  input.field::placeholder { color: var(--ink-muted); font-weight: 600; }
+  .prog-bar {
+    height: 3px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    overflow: hidden;
+    margin-top: 7px;
+    flex: 0 0 auto;
+  }
+  .prog-bar > i {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--accent);
+    transition: width 200ms ease;
+  }
+  .prog-count {
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--ink-sub);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .prog-sum {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 10px;
+    flex: 0 0 auto;
+  }
+  .sum-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid var(--accent-line);
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 10.5px;
+    font-weight: 800;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .sum-pill .sum-edit { font-size: 9px; opacity: 0.72; font-weight: 700; }
+  .prog-step {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .prog-q {
+    margin-top: 12px;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.26;
+    color: var(--ink);
+  }
+  .prog-sub {
+    margin-top: 7px;
+    font-size: 10px;
+    color: var(--ink-muted);
+    line-height: 1.5;
+  }
+  .prog-sub b { color: var(--ink-sub); font-weight: 800; }
+  .prog-opts {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin-top: 14px;
+  }
+  .opt-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 50px;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface);
+    color: var(--ink);
+    text-align: left;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    transition: border-color 140ms ease, background 140ms ease;
+  }
+  .opt-card.tall { min-height: 56px; }
+  .opt-card .opt-body { flex: 1; min-width: 0; }
+  .opt-card .opt-t { display: block; font-size: 12.5px; font-weight: 800; letter-spacing: -0.015em; color: var(--ink); }
+  .opt-card .opt-s { display: block; margin-top: 2px; font-size: 9.5px; color: var(--ink-muted); line-height: 1.35; }
+  .opt-card .opt-mark {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 1.5px solid var(--line-strong);
+    background: var(--surface);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--ink-muted);
+    flex: 0 0 auto;
+  }
+  .opt-card .om-ck { display: none; }
+  .opt-card.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .opt-card.on .opt-t { color: var(--accent); }
+  .opt-card.on .opt-mark { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .opt-card.on .om-go { display: none; }
+  .opt-card.on .om-ck { display: inline; }
+  .prog-hint {
+    margin-top: 12px;
+    font-size: 9px;
+    color: var(--ink-muted);
+    line-height: 1.45;
+  }
+  .prog-done {
+    margin-top: 8px;
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: var(--ok-soft);
+    color: var(--ok);
+    font-size: 9.5px;
+    font-weight: 700;
+    line-height: 1.45;
+  }
+  button.pill { cursor: pointer; -webkit-appearance: none; appearance: none; }
+  button.choice-row {
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .btn.is-disabled,
+  .btn.danger.is-disabled {
+    background: var(--surface-2);
+    color: var(--ink-muted);
+    border-color: var(--line);
+    box-shadow: none;
+    cursor: default;
+  }
+  .btn.danger.is-active { box-shadow: 0 0 0 3px var(--danger-soft); }
+  .check-btn {
+    width: 100%;
+    padding: 2px 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  @keyframes progIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .prog-step:not([hidden]), [data-s10-detail]:not([hidden]) { animation: progIn 200ms ease; }
+
+  /* ============================================================
      NATIVE WIDGETS W-01~W-04 (always dark wallpaper surface)
      One padding grid: 16px padding · 24px radius
      ============================================================ */
@@ -2199,7 +2432,7 @@
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="16" height="16"><g fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="2" width="20" height="20" rx="4"/><path d="M8.7 2v20M15.3 2v20M2 8.7h20M2 15.3h20"/></g><rect x="9.6" y="9.6" width="4.8" height="4.8" fill="currentColor" rx="1"/></svg>
         </span>
-        <span class="brand-txt"><b>Blueprint</b><span class="bt-long"> · Screen Mockups</span> <em>v0.2</em></span>
+        <span class="brand-txt"><b>Blueprint</b><span class="bt-long"> · Screen Mockups</span> <em>v0.2.1</em></span>
       </div>
 
       <div class="view-wrap">
@@ -2234,12 +2467,13 @@
 <main id="boardView">
   <div class="wrap">
     <div class="canvas-head">
-      <div class="ch-eyebrow">BLUEPRINT · 2027 AI 계획 OS · SCREEN SPEC v0.2</div>
-      <h1 class="ch-title">전체 화면 시안 보드 <span class="ch-ver">v0.2</span></h1>
+      <div class="ch-eyebrow">BLUEPRINT · 2027 AI 계획 OS · SCREEN SPEC v0.2.1</div>
+      <h1 class="ch-title">전체 화면 시안 보드 <span class="ch-ver">v0.2.1</span></h1>
       <p class="ch-sub">
         <b>생각을 구조로, 목표를 실행으로</b> — 온보딩·인증부터 핵심 계획, 결제·구독·계정, 네이티브 위젯까지
         <b>19개 아트보드</b>를 4개 섹션으로 담은 Figma식 시안 보드입니다.
         뉴트럴 캔버스 + <b>Blueprint Cobalt</b> 절제 · 한 화면에 할 일 하나 · 실제 한국어 샘플 문구.
+        <b>S-08 · S-07S · S-10 · S-11</b>은 한 화면 <b>동적 점진 공개</b> — 옵션을 고르면 이전 응답이 요약 칩으로 접히고 다음 질문이 이어서 열립니다(하단 <b>미리보기 1·2·3</b>으로 단계별 상태 확인).
         아트보드를 탭하면 <b>필수 요소 · 숨기는 요소 · 상태(빈/오류)</b> 명세가 열립니다.
       </p>
       <div class="ch-notice"><i>●</i> S-02 A·C는 <u>1차 후보(미확정 · OD-01)</u> · B 제외 · 가격·경계·결제 수단은 <u>OD-02·03</u> · 온보딩·저장 방식은 <u>OD-10</u> 미확정 · <b>◐ 토글은 폰 시안 화면에만 적용</b>됩니다.</div>
@@ -2378,93 +2612,160 @@
         </div>
       </article>
 
-      <!-- ================= S-07S 회원가입 ================= -->
+      <!-- ================= S-07S 회원가입 (동적 점진 공개) ================= -->
       <article class="artboard" data-id="S-07S" data-tags="auth" tabindex="0" role="button" aria-label="S-07S 회원가입 — 필수 요소와 상태 명세 열기">
-        <div class="frame-label"><span class="fid">S-07S</span><span class="fname">회원가입</span></div>
-        <div class="phone" aria-hidden="true">
-          <div class="pscreen auto-sb">
+        <div class="frame-label"><span class="fid">S-07S</span><span class="fname">회원가입 · 동적 점진 공개</span></div>
+        <div class="phone">
+          <div class="pscreen auto-sb" data-prog="s07s">
             <div class="pbody" style="padding-top:2px">
               <div class="row" style="height:32px">
-                <span class="icon-btn">‹</span>
+                <span class="icon-btn" aria-hidden="true">‹</span>
                 <span class="tiny" style="font-weight:800;color:var(--ink-sub);font-size:10.5px">회원가입</span>
                 <div class="grow"></div>
-                <span class="step-dots"><i class="on"></i><i></i></span>
+                <span class="prog-count" data-s07s-count>1/3</span>
               </div>
-              <div class="h1" style="margin-top:8px;font-size:17px">계정을 만들고<br>계획을 시작해요</div>
-              <div class="tiny" style="margin-top:6px">가입 후 내 정보를 알려 주면 포맷 추천이 더 정확해져요</div>
-              <div class="label" style="color:var(--ink);margin-top:14px">이름</div>
-              <div class="field" style="margin-top:5px">2hs</div>
-              <div class="label" style="color:var(--ink);margin-top:10px">이메일 주소</div>
-              <div class="field focus" style="margin-top:5px">2hs@example.com</div>
-              <div class="note-box" style="margin-top:10px">비밀번호 없이 <b>이메일 링크(매직링크)</b>로 로그인해요 · <b>OD-05 미확정</b></div>
-              <div class="card" style="margin-top:12px;padding:8px 12px">
-                <div class="check-row"><span class="cb on">✓</span><b>전체 동의</b></div>
-                <div class="divider" style="margin:4px 0"></div>
-                <div class="check-row"><span class="cb on">✓</span><span>[필수] 서비스 이용약관</span></div>
-                <div class="check-row"><span class="cb on">✓</span><span>[필수] 개인정보 수집·이용 (이름 · 이메일)</span></div>
-                <div class="check-row"><span class="cb"></span><span>[선택] 업데이트·소식 받기</span></div>
+              <div class="prog-bar" aria-hidden="true"><i data-s07s-bar style="width:33.3%"></i></div>
+              <div class="prog-sum" data-s07s-sum hidden>
+                <button type="button" class="sum-pill" data-prog-act="s07s-jump" data-step="1" data-s07s-pill="email" hidden><span data-s07s-email-label>2hs@example.com</span><span class="sum-edit" aria-hidden="true">✎</span></button>
+                <button type="button" class="sum-pill" data-prog-act="s07s-jump" data-step="2" data-s07s-pill="name" hidden><span data-s07s-name-label>2hs</span><span class="sum-edit" aria-hidden="true">✎</span></button>
               </div>
-              <div class="grow"></div>
-              <div class="btn block">가입하고 시작하기</div>
+
+              <div class="prog-step" data-s07s-step="1">
+                <div class="step-tag">STEP 1 · 이메일</div>
+                <div class="prog-q">어떤 이메일로<br>시작할까요?</div>
+                <div class="prog-sub">비밀번호 없이 <b>이메일 링크(매직링크)</b>로 로그인해요 · <b>OD-05 미확정</b></div>
+                <div class="label" style="color:var(--ink);margin-top:14px">이메일 주소</div>
+                <input class="field focus" style="margin-top:6px" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com" aria-label="이메일 주소" data-s07s-email />
+                <div class="prog-hint">이메일 입력을 마치면 이름 단계가 이어서 열려요 →</div>
+              </div>
+
+              <div class="prog-step" data-s07s-step="2" hidden>
+                <div class="step-tag">STEP 2 · 이름</div>
+                <div class="prog-q">어떻게 불러<br>드릴까요?</div>
+                <div class="prog-sub">이름은 인사와 내보내기 파일에만 쓰여요</div>
+                <div class="label" style="color:var(--ink);margin-top:14px">이름</div>
+                <input class="field focus" style="margin-top:6px" type="text" autocomplete="name" placeholder="이름" aria-label="이름" data-s07s-name />
+                <div class="prog-hint">이름 입력을 마치면 약관 동의가 열려요 →</div>
+              </div>
+
+              <div class="prog-step" data-s07s-step="3" hidden>
+                <div class="step-tag">STEP 3 · 약관 동의</div>
+                <div class="prog-q">마지막으로<br>약관을 확인해 주세요</div>
+                <div class="prog-sub">필수 2개에 동의하면 바로 가입할 수 있어요</div>
+                <div class="card" style="margin-top:12px;padding:8px 12px">
+                  <button type="button" class="check-row check-btn" data-prog-act="s07s-all" aria-pressed="false"><span class="cb" data-s07s-cb="all" aria-hidden="true">✓</span><b>전체 동의</b></button>
+                  <div class="divider" style="margin:4px 0"></div>
+                  <button type="button" class="check-row check-btn" data-prog-act="s07s-agree" data-key="terms" aria-pressed="false"><span class="cb" data-s07s-cb="terms" aria-hidden="true">✓</span><span>[필수] 서비스 이용약관</span></button>
+                  <button type="button" class="check-row check-btn" data-prog-act="s07s-agree" data-key="privacy" aria-pressed="false"><span class="cb" data-s07s-cb="privacy" aria-hidden="true">✓</span><span>[필수] 개인정보 수집·이용 (이름 · 이메일)</span></button>
+                  <button type="button" class="check-row check-btn" data-prog-act="s07s-agree" data-key="news" aria-pressed="false"><span class="cb" data-s07s-cb="news" aria-hidden="true">✓</span><span>[선택] 업데이트·소식 받기</span></button>
+                </div>
+                <div class="grow"></div>
+                <div class="prog-done" data-s07s-done hidden>✓ 확인했어요. 이메일 링크를 보내 드릴게요 — S-08 내 정보(선택) 또는 S-01 홈으로</div>
+                <button type="button" class="btn block" data-prog-act="s07s-submit" data-s07s-cta>가입하고 시작하기</button>
+                <div class="prog-hint" data-s07s-cta-hint>필수 약관에 동의하면 가입할 수 있어요</div>
+              </div>
+
               <div class="row" style="justify-content:center;margin-top:8px"><span class="tiny">이미 계정이 있나요?</span><span class="mini-link">로그인</span></div>
-              <div class="tiny" style="text-align:center;margin-top:6px">가입 완료 → 내 정보(선택) → 홈 · 노출 순서는 OD-10 미확정</div>
+              <div class="tiny" style="text-align:center;margin-top:5px">가입 완료 → 내 정보(선택) → 홈 · 노출 순서는 OD-10 미확정</div>
             </div>
           </div>
+        </div>
+        <div class="prog-preview" data-prog-preview="s07s">
+          <span class="pp-label">미리보기</span>
+          <div class="pp-btns" role="group" aria-label="S-07S 단계 미리보기">
+            <button type="button" data-prog-act="s07s-step" data-step="1" title="이메일 단계" aria-label="S-07S 1단계 미리보기">1</button>
+            <button type="button" data-prog-act="s07s-step" data-step="2" title="이름 단계" aria-label="S-07S 2단계 미리보기">2</button>
+            <button type="button" data-prog-act="s07s-step" data-step="3" title="약관 동의·가입 단계" aria-label="S-07S 3단계 미리보기">3</button>
+          </div>
+          <span class="pp-hint">이메일·이름을 입력해도 다음 단계가 이어서 열려요</span>
         </div>
         <div class="caption" aria-hidden="true">
           <div class="cap-top"><span class="cap-id">S-07S</span><span class="cap-title">회원가입</span><span class="phase p1">Phase 1</span></div>
           <div class="cap-reqs"><span class="req">REQ-01</span><span class="req">REQ-12</span><span class="req">REQ-14</span><span class="req">OD-05</span><span class="req">OD-10</span></div>
-          <div class="cap-note">이름·이메일 + 약관 동의(필수 2 · 선택 1, 전체 동의 1탭) → 가입 완료. 완료 후 S-08 프로필 또는 S-01 홈으로 — 완료 진입 순서는 OD-10 미확정입니다.</div>
+          <div class="cap-note"><b>한 화면 동적 점진 공개</b> — 이메일 입력 → 이름 입력 → 약관 동의 &amp; <b>가입하고 시작하기</b>. 이전 입력은 상단 요약 칩(탭하면 수정)으로 접히고 현재 단계만 포커스로 열립니다. 완료 후 S-08 프로필 또는 S-01 홈 — OD-10 미확정.</div>
           <div class="cap-more">명세·상태 보기 →</div>
         </div>
       </article>
 
-      <!-- ================= S-08 첫 사용자 프로필 · 성향 온보딩 ================= -->
+      <!-- ================= S-08 첫 사용자 프로필 · 성향 온보딩 (동적 점진 공개 Hero) ================= -->
       <article class="artboard" data-id="S-08" data-tags="auth" tabindex="0" role="button" aria-label="S-08 첫 사용자 프로필 · 성향 온보딩 — 필수 요소와 상태 명세 열기">
-        <div class="frame-label"><span class="fid">S-08</span><span class="fname">첫 사용자 프로필 · 성향 온보딩</span></div>
-        <div class="phone" aria-hidden="true">
-          <div class="pscreen auto-sb">
+        <div class="frame-label"><span class="fid">S-08</span><span class="fname">첫 사용자 프로필 · 동적 점진 공개</span></div>
+        <div class="phone">
+          <div class="pscreen auto-sb" data-prog="s08">
             <div class="pbody" style="padding-top:2px">
-              <div class="row" style="height:34px">
-                <span class="icon-btn">‹</span>
+              <div class="row" style="height:32px">
+                <span class="icon-btn" aria-hidden="true">‹</span>
                 <span class="tiny" style="font-weight:800;color:var(--ink-sub);font-size:10.5px">내 정보</span>
                 <div class="grow"></div>
-                <span class="step-dots"><i class="on"></i><i class="on"></i></span>
+                <span class="prog-count" data-s08-count>1/3</span>
                 <span class="mini-link" style="color:var(--ink-sub)">건너뛰기</span>
               </div>
-              <div class="h1" style="margin-top:6px;font-size:17px">어떤 계획을<br>자주 세우나요?</div>
-              <div class="tiny" style="margin-top:6px">직업·스타일·주기를 알려 주면 포맷 추천과<br>AI 리마인드 맥락에 활용해요</div>
-              <div class="label" style="color:var(--ink);margin-top:14px">직업 · 역할</div>
-              <div class="row" style="gap:5px;flex-wrap:wrap;margin-top:6px">
-                <span class="pill active">직장인</span>
-                <span class="pill">프리랜서</span>
-                <span class="pill">학생</span>
-                <span class="pill">사업가</span>
-                <span class="pill">주부</span>
-                <span class="pill">기타</span>
+              <div class="prog-bar" aria-hidden="true"><i data-s08-bar style="width:33.3%"></i></div>
+              <div class="prog-sum" data-s08-sum hidden>
+                <button type="button" class="sum-pill" data-prog-act="s08-jump" data-step="1" data-s08-pill="role" hidden><span data-s08-role-label>직장인</span><span class="sum-edit" aria-hidden="true">✎</span></button>
+                <button type="button" class="sum-pill" data-prog-act="s08-jump" data-step="2" data-s08-pill="style" hidden><span data-s08-style-label>큰 그림부터</span><span class="sum-edit" aria-hidden="true">✎</span></button>
               </div>
-              <div class="label" style="color:var(--ink);margin-top:14px">계획 스타일</div>
-              <div class="row" style="gap:5px;flex-wrap:wrap;margin-top:6px">
-                <span class="pill active">단계별 실행 ✓</span>
-                <span class="pill">큰 그림 먼저</span>
-                <span class="pill">매일 루틴</span>
+
+              <div class="prog-step" data-s08-step="1">
+                <div class="step-tag">STEP 1 / 3 · 직업·역할</div>
+                <div class="prog-q">지금 주로 어떤 일을<br>하세요?</div>
+                <div class="prog-sub">역할에 맞춰 포맷 추천과 리마인드 예시를 골라 드려요</div>
+                <div class="prog-opts">
+                  <button type="button" class="opt-card" data-prog-act="s08-role" data-val="직장인" aria-pressed="false"><span class="opt-body"><span class="opt-t">직장인</span><span class="opt-s">회사 일과 커리어가 중심이에요</span></span><span class="opt-mark" aria-hidden="true"><span class="om-go">›</span><span class="om-ck">✓</span></span></button>
+                  <button type="button" class="opt-card" data-prog-act="s08-role" data-val="학생" aria-pressed="false"><span class="opt-body"><span class="opt-t">학생</span><span class="opt-s">학교 공부와 진로가 중심이에요</span></span><span class="opt-mark" aria-hidden="true"><span class="om-go">›</span><span class="om-ck">✓</span></span></button>
+                  <button type="button" class="opt-card" data-prog-act="s08-role" data-val="프리랜서" aria-pressed="false"><span class="opt-body"><span class="opt-t">프리랜서</span><span class="opt-s">프로젝트와 포트폴리오 중심이에요</span></span><span class="opt-mark" aria-hidden="true"><span class="om-go">›</span><span class="om-ck">✓</span></span></button>
+                  <button type="button" class="opt-card" data-prog-act="s08-role" data-val="창업·1인" aria-pressed="false"><span class="opt-body"><span class="opt-t">창업·1인</span><span class="opt-s">사업과 브랜드를 키우고 있어요</span></span><span class="opt-mark" aria-hidden="true"><span class="om-go">›</span><span class="om-ck">✓</span></span></button>
+                  <button type="button" class="opt-card" data-prog-act="s08-role" data-val="준비 중/기타" aria-pressed="false"><span class="opt-body"><span class="opt-t">준비 중/기타</span><span class="opt-s">휴식·이직 준비 등 지금의 나에 맞춰요</span></span><span class="opt-mark" aria-hidden="true"><span class="om-go">›</span><span class="om-ck">✓</span></span></button>
+                </div>
+                <div class="prog-hint">고르면 다음 질문이 같은 화면에서 이어서 열려요</div>
               </div>
-              <div class="label" style="color:var(--ink);margin-top:14px">선호 주기</div>
-              <div class="seg3" style="margin-top:6px"><span>매일</span><span class="on">주간</span><span>월간</span></div>
-              <div class="note-box" style="margin-top:14px">
-                이 정보는 언제든 <b>설정</b>에서 바꿀 수 있고, 추천과 리마인드 맥락으로만 쓰여요.<br>
-                보여 주는 시점은 <b>OD-10 미확정</b> — 로그인 직후(옵션 1) / 로컬 체험 후 로그인 시(옵션 2)
+
+              <div class="prog-step" data-s08-step="2" hidden>
+                <div class="step-tag">STEP 2 / 3 · 계획 스타일</div>
+                <div class="prog-q">평소 계획은 어떤 쪽에<br>가까워요?</div>
+                <div class="prog-sub">추천 포맷과 첫 화면 구성을 이 스타일에 맞춰요</div>
+                <div class="prog-opts">
+                  <button type="button" class="opt-card tall" data-prog-act="s08-style" data-val="큰 그림부터" aria-pressed="false"><span class="opt-body"><span class="opt-t">큰 그림부터</span><span class="opt-s">연간 목표를 먼저 그리고 쪼개요</span></span><span class="opt-mark" aria-hidden="true"><span class="om-go">›</span><span class="om-ck">✓</span></span></button>
+                  <button type="button" class="opt-card tall" data-prog-act="s08-style" data-val="단계별 실행" aria-pressed="false"><span class="opt-body"><span class="opt-t">단계별 실행</span><span class="opt-s">작은 할 일부터 하나씩 해요</span></span><span class="opt-mark" aria-hidden="true"><span class="om-go">›</span><span class="om-ck">✓</span></span></button>
+                  <button type="button" class="opt-card tall" data-prog-act="s08-style" data-val="매일 루틴" aria-pressed="false"><span class="opt-body"><span class="opt-t">매일 루틴</span><span class="opt-s">매일 반복하는 습관이 중심이에요</span></span><span class="opt-mark" aria-hidden="true"><span class="om-go">›</span><span class="om-ck">✓</span></span></button>
+                </div>
+                <div class="prog-hint">고르면 마지막 질문과 시작하기 버튼이 열려요</div>
               </div>
-              <div class="grow"></div>
-              <div class="btn block">시작하기</div>
-              <div class="row" style="justify-content:center;margin-top:8px"><span class="mini-link" style="color:var(--ink-sub)">나중에 설정할게요</span></div>
+
+              <div class="prog-step" data-s08-step="3" hidden>
+                <div class="step-tag">STEP 3 / 3 · 돌아보는 주기</div>
+                <div class="prog-q">얼마나 자주 돌아보는 게<br>편해요?</div>
+                <div class="prog-sub">리마인드와 위젯 업데이트 주기에만 써요</div>
+                <div class="prog-opts">
+                  <button type="button" class="opt-card" data-prog-act="s08-freq" data-val="매일 가볍게" aria-pressed="false"><span class="opt-body"><span class="opt-t">매일 가볍게</span><span class="opt-s">하루 1분, 오늘 할 일만 확인해요</span></span><span class="opt-mark" aria-hidden="true"><span class="om-go">›</span><span class="om-ck">✓</span></span></button>
+                  <button type="button" class="opt-card" data-prog-act="s08-freq" data-val="주 1회" aria-pressed="false"><span class="opt-body"><span class="opt-t">주 1회</span><span class="opt-s">주말에 한 번, 한 주를 돌아봐요</span></span><span class="opt-mark" aria-hidden="true"><span class="om-go">›</span><span class="om-ck">✓</span></span></button>
+                  <button type="button" class="opt-card" data-prog-act="s08-freq" data-val="월 1회" aria-pressed="false"><span class="opt-body"><span class="opt-t">월 1회</span><span class="opt-s">월말에 큰 그림과 진행률을 점검해요</span></span><span class="opt-mark" aria-hidden="true"><span class="om-go">›</span><span class="om-ck">✓</span></span></button>
+                </div>
+                <div class="note-box" style="margin-top:12px">
+                  이 정보는 언제든 <b>설정</b>에서 바꿀 수 있고, 추천과 리마인드 맥락으로만 쓰여요.<br>
+                  보여 주는 시점은 <b>OD-10 미확정</b> — 로그인 직후(옵션 1) / 로컬 체험 후 로그인 시(옵션 2)
+                </div>
+                <div class="grow"></div>
+                <div class="prog-done" data-s08-done hidden>✓ 준비됐어요 — S-01 홈으로 이동합니다</div>
+                <button type="button" class="btn block" data-prog-act="s08-start">Blueprint 시작하기</button>
+                <div class="row" style="justify-content:center;margin-top:8px"><span class="mini-link" style="color:var(--ink-sub)">나중에 설정할게요</span></div>
+              </div>
             </div>
           </div>
+        </div>
+        <div class="prog-preview" data-prog-preview="s08">
+          <span class="pp-label">미리보기</span>
+          <div class="pp-btns" role="group" aria-label="S-08 단계 미리보기">
+            <button type="button" data-prog-act="s08-step" data-step="1" title="1 · 직업·역할" aria-label="S-08 1단계 미리보기">1</button>
+            <button type="button" data-prog-act="s08-step" data-step="2" title="2 · 계획 스타일" aria-label="S-08 2단계 미리보기">2</button>
+            <button type="button" data-prog-act="s08-step" data-step="3" title="3 · 돌아보는 주기와 시작하기" aria-label="S-08 3단계 미리보기">3</button>
+          </div>
+          <span class="pp-hint">옵션 카드를 눌러도 다음 질문이 이어서 열려요</span>
         </div>
         <div class="caption" aria-hidden="true">
           <div class="cap-top"><span class="cap-id">S-08</span><span class="cap-title">첫 사용자 프로필 · 성향 온보딩</span><span class="phase p1">Phase 1</span></div>
           <div class="cap-reqs"><span class="req">REQ-01</span><span class="req">REQ-03</span><span class="req">REQ-11</span><span class="req">REQ-16</span><span class="req">OD-10</span></div>
-          <div class="cap-note">직업·역할, 계획 스타일, 선호 주기를 선택 — 포맷 추천과 AI 리마인드 맥락에 활용합니다. 건너뛸 수 있고 설정에서 언제든 수정. <b>보여 주는 시점은 OD-10 미확정</b>.</div>
+          <div class="cap-note"><b>한 화면 동적 점진 공개</b> — 직업·역할을 고르면 상단 요약 칩으로 접히고 계획 스타일, 이어서 돌아보는 주기 질문만 현재 포커스로 열립니다. 3/3에서 <b>Blueprint 시작하기</b>. 건너뛰기·설정 수정 가능, <b>노출 시점은 OD-10 미확정</b>.</div>
           <div class="cap-more">명세·상태 보기 →</div>
         </div>
       </article>
@@ -2965,14 +3266,14 @@
         </div>
       </article>
 
-      <!-- ================= S-10 구독 관리 · 해지 · 환불/취소 ================= -->
+      <!-- ================= S-10 구독 관리 · 해지 · 환불/취소 (동적 점진 공개) ================= -->
       <article class="artboard" data-id="S-10" data-tags="billing" tabindex="0" role="button" aria-label="S-10 구독 관리 · 해지 · 환불 &amp; 취소 — 필수 요소와 상태 명세 열기">
         <div class="frame-label"><span class="fid">S-10</span><span class="fname">구독 관리 · 해지 · 환불/취소</span></div>
-        <div class="phone" aria-hidden="true">
-          <div class="pscreen auto-sb">
+        <div class="phone">
+          <div class="pscreen auto-sb" data-prog="s10">
             <div class="pbody" style="padding-top:2px">
               <div class="row" style="height:32px">
-                <span class="icon-btn">‹</span>
+                <span class="icon-btn" aria-hidden="true">‹</span>
                 <span class="h2" style="font-size:13px">구독 관리</span>
                 <div class="grow"></div>
                 <span class="tiny">도움말</span>
@@ -2986,49 +3287,68 @@
                 <div class="lrow" style="border-bottom:0"><span>영수증</span><b style="margin-left:auto">3건</b><span class="chev">›</span></div>
               </div>
               <div class="sec-label" style="margin-top:12px">해지 방법</div>
-              <div class="choice-row on" style="margin-top:5px">
+              <button type="button" class="choice-row" style="margin-top:6px" data-prog-act="s10-method" data-val="end" aria-pressed="false">
                 <span class="radio"></span>
-                <div class="grow"><div class="choice-t">기간 만료 후 해지</div><div class="choice-s">2027-12-23까지 그대로 써요</div></div>
-              </div>
-              <div class="choice-row" style="margin-top:6px">
+                <div class="grow"><div class="choice-t">기간 만료 후 해지</div><div class="choice-s">2027-12-23까지 그대로 쓰고 다음 결제는 없어요</div></div>
+              </button>
+              <button type="button" class="choice-row" style="margin-top:6px" data-prog-act="s10-method" data-val="now" aria-pressed="false">
                 <span class="radio"></span>
                 <div class="grow"><div class="choice-t">지금 바로 해지</div><div class="choice-s">남은 기간 환불 기준에 따라 정산해요</div></div>
+              </button>
+              <div class="prog-hint" data-s10-hint>해지 방법을 고르면 사유와 환불 기준이 아래에 펼쳐져요</div>
+              <div class="prog-step" data-s10-detail hidden>
+                <div class="sec-label" style="margin-top:10px">해지 사유 (선택)</div>
+                <div class="row" style="gap:5px;flex-wrap:wrap;margin-top:6px">
+                  <button type="button" class="pill" data-prog-act="s10-reason" data-val="가격이 부담돼요" aria-pressed="false">가격이 부담돼요</button>
+                  <button type="button" class="pill" data-prog-act="s10-reason" data-val="자주 안 써요" aria-pressed="false">자주 안 써요</button>
+                  <button type="button" class="pill" data-prog-act="s10-reason" data-val="필요한 기능이 없어요" aria-pressed="false">필요한 기능이 없어요</button>
+                  <button type="button" class="pill" data-prog-act="s10-reason" data-val="다른 도구로 옮겼어요" aria-pressed="false">다른 도구로 옮겼어요</button>
+                </div>
+                <div class="note-box" style="margin-top:10px" data-s10-note-end>
+                  <b>기간 만료 후 해지</b> — 2027-12-23까지 Pro 기능을 그대로 쓰고, 다음 결제일에는 자동 결제되지 않아요. 환불 정산은 없어요. <b>기준은 확정 전(OD-02·03)</b>
+                </div>
+                <div class="note-box" style="margin-top:10px" data-s10-note-now hidden>
+                  <b>즉시 해지 · 환불 기준</b> — 결제 후 7일 이내 미사용 시 전액, 이후 사용 기간에 비례해 정산해요. 앱스토어 결제는 스토어 정책을 따릅니다. <b>기준은 확정 전(OD-02·03)</b>
+                </div>
+                <div class="grow"></div>
+                <div class="prog-done" data-s10-done hidden>✓ 해지 요청을 확인했어요 — 마지막 확인 1회 후 처리돼요</div>
+                <button type="button" class="btn danger block" data-prog-act="s10-submit">선택한 방법으로 해지하기</button>
               </div>
-              <div class="sec-label" style="margin-top:12px">해지 사유 (선택)</div>
-              <div class="row" style="gap:5px;flex-wrap:wrap;margin-top:5px">
-                <span class="pill active">가격이 부담돼요</span>
-                <span class="pill">자주 안 써요</span>
-                <span class="pill">필요한 기능이 없어요</span>
-                <span class="pill">다른 도구로 옮겼어요</span>
-              </div>
-              <div class="note-box" style="margin-top:10px">
-                <b>환불 기준</b> — 결제 후 7일 이내 미사용 시 전액, 이후 사용 기간에 비례해 정산해요. 앱스토어 결제는 스토어 정책을 따릅니다. <b>기준은 확정 전(OD-02·03)</b>
-              </div>
-              <div class="grow"></div>
-              <div class="btn danger block">선택한 방법으로 해지하기</div>
+              <div class="grow" data-s10-spacer></div>
               <div class="row" style="justify-content:center;margin-top:7px"><span class="mini-link">구독 유지하기</span></div>
             </div>
           </div>
         </div>
+        <div class="prog-preview" data-prog-preview="s10">
+          <span class="pp-label">미리보기</span>
+          <div class="pp-btns" role="group" aria-label="S-10 해지 단계 미리보기">
+            <button type="button" data-prog-act="s10-step" data-step="1" title="선택 전" aria-label="S-10 해지 방법 선택 전 미리보기">1</button>
+            <button type="button" data-prog-act="s10-step" data-step="2" title="기간 만료 후 해지" aria-label="S-10 기간 만료 후 해지 미리보기">2</button>
+            <button type="button" data-prog-act="s10-step" data-step="3" title="지금 바로 해지" aria-label="S-10 지금 바로 해지 미리보기">3</button>
+          </div>
+          <span class="pp-hint">해지 방법을 고르면 사유·환불 기준이 아래에 펼쳐져요</span>
+        </div>
         <div class="caption" aria-hidden="true">
           <div class="cap-top"><span class="cap-id">S-10</span><span class="cap-title">구독 관리 · 해지 · 환불/취소</span><span class="phase p2">Phase 2</span></div>
           <div class="cap-reqs"><span class="req">REQ-23</span><span class="req">REQ-14</span><span class="req">OD-02</span><span class="req">OD-03</span></div>
-          <div class="cap-note">현재 플랜·다음 결제일·결제 수단 + <b>기간 만료 해지 vs 즉시 해지</b> + 해지 사유 + 환불 기준 안내. 환불 기준·결제 수단은 확정 전(OD-02·03)입니다.</div>
+          <div class="cap-note"><b>한 화면 동적 점진 공개</b> — 해지 전에는 플랜 카드와 <b>해지 방법 2개</b>만 차분하게 보여 주고, 방식을 고르면 해지 사유와 그 방식에 맞는 환불 기준 요약·해지 버튼이 아래에 펼쳐집니다. 환불 기준·결제 수단은 확정 전(OD-02·03).</div>
           <div class="cap-more">명세·상태 보기 →</div>
         </div>
       </article>
 
-      <!-- ================= S-11 회원탈퇴 · 데이터 삭제 ================= -->
+      <!-- ================= S-11 회원탈퇴 · 데이터 삭제 (동적 점진 공개) ================= -->
       <article class="artboard" data-id="S-11" data-tags="billing" tabindex="0" role="button" aria-label="S-11 회원탈퇴 · 데이터 삭제 — 필수 요소와 상태 명세 열기">
         <div class="frame-label"><span class="fid">S-11</span><span class="fname">회원탈퇴 · 데이터 삭제</span></div>
-        <div class="phone" aria-hidden="true">
-          <div class="pscreen auto-sb">
+        <div class="phone">
+          <div class="pscreen auto-sb" data-prog="s11">
             <div class="pbody" style="padding-top:2px">
               <div class="row" style="height:32px">
-                <span class="icon-btn">‹</span>
+                <span class="icon-btn" aria-hidden="true">‹</span>
                 <span class="h2" style="font-size:13px">회원탈퇴</span>
+                <div class="grow"></div>
+                <span class="prog-count" data-s11-count>0/2</span>
               </div>
-              <div class="h1" style="margin-top:8px;font-size:16.5px">정말 탈퇴하시겠어요?</div>
+              <div class="h1" style="margin-top:8px;font-size:17px">정말 탈퇴하시겠어요?</div>
               <div class="tiny" style="margin-top:5px">탈퇴하면 계정과 모든 계획 데이터가 삭제돼요.</div>
               <div class="card" style="margin-top:12px;padding:10px 12px">
                 <div class="label" style="color:var(--ink)">탈퇴 전에 챙겨 보세요</div>
@@ -3038,22 +3358,33 @@
               </div>
               <div class="sec-label" style="margin-top:12px">삭제되는 데이터</div>
               <div class="tiny" style="margin-top:3px">보드 · 목표 · 진행 기록 · 메모 · 프로필 · AI 연결 토큰</div>
-              <div class="check-row" style="margin-top:8px"><span class="cb red"></span><span><b>삭제되는 데이터와 되돌릴 수 없음을 확인했어요</b></span></div>
-              <div class="check-row" style="margin-top:4px"><span class="cb red"></span><span>내보내기·구독 해지가 필요하면 먼저 처리할게요</span></div>
-              <div class="danger-box" style="margin-top:12px">
+              <div class="sec-label" style="margin-top:12px">탈퇴 전 확인</div>
+              <button type="button" class="check-row check-btn" style="margin-top:4px" data-prog-act="s11-check" data-key="c1" aria-pressed="false"><span class="cb red" data-s11-cb="c1" aria-hidden="true">✓</span><span><b>삭제되는 데이터와 되돌릴 수 없음을 확인했어요</b></span></button>
+              <button type="button" class="check-row check-btn" style="margin-top:2px" data-prog-act="s11-check" data-key="c2" aria-pressed="false"><span class="cb red" data-s11-cb="c2" aria-hidden="true">✓</span><span>내보내기·구독 해지가 필요하면 먼저 처리할게요</span></button>
+              <div class="prog-hint" data-s11-hint>두 항목을 모두 확인하면 탈퇴하기가 활성화돼요</div>
+              <div class="danger-box" style="margin-top:10px">
                 <b>되돌릴 수 없어요.</b> 탈퇴하면 30일 보관 없이 즉시 삭제되고, 같은 이메일로 다시 가입해도 데이터는 복구되지 않아요.
               </div>
               <div class="grow"></div>
-              <div class="btn danger block">탈퇴하기</div>
+              <div class="prog-done" data-s11-done hidden>✓ 확인했어요 — 이제 탈퇴하기를 누를 수 있어요</div>
+              <button type="button" class="btn danger block is-disabled" data-prog-act="s11-submit" data-s11-cta aria-disabled="true">탈퇴하기</button>
               <div class="row" style="justify-content:center;margin-top:8px"><span class="mini-link">취소하고 돌아가기</span></div>
-              <div class="tiny" style="text-align:center;margin-top:6px">삭제 범위는 저장 구조(OD-10)에 따라 달라요</div>
+              <div class="tiny" style="text-align:center;margin-top:5px">삭제 범위는 저장 구조(OD-10)에 따라 달라요</div>
             </div>
           </div>
+        </div>
+        <div class="prog-preview" data-prog-preview="s11">
+          <span class="pp-label">미리보기</span>
+          <div class="pp-btns" role="group" aria-label="S-11 확인 단계 미리보기">
+            <button type="button" data-prog-act="s11-step" data-step="1" title="확인 전 · 탈퇴하기 비활성" aria-label="S-11 확인 전 미리보기">1</button>
+            <button type="button" data-prog-act="s11-step" data-step="2" title="확인 완료 · 탈퇴하기 활성" aria-label="S-11 확인 완료 미리보기">2</button>
+          </div>
+          <span class="pp-hint">두 항목을 체크하면 탈퇴하기가 빨간색으로 활성화돼요</span>
         </div>
         <div class="caption" aria-hidden="true">
           <div class="cap-top"><span class="cap-id">S-11</span><span class="cap-title">회원탈퇴 · 데이터 삭제</span><span class="phase p2">Phase 2</span></div>
           <div class="cap-reqs"><span class="req">REQ-14</span><span class="req">REQ-24</span><span class="req">OD-10</span></div>
-          <div class="cap-note">유지/내보내기 안내 → 삭제 데이터 확인 체크박스 → <b>되돌릴 수 없음</b> 경고 → 빨간 <b>탈퇴하기</b> 확인 버튼. 두 항목을 모두 체크해야 버튼이 활성화됩니다.</div>
+          <div class="cap-note">차분한 2단계 어포던스 — 삭제 전 확인 체크 2개를 모두 체크하면 <b>탈퇴하기</b>가 회색 비활성에서 빨간 활성으로 바뀝니다. <b>되돌릴 수 없음</b> 경고와 <b>취소하고 돌아가기</b> 유지.</div>
           <div class="cap-more">명세·상태 보기 →</div>
         </div>
       </article>
@@ -3398,7 +3729,253 @@
   }
   buildM9();
 
-  /* ---------- Screen spec data (from docs/screen-spec.md v0.2) ---------- */
+  /* ---------- Dynamic progressive disclosure (v0.2.1) ----------
+     One screen holds the whole flow: completed answers collapse into
+     summary pills and only the next question opens in focus. State is
+     kept here so the board artboard, the Focus view clone and the
+     Drawer preview clone stay in sync (clones lose listeners). */
+  var PROG = {
+    s08: { step: 1, role: null, style: null, freq: null, done: false },
+    s07s: { step: 1, email: '', name: '', terms: false, privacy: false, news: false, done: false },
+    s10: { method: null, reason: null, done: false },
+    s11: { c1: false, c2: false }
+  };
+
+  function syncProg() {
+    var st8 = PROG.s08;
+    $$('[data-prog="s08"]').forEach(function (root) {
+      $$('[data-s08-count]', root).forEach(function (el) { el.textContent = st8.step + '/3'; });
+      $$('[data-s08-bar]', root).forEach(function (el) { el.style.width = (st8.step / 3 * 100) + '%'; });
+      $$('[data-s08-step]', root).forEach(function (el) { el.hidden = (+el.getAttribute('data-s08-step')) !== st8.step; });
+      var sum8 = $('[data-s08-sum]', root);
+      if (sum8) sum8.hidden = !(st8.step > 1 && (st8.role || st8.style));
+      $$('[data-s08-pill="role"]', root).forEach(function (el) { el.hidden = !(st8.step > 1 && st8.role); });
+      $$('[data-s08-pill="style"]', root).forEach(function (el) { el.hidden = !(st8.step > 2 && st8.style); });
+      $$('[data-s08-role-label]', root).forEach(function (el) { el.textContent = st8.role || '직장인'; });
+      $$('[data-s08-style-label]', root).forEach(function (el) { el.textContent = st8.style || '큰 그림부터'; });
+      $$('[data-prog-act="s08-role"]', root).forEach(function (el) {
+        var on = el.getAttribute('data-val') === st8.role;
+        el.classList.toggle('on', on);
+        el.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      $$('[data-prog-act="s08-style"]', root).forEach(function (el) {
+        var on = el.getAttribute('data-val') === st8.style;
+        el.classList.toggle('on', on);
+        el.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      $$('[data-prog-act="s08-freq"]', root).forEach(function (el) {
+        var on = el.getAttribute('data-val') === st8.freq;
+        el.classList.toggle('on', on);
+        el.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      $$('[data-s08-done]', root).forEach(function (el) { el.hidden = !st8.done; });
+    });
+    $$('.prog-preview [data-prog-act="s08-step"]').forEach(function (el) {
+      var on = (+el.getAttribute('data-step')) === st8.step;
+      el.classList.toggle('on', on);
+      el.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+
+    var st7 = PROG.s07s;
+    var em = (st7.email || '').trim();
+    var nm = (st7.name || '').trim();
+    var can7 = !!(em && nm && st7.terms && st7.privacy);
+    $$('[data-prog="s07s"]').forEach(function (root) {
+      $$('[data-s07s-count]', root).forEach(function (el) { el.textContent = st7.step + '/3'; });
+      $$('[data-s07s-bar]', root).forEach(function (el) { el.style.width = (st7.step / 3 * 100) + '%'; });
+      $$('[data-s07s-step]', root).forEach(function (el) { el.hidden = (+el.getAttribute('data-s07s-step')) !== st7.step; });
+      var sum7 = $('[data-s07s-sum]', root);
+      if (sum7) sum7.hidden = st7.step < 2;
+      $$('[data-s07s-pill="email"]', root).forEach(function (el) { el.hidden = st7.step < 2 || !em; });
+      $$('[data-s07s-pill="name"]', root).forEach(function (el) { el.hidden = st7.step < 3 || !nm; });
+      $$('[data-s07s-email-label]', root).forEach(function (el) { el.textContent = em || '이메일'; });
+      $$('[data-s07s-name-label]', root).forEach(function (el) { el.textContent = nm || '이름'; });
+      $$('[data-s07s-email]', root).forEach(function (el) { if (el.value !== st7.email) el.value = st7.email; });
+      $$('[data-s07s-name]', root).forEach(function (el) { if (el.value !== st7.name) el.value = st7.name; });
+      var cbs = { all: !!(st7.terms && st7.privacy && st7.news), terms: !!st7.terms, privacy: !!st7.privacy, news: !!st7.news };
+      Object.keys(cbs).forEach(function (k) {
+        $$('[data-s07s-cb="' + k + '"]', root).forEach(function (el) { el.classList.toggle('on', cbs[k]); });
+      });
+      var cta7 = $('[data-s07s-cta]', root);
+      if (cta7) {
+        cta7.classList.toggle('is-disabled', !can7);
+        cta7.setAttribute('aria-disabled', can7 ? 'false' : 'true');
+      }
+      var hint7 = $('[data-s07s-cta-hint]', root);
+      if (hint7) hint7.textContent = can7 ? '필수 약관에 동의했어요 — 바로 가입할 수 있어요' : '필수 약관에 동의하면 가입할 수 있어요';
+      $$('[data-s07s-done]', root).forEach(function (el) { el.hidden = !st7.done; });
+    });
+    $$('.prog-preview [data-prog-act="s07s-step"]').forEach(function (el) {
+      var on = (+el.getAttribute('data-step')) === st7.step;
+      el.classList.toggle('on', on);
+      el.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+
+    var st10 = PROG.s10;
+    $$('[data-prog="s10"]').forEach(function (root) {
+      $$('[data-prog-act="s10-method"]', root).forEach(function (el) {
+        var on = el.getAttribute('data-val') === st10.method;
+        el.classList.toggle('on', on);
+        el.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      $$('[data-prog-act="s10-reason"]', root).forEach(function (el) {
+        var on = el.getAttribute('data-val') === st10.reason;
+        el.classList.toggle('on', on);
+        el.classList.toggle('active', on);
+        el.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      var det10 = $('[data-s10-detail]', root);
+      if (det10) det10.hidden = !st10.method;
+      var sp10 = $('[data-s10-spacer]', root);
+      if (sp10) sp10.hidden = !!st10.method;
+      $$('[data-s10-note-end]', root).forEach(function (el) { el.hidden = st10.method !== 'end'; });
+      $$('[data-s10-note-now]', root).forEach(function (el) { el.hidden = st10.method !== 'now'; });
+      $$('[data-s10-done]', root).forEach(function (el) { el.hidden = !st10.done; });
+      var hint10 = $('[data-s10-hint]', root);
+      if (hint10) hint10.textContent = st10.method ? '마음이 바뀌면 방법을 다시 고르거나 구독을 유지할 수 있어요' : '해지 방법을 고르면 사유와 환불 기준이 아래에 펼쳐져요';
+    });
+    $$('.prog-preview [data-prog-act="s10-step"]').forEach(function (el) {
+      var n = +el.getAttribute('data-step');
+      var cur = st10.method === null ? 1 : (st10.method === 'end' ? 2 : 3);
+      var on = n === cur;
+      el.classList.toggle('on', on);
+      el.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+
+    var st11 = PROG.s11;
+    var all11 = !!(st11.c1 && st11.c2);
+    $$('[data-prog="s11"]').forEach(function (root) {
+      $$('[data-s11-count]', root).forEach(function (el) { el.textContent = ((st11.c1 ? 1 : 0) + (st11.c2 ? 1 : 0)) + '/2'; });
+      $$('[data-prog-act="s11-check"]', root).forEach(function (el) {
+        var k = el.getAttribute('data-key');
+        var on = !!st11[k];
+        el.setAttribute('aria-pressed', on ? 'true' : 'false');
+        $$('[data-s11-cb="' + k + '"]', root).forEach(function (cb) { cb.classList.toggle('on', on); });
+      });
+      var cta11 = $('[data-s11-cta]', root);
+      if (cta11) {
+        cta11.classList.toggle('is-disabled', !all11);
+        cta11.classList.toggle('is-active', all11);
+        cta11.setAttribute('aria-disabled', all11 ? 'false' : 'true');
+      }
+      var hint11 = $('[data-s11-hint]', root);
+      if (hint11) {
+        hint11.hidden = all11;
+        hint11.textContent = (st11.c1 || st11.c2) ? '한 항목을 더 확인해 주세요' : '두 항목을 모두 확인하면 탈퇴하기가 활성화돼요';
+      }
+      $$('[data-s11-done]', root).forEach(function (el) { el.hidden = !all11; });
+    });
+    $$('.prog-preview [data-prog-act="s11-step"]').forEach(function (el) {
+      var on = ((+el.getAttribute('data-step')) === 2) === all11;
+      el.classList.toggle('on', on);
+      el.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function progTarget(e) {
+    var t = e.target;
+    if (!t) return null;
+    if (t.closest) return t.closest('[data-prog-act]');
+    return t.parentElement && t.parentElement.closest ? t.parentElement.closest('[data-prog-act]') : null;
+  }
+
+  document.addEventListener('click', function (e) {
+    var act = progTarget(e);
+    if (!act) return;
+    var kind = act.getAttribute('data-prog-act');
+    var v;
+    if (kind === 's08-role') {
+      PROG.s08.role = act.getAttribute('data-val'); PROG.s08.step = 2; PROG.s08.done = false; syncProg();
+    } else if (kind === 's08-style') {
+      PROG.s08.style = act.getAttribute('data-val'); PROG.s08.step = 3; PROG.s08.done = false; syncProg();
+    } else if (kind === 's08-freq') {
+      PROG.s08.freq = act.getAttribute('data-val'); PROG.s08.done = false; syncProg();
+    } else if (kind === 's08-jump') {
+      PROG.s08.step = +act.getAttribute('data-step'); PROG.s08.done = false; syncProg();
+    } else if (kind === 's08-step') {
+      var n8 = +act.getAttribute('data-step');
+      if (n8 === 1) { PROG.s08.role = null; PROG.s08.style = null; PROG.s08.freq = null; }
+      else if (n8 === 2) { PROG.s08.role = PROG.s08.role || '직장인'; PROG.s08.style = null; PROG.s08.freq = null; }
+      else { PROG.s08.role = PROG.s08.role || '직장인'; PROG.s08.style = PROG.s08.style || '큰 그림부터'; PROG.s08.freq = null; }
+      PROG.s08.step = n8; PROG.s08.done = false; syncProg();
+    } else if (kind === 's08-start') {
+      PROG.s08.done = true; syncProg();
+    } else if (kind === 's07s-step') {
+      var n7 = +act.getAttribute('data-step');
+      if (n7 === 1) { PROG.s07s.email = ''; PROG.s07s.name = ''; PROG.s07s.terms = false; PROG.s07s.privacy = false; PROG.s07s.news = false; }
+      else if (n7 === 2) { PROG.s07s.email = '2hs@example.com'; PROG.s07s.name = ''; PROG.s07s.terms = false; PROG.s07s.privacy = false; PROG.s07s.news = false; }
+      else { PROG.s07s.email = '2hs@example.com'; PROG.s07s.name = '2hs'; PROG.s07s.terms = true; PROG.s07s.privacy = true; PROG.s07s.news = true; }
+      PROG.s07s.step = n7; PROG.s07s.done = false; syncProg();
+    } else if (kind === 's07s-jump') {
+      PROG.s07s.step = +act.getAttribute('data-step'); PROG.s07s.done = false; syncProg();
+    } else if (kind === 's07s-all') {
+      var all7 = !(PROG.s07s.terms && PROG.s07s.privacy && PROG.s07s.news);
+      PROG.s07s.terms = all7; PROG.s07s.privacy = all7; PROG.s07s.news = all7;
+      PROG.s07s.done = false; syncProg();
+    } else if (kind === 's07s-agree') {
+      v = act.getAttribute('data-key');
+      PROG.s07s[v] = !PROG.s07s[v]; PROG.s07s.done = false; syncProg();
+    } else if (kind === 's07s-submit') {
+      if ((PROG.s07s.email || '').trim() && (PROG.s07s.name || '').trim() && PROG.s07s.terms && PROG.s07s.privacy) {
+        PROG.s07s.done = true; syncProg();
+      }
+    } else if (kind === 's10-method') {
+      PROG.s10.method = act.getAttribute('data-val'); PROG.s10.done = false; syncProg();
+    } else if (kind === 's10-reason') {
+      v = act.getAttribute('data-val');
+      PROG.s10.reason = PROG.s10.reason === v ? null : v; PROG.s10.done = false; syncProg();
+    } else if (kind === 's10-submit') {
+      if (PROG.s10.method) { PROG.s10.done = true; syncProg(); }
+    } else if (kind === 's10-step') {
+      var n10 = +act.getAttribute('data-step');
+      PROG.s10.method = n10 === 1 ? null : (n10 === 2 ? 'end' : 'now');
+      PROG.s10.reason = null; PROG.s10.done = false; syncProg();
+    } else if (kind === 's11-check') {
+      v = act.getAttribute('data-key');
+      PROG.s11[v] = !PROG.s11[v]; syncProg();
+    } else if (kind === 's11-step') {
+      var on11 = (+act.getAttribute('data-step')) === 2;
+      PROG.s11.c1 = on11; PROG.s11.c2 = on11; syncProg();
+    }
+  });
+
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (!t || !t.closest || !t.closest('[data-prog="s07s"]')) return;
+    if (t.hasAttribute('data-s07s-email')) {
+      PROG.s07s.email = t.value; PROG.s07s.done = false;
+      if (!t.value.trim()) { PROG.s07s.step = 1; PROG.s07s.name = ''; }
+      syncProg();
+    } else if (t.hasAttribute('data-s07s-name')) {
+      PROG.s07s.name = t.value; PROG.s07s.done = false;
+      syncProg();
+    }
+  });
+
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (!t || !t.closest || !t.closest('[data-prog="s07s"]')) return;
+    if (t.hasAttribute('data-s07s-email')) {
+      PROG.s07s.email = t.value; PROG.s07s.done = false;
+      if (!t.value.trim()) { PROG.s07s.step = 1; PROG.s07s.name = ''; }
+      else if (PROG.s07s.step === 1) PROG.s07s.step = 2;
+      syncProg();
+    } else if (t.hasAttribute('data-s07s-name')) {
+      PROG.s07s.name = t.value; PROG.s07s.done = false;
+      if (!t.value.trim()) PROG.s07s.step = (PROG.s07s.email || '').trim() ? 2 : 1;
+      else if (PROG.s07s.step === 2) PROG.s07s.step = 3;
+      syncProg();
+    }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target && e.target.matches && (e.target.matches('[data-s07s-email]') || e.target.matches('[data-s07s-name]'))) {
+      e.preventDefault();
+      e.target.blur();
+    }
+  });
+
+  /* ---------- Screen spec data (from docs/screen-spec.md v0.2.1) ---------- */
   var SPEC = {
     'S-07G': {
       title: '둘러보기(게스트) & 로그인 유도 게이트',
@@ -3467,25 +4044,32 @@
       title: '회원가입',
       phase: 'Phase 1', phaseCls: 'p1',
       reqs: ['REQ-01', 'REQ-12', 'REQ-14'],
-      extra: ['OD-05 미확정', 'OD-10 미확정'],
-      note: '이름·이메일과 약관 동의로 계정을 만든다. 가입 완료 뒤 S-08 프로필(선택)을 거쳐 홈으로 들어가는 순서이며, 프로필 노출 시점은 OD-10에 따라 달라진다.',
+      extra: ['OD-05 미확정', 'OD-10 미확정', '동적 점진 공개'],
+      note: '한 화면 동적 점진 공개 — 이메일 입력 → 이름 입력 → 약관 동의 & 가입 CTA 순으로 같은 화면에서 질문이 하나씩 열린다. 완료한 입력은 상단 요약 칩으로 접히고 탭하면 해당 단계로 돌아가 수정한다.',
       elements: [
-        '헤더: 뒤로(‹) · 회원가입 · 진행 dots',
-        '기본 정보: 이름 1개 + 이메일 주소 1개 (한 화면에 2개까지만)',
-        '비밀번호 없는 이메일 링크(매직링크) 로그인 안내 · OD-05 미확정 표기',
+        '헤더: 뒤로(‹) · 회원가입 · 진행 표시(1/3 + 프로그레스 바)',
+        '한 화면 동적 점진 공개: 이메일 → (입력 완료 시) 이름 → (입력 완료 시) 약관 동의 & 가입 CTA',
+        '완료한 입력은 상단 요약 칩(2hs@example.com ✎ · 2hs ✎)으로 접힘 — 탭하면 해당 단계로 점프해 수정',
+        '이메일 주소 1개 — 비밀번호 없는 이메일 링크(매직링크) 로그인 안내 · OD-05 미확정 표기',
+        '이름 1개',
         '약관 동의: 전체 동의 1탭 + [필수] 서비스 이용약관 + [필수] 개인정보 수집·이용(이름·이메일) + [선택] 업데이트·소식 받기',
-        '필수 동의 2개와 정보가 채워져야 가입하고 시작하기 버튼 활성화',
+        '필수 동의 2개와 이메일·이름이 채워져야 가입하고 시작하기 활성화',
         '가입 완료 → S-08 내 정보(선택, 건너뛰기 가능) → S-01 홈 (순서는 OD-10 미확정)',
         '보조 링크: 이미 계정이 있나요? → 로그인(S-07L)'
       ],
       hidden: [
+        '아직 입력하지 않은 다음 단계(이름·약관)는 현재 단계에서 숨김 — 입력을 마치면 같은 화면에서 열림',
+        '완료한 입력은 상단 요약 칩으로 접힘(탭 시 수정)',
         '비밀번호 입력칸 — 매직링크 가정 시 없음(OD-05 확정 후 조정)',
         '소셜 가입 버튼은 OD-05 확정 후에만',
         '마케팅·소식은 선택 동의 뒤 “설정”에서만 변경 안내',
         '약관 전문은 링크(별도 화면/시트)로만'
       ],
       states: [
-        ['필수 항목 비어 있음', '가입 버튼 비활성 + “약관에 동의하고 이메일을 확인해 주세요”'],
+        ['1/3 이메일', '이메일 입력칸 1개만 포커스 · 입력칸 아래 “이메일 입력을 마치면 이름 단계가 열려요”'],
+        ['2/3 이름', '이메일은 요약 칩으로 접힘 · 이름 입력칸 1개 · 탭해서 이메일 수정 가능'],
+        ['3/3 약관 동의', '모든 입력이 요약 칩 위로 접힘 · 약관 카드 + 가입하고 시작하기'],
+        ['필수 항목 비어 있음', '가입 버튼 비활성 + “필수 약관에 동의하면 가입할 수 있어요”'],
         ['이메일 형식 오류', '입력칸 아래 1줄 안내'],
         ['이미 가입된 이메일', '“이미 계정이 있어요” + 로그인으로 (S-07L)'],
         ['가입 실패', '인라인 오류 “가입을 마치지 못했어요” + 다시 시도 (입력 유지)'],
@@ -3498,25 +4082,30 @@
       title: '첫 사용자 프로필 · 성향 온보딩',
       phase: 'Phase 1', phaseCls: 'p1',
       reqs: ['REQ-01', 'REQ-03', 'REQ-11', 'REQ-16'],
-      extra: ['OD-10 미확정', '노출 시점 미확정'],
-      note: '직업·역할, 계획 스타일, 선호 주기를 받아 포맷 추천과 AI 리마인드 맥락에 활용한다. 민감한 정보는 묻지 않으며 건너뛸 수 있고 설정(S-06)에서 언제든 바꾼다. 보여 주는 시점은 OD-10으로 미확정이다.',
+      extra: ['OD-10 미확정', '동적 점진 공개'],
+      note: '한 화면 동적 점진 공개 — 직업·역할을 고르면 상단 요약 칩으로 접히고 “계획 스타일” 질문이 같은 화면에서 열린다. 이어서 “얼마나 자주 돌아보는 게 편해요?”와 Blueprint 시작하기 CTA까지 한 번에 하나씩 이어진다. 건너뛸 수 있고 설정(S-06)에서 수정, 노출 시점은 OD-10 미확정이다.',
       elements: [
-        '헤더: 뒤로(‹) · 내 정보 · 진행 dots · 건너뛰기',
-        '질문 1줄(“어떤 계획을 자주 세우나요?”) + 활용 목적 안내(“포맷 추천과 AI 리마인드 맥락에 활용해요”)',
-        '직업·역할 — 칩 1개 선택(직장인 · 프리랜서 · 학생 · 사업가 · 주부 · 기타)',
-        '계획 스타일 — 단계별 실행 · 큰 그림 먼저 · 매일 루틴 중 1개',
-        '선호 주기 — 매일 / 주간 / 월간 세그먼트',
+        '헤더: 뒤로(‹) · 내 정보 · 진행 표시(1/3·2/3·3/3 + 프로그레스 바) · 건너뛰기',
+        '한 화면 동적 점진 공개: 질문은 하나씩 현재 포커스로 크게 노출, 이전 응답은 상단 요약 칩으로 접힘(탭하면 해당 단계로 돌아가 수정)',
+        '1/3 직업·역할 — 큰 옵션 카드 5개: 직장인 · 학생 · 프리랜서 · 창업·1인 · 준비 중/기타 (고르면 2/3 자동 열림)',
+        '2/3 계획 스타일 — 1줄 설명이 있는 카드 3개: 큰 그림부터 · 단계별 실행 · 매일 루틴 (고르면 3/3 자동 열림)',
+        '3/3 돌아보는 주기 — 매일 가볍게 · 주 1회 · 월 1회 + 굵은 Blueprint 시작하기 CTA · 나중에 설정할게요',
         '이 정보는 설정에서 바꿀 수 있고 추천·리마인드 맥락으로만 쓰인다는 안내',
-        '시작하기 주 버튼 → S-01 홈 · 나중에 설정할게요(건너뛰기)',
-        '노출 시점은 OD-10 미확정 — 로그인 직후(옵션 1) / 로컬 체험 후 로그인 시(옵션 2)'
+        '노출 시점은 OD-10 미확정 — 로그인 직후(옵션 1) / 로컬 체험 후 로그인 시(옵션 2)',
+        '시안 보드 하단 미리보기 1·2·3 토글 — 단계별 상태를 바로 확인·탐색'
       ],
       hidden: [
+        '답하기 전인 다음 질문(2/3 계획 스타일, 3/3 돌아보는 주기)은 현재 단계에서 숨김 — 고르면 같은 화면에서 열림',
+        '이미 고른 응답은 상단 요약 칩(직장인 ✎ · 큰 그림부터 ✎)으로 접힘 — 탭 시 수정',
         '생년월일·성별·소득 등 민감하거나 불필요한 항목은 묻지 않음',
         '목표·일정 같은 계획 내용은 여기서 묻지 않음 → S-02 / S-04',
-        '선택 결과 상세 설명은 접힘(탭 시 시트)',
         '언어·알림 시간대 등 세부 설정은 S-06에서'
       ],
       states: [
+        ['1/3 직업·역할', '“지금 주로 어떤 일을 하세요?” + 5개 옵션 카드만 포커스 노출'],
+        ['2/3 계획 스타일', '“직장인 ✎” 요약 칩으로 접힘 + “평소 계획은 어떤 쪽에 가까워요?” + 카드 3개'],
+        ['3/3 돌아보는 주기', '“직장인 ✎ · 큰 그림부터 ✎” 요약 칩 + 주기 3개 + Blueprint 시작하기 CTA'],
+        ['요약 칩 탭', '해당 단계로 돌아가 다시 고르기(이후 단계는 다시 접힘)'],
         ['건너뛰기', '기본값(직장인·단계별 실행·주간)으로 저장하고 홈으로'],
         ['저장 실패', '인라인 오류 + 다시 시도 / 건너뛰기는 가능'],
         ['오프라인', '로컬 저장 + “동기화 대기” 배지(옵션 2) / 로그인 후 저장(옵션 1)'],
@@ -3831,27 +4420,31 @@
       title: '구독 관리 · 해지 · 환불/취소',
       phase: 'Phase 2', phaseCls: 'p2',
       reqs: ['REQ-23', 'REQ-14'],
-      extra: ['OD-02 미확정', 'OD-03 미확정'],
-      note: '현재 플랜과 다음 결제일을 확인하고, 기간 만료 해지와 즉시 해지 중 하나를 골라 해지 사유와 함께 요청한다. 환불 기준은 OD-02·03 확정 전임을 표시한다.',
+      extra: ['OD-02 미확정', 'OD-03 미확정', '동적 점진 공개'],
+      note: '한 화면 동적 점진 공개 — 해지 전에는 플랜 카드와 해지 방법 2개만 차분하게 보여 주고, 방법을 고르면 해지 사유와 그 방법에 맞는 환불 기준 요약, 해지 버튼이 아래에 펼쳐진다. 환불 기준은 OD-02·03 확정 전임을 표시한다.',
       elements: [
         '헤더: 뒤로(‹) · 구독 관리 · 도움말',
         '현재 플랜 카드: Blueprint Pro · 사용 중 · 금액/주기 · 다음 결제일 · 갱신 7일 전 안내',
         '결제 수단(카드 •••• 4821) · 영수증 3건 진입',
-        '해지 방법 2개(라디오): 기간 만료 후 해지(2027-12-23까지 사용) / 지금 바로 해지(남은 기간 환불 기준 정산)',
+        '해지 방법 2개(라디오 버튼): 기간 만료 후 해지(2027-12-23까지 사용 · 다음 결제 없음) / 지금 바로 해지(남은 기간 환불 기준 정산)',
+        '선택 시 아래에 펼쳐짐: 해지 사유(선택) 칩 4개 + 선택한 방법에 맞는 환불 기준 요약 + 선택한 방법으로 해지하기',
         '해지 사유(선택): 가격이 부담돼요 · 자주 안 써요 · 필요한 기능이 없어요 · 다른 도구로 옮겼어요',
-        '환불 기준 안내: 결제 후 7일 이내 미사용 전액, 이후 사용 기간 비례 정산 · 앱스토어는 스토어 정책 · 기준 확정 전(OD-02·03)',
+        '환불 기준 안내: 기간 만료는 정산 없음 / 즉시 해지는 결제 후 7일 이내 미사용 전액, 이후 사용 기간 비례 정산 · 앱스토어는 스토어 정책 · 기준 확정 전(OD-02·03)',
         '선택한 방법으로 해지하기(빨간 버튼) → 확인 단계 1회 → 처리 완료 후 S-09/설정으로',
         '구독 유지하기 보조 링크'
       ],
       hidden: [
+        '해지 방법을 고르기 전에는 해지 사유·환불 기준 요약·해지 버튼을 숨김 — 고르면 아래에 펼쳐짐',
         '영수증 상세 목록은 탭 시 시트',
         '해지 사유 기타 입력은 “기타” 선택 시에만',
         '환불 규정 전문·약관은 링크로만',
         '결제 수단 변경은 OD-03 확정 후'
       ],
       states: [
+        ['선택 전', '플랜 카드 + 해지 방법 2개 + “방식을 고르면 사유와 환불 기준이 펼쳐져요”'],
+        ['기간 만료 선택', '사유 칩 + “기간 만료 후 해지” 요약(정산 없음) + 해지 버튼 펼침'],
+        ['즉시 해지 선택', '사유 칩 + “즉시 해지 · 환불 기준” 요약 + 해지 버튼 펼침(환불 예상 금액 1줄 + “확인 후 처리”)'],
         ['이미 해지 예약됨', '“2027-12-23에 만료 예정” 배지 + 예약 취소 버튼'],
-        ['즉시 해지 선택', '환불 예상 금액 1줄 + “확인 후 처리” 안내'],
         ['해지 실패', '인라인 오류 “해지를 처리하지 못했어요” + 다시 시도'],
         ['구독 없음', '“지금은 구독 중이 아니에요” + 플랜 보기(S-09)'],
         ['오프라인', '해지·환불 버튼 비활성 + “인터넷 연결이 필요해요”'],
@@ -3863,14 +4456,15 @@
       title: '회원탈퇴 · 데이터 삭제',
       phase: 'Phase 2', phaseCls: 'p2',
       reqs: ['REQ-14', 'REQ-24'],
-      extra: ['OD-10 연계'],
-      note: '탈퇴 전에 내보내기와 구독 해지를 안내하고, 삭제되는 데이터와 되돌릴 수 없음을 체크박스로 확인하게 한 뒤 빨간 확인 버튼으로 탈퇴를 실행한다. 삭제 범위는 저장 구조(OD-10)에 따른다.',
+      extra: ['OD-10 연계', '동적 점진 공개'],
+      note: '차분한 2단계 어포던스 — 탈퇴 전에 내보내기와 구독 해지를 안내하고, 삭제 전 확인 체크 2개를 모두 체크하면 회색 비활성이던 탈퇴하기가 빨간 활성으로 바뀐다. 삭제 범위는 저장 구조(OD-10)에 따른다.',
       elements: [
-        '헤더: 뒤로(‹) · 회원탈퇴',
+        '헤더: 뒤로(‹) · 회원탈퇴 · 확인 진행 표시(1/2 → 2/2)',
         '질문 1줄(“정말 탈퇴하시겠어요?”) + 삭제 경고 1줄',
         '탈퇴 전에 챙겨 보세요 카드: 내보내기(보드 PDF·PNG → S-05) · 유지되는 것 없음 · 구독 중이면 해지·환불 기준 확인(S-10)',
         '삭제되는 데이터 목록: 보드 · 목표 · 진행 기록 · 메모 · 프로필 · AI 연결 토큰',
         '확인 체크박스 2개: 삭제 데이터와 되돌릴 수 없음 확인 / 내보내기·구독 해지 선처리 확인 — 모두 체크해야 버튼 활성',
+        '비활성 → 활성 어포던스: 미완료 시 회색 비활성 탈퇴하기 + 안내 1줄, 완료 시 빨간 탈퇴하기 + “이제 누를 수 있어요”',
         '강조 경고 상자: 되돌릴 수 없음 · 30일 보관 없이 즉시 삭제 · 같은 이메일 재가입해도 복구 불가',
         '탈퇴하기(빨간 주 버튼) → 마지막 확인 1회 → 처리 중 잠금 → 완료 후 S-07G(게스트)로',
         '취소하고 돌아가기 링크'
@@ -3881,7 +4475,9 @@
         '데이터 전체 다운로드는 Later(내보내기 안내로 대체)'
       ],
       states: [
-        ['체크박스 미완료', '탈퇴하기 버튼 비활성 + “두 항목을 모두 확인해 주세요”'],
+        ['체크박스 미완료(1/2)', '탈퇴하기 회색 비활성 + “두 항목을 모두 확인하면 탈퇴하기가 활성화돼요”'],
+        ['체크박스 1개만', '탈퇴하기 비활성 + “한 항목을 더 확인해 주세요”'],
+        ['체크박스 완료(2/2)', '탈퇴하기 빨간 활성(강조 링) + “확인했어요 — 이제 탈퇴하기를 누를 수 있어요”'],
         ['구독 중', '“구독 해지 후 탈퇴할 수 있어요” + 해지(S-10)로'],
         ['탈퇴 처리 중', '버튼 로딩 · 화면 닫기 잠금 · “탈퇴를 처리하고 있어요…”'],
         ['탈퇴 실패', '인라인 오류 “탈퇴를 마치지 못했어요” + 다시 시도'],
@@ -4120,7 +4716,9 @@
     var phone = s.el.querySelector('.phone');
     focusFrame.innerHTML = '';
     if (phone) focusFrame.appendChild(phone.cloneNode(true));
-    focusSpec.innerHTML = specHTML(s.id);
+    var progPv = s.el.querySelector('.prog-preview');
+    focusSpec.innerHTML = (progPv ? '<div class="spec-prog">' + progPv.outerHTML + '</div>' : '') + specHTML(s.id);
+    syncProg();
     focusIdEl.textContent = s.id;
     focusTitleEl.textContent = s.title;
     focusCountEl.textContent = (idx + 1) + ' / ' + v.length;
@@ -4172,10 +4770,12 @@
     lastFocused = document.activeElement;
     var phone = s.el.querySelector('.phone');
     var clone = phone ? phone.cloneNode(true) : null;
+    var progPv = s.el.querySelector('.prog-preview');
 
-    drawerBody.innerHTML = (clone ? '<div class="drawer-preview"><div class="drawer-frame">' + clone.outerHTML + '</div></div>' : '')
+    drawerBody.innerHTML = (clone ? '<div class="drawer-preview"><div class="drawer-frame">' + clone.outerHTML + '</div>' + (progPv ? progPv.outerHTML : '') + '</div>' : '')
       + specHTML(id)
       + '<button type="button" class="sp-open" id="drawerOpenFocus">한 장 보기로 크게 보기 →</button>';
+    syncProg();
     drawerId.textContent = id + ' · ARTBOARD';
     drawerTitle.textContent = s.title;
     drawer.hidden = false;
@@ -4204,9 +4804,17 @@
   drawerBackdrop.addEventListener('click', closeDrawer);
 
   /* ---------- Artboard interactions ---------- */
+  function isProgControl(t) {
+    if (!t || !t.closest) return false;
+    return !!t.closest('.prog-preview') || !!t.closest('[data-prog] button, [data-prog] input, [data-prog] label, [data-prog] a');
+  }
   screens.forEach(function (s) {
-    s.el.addEventListener('click', function () { openDrawer(s.id); });
+    s.el.addEventListener('click', function (e) {
+      if (isProgControl(e.target)) return;
+      openDrawer(s.id);
+    });
     s.el.addEventListener('keydown', function (e) {
+      if (isProgControl(e.target)) return;
       if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
         e.preventDefault();
         openDrawer(s.id);
@@ -4237,6 +4845,7 @@
       return;
     }
     if (!drawer.hidden) return;
+    if (e.target && e.target.closest && e.target.closest('input, textarea, select')) return;
     if (view === 'focus' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
       e.preventDefault();
       stepFocus(e.key === 'ArrowRight' ? 1 : -1);
@@ -4244,6 +4853,7 @@
   });
 
   /* ---------- Init ---------- */
+  syncProg();
   applyFilter();
 })();
 </script>
