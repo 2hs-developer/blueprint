@@ -13,6 +13,7 @@ _최종 갱신: 2026-12-23 (Pickle)_
   - `docs/2027-mandalart-prd.md` — PRD를 **AI 계획 OS**로 확장(Goal Graph ↔ View 분리, 인쇄/내보내기, 하이브리드 수익화, MCP Phase 2 후보, 새 로드맵)
   - `docs/requirements.md` — **사용자 관점 요구사항 명세서 v0.1 초안**(Claude Code 교차 검토·사용자 확정 대기): 기존 앱 리뷰 불만 `PP-01`~`PP-12` → `REQ-xx` 추적표, Must(Phase 1) 14 · Should(Phase 2) 12 · Later 6 요구사항과 수용 기준, NFR 10건, Open Decisions 9건(OD-01~OD-09)
   - `docs/screen-spec.md` — **화면 설계서 v0.1 초안**: Core UX 원칙(한 화면에 할 일 하나 / 점진적 공개), IA·라우트, ASCII 화면 흐름도, 화면별 명세 `S-01`~`S-07` + `W-01`, 프로토타입 v3 갭 표
+  - `docs/mockups/index.html` — **전체 화면 Figma식 시안 보드 v0.1**(단일 자기완결 HTML, 외부 CDN·폰트·이미지 0): `S-07` 온보딩 · `S-01` 홈 · `S-02A` A 스텝형(1차 후보·미확정) · `S-02C` C 한 장 캔버스(1차 후보·미확정) · `S-03` 만다라트 보드(9×9) · `S-04` 목표 편집 바텀시트 · `S-05` 인쇄·공유(QR SVG) · `S-06` 설정·위젯·MCP · `W-01` 네이티브 위젯 — 툴바 필터(전체/핵심 Must/확장 Should/위젯) · 보드 보기/한 장 보기 · `◐` 라이트·다크 토글(기본은 시스템 따름) · 아트보드 탭 시 필수 요소·숨기는 요소·상태 명세 드로어
   - `docs/ideas-backlog.md` — View·인쇄·MCP 코칭·비즈니스 확장(6)·수익화 모델(5) 아이디어를 단계별로 전부 보관
   - `README.md` — Blueprint 기준 정규 소개(핵심 기능·아키텍처·빠른 시작·문서 링크·변경 이력 요약)
   - `CHANGELOG.md` — 프로젝트 초기부터 현재까지의 변경 이력(Keep a Changelog 형식)
@@ -68,7 +69,8 @@ _아직 Claude Code 작업 이력이 없어 교차 검토 항목 없음. Claude 
 ## 최근 핸드오프 로그
 | 날짜 | 작성자 | 내용 | 관련 커밋·이슈 |
 | --- | --- | --- | --- |
-| 2026-12-23 | Pickle | `docs/requirements.md`·`docs/screen-spec.md` 초안 v0.1 작성(리뷰 불만→REQ 추적, Must/Should/Later 32건, IA·흐름도·S-01~S-07·W-01 명세, 프로토타입 v3 갭 표) / README·CLAUDE·STATUS·CHANGELOG 연결, 입력 UX는 "B 제외 · A/C는 1차 후보(미확정)"로 기록 | 이 커밋 |
+| 2026-12-23 | Pickle | `docs/mockups/index.html` 전체 화면 Figma식 시안 보드 v0.1 작성 — 9개 아트보드(S-07·S-01·S-02A·S-02C·S-03·S-04·S-05·S-06·W-01), 뉴트럴 캔버스 + Blueprint Cobalt 절제, 한국어 샘플 문구, 툴바(필터·보드/한 장 보기·라이트/다크 토글·흐름 칩), 아트보드별 명세 드로어(필수·숨김·상태). S-02 A·C는 1차 후보(미확정)로 표기, B 제외. README·STATUS·CHANGELOG 연결 | 이 커밋 |
+| 2026-12-23 | Pickle | `docs/requirements.md`·`docs/screen-spec.md` 초안 v0.1 작성(리뷰 불만→REQ 추적, Must/Should/Later 32건, IA·흐름도·S-01~S-07·W-01 명세, 프로토타입 v3 갭 표) / README·CLAUDE·STATUS·CHANGELOG 연결, 입력 UX는 "B 제외 · A/C는 1차 후보(미확정)"로 기록 | `5c8cfce` |
 | 2026-12-23 | Pickle | 라이브 UI 프로토타입 링크(`https://pickle.com/m/IFAn7oDFSycTJL0ZqHTz0A`)를 `README.md`에 추가, 저장소 공개(Public) 상태를 `STATUS.md`에 반영하고 `.gitignore`/시크릿 금지 주의 추가 | `b14c9fa` |
 | 2026-12-23 | Pickle | `README.md`를 현재 Blueprint 기준 정규 소개로 전면 재작성, `CHANGELOG.md` 신규 도입, `CLAUDE.md` 빠른 참조·Context Sync에 변경 이력 기록 규칙 추가 | 이 커밋 |
 | 2026-12-23 | Pickle | UI 디자인 시스템·테마 원칙 확정(중립 캔버스 + Blueprint Cobalt 절제, 청사진 블루는 인쇄 포스터 한정, 테마 모드 System/Light/Dark) — PRD §2.1 추가, #4 수용 기준 반영 | 이 커밋 · #4 |

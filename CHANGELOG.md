@@ -6,6 +6,21 @@ Blueprint의 주요 변경 사항을 최신순으로 기록합니다.
 
 ## [Unreleased]
 
+### 2026-12-23 — 전체 화면 Figma식 시안 보드 `docs/mockups/index.html` v0.1
+
+#### Added
+- `docs/mockups/index.html` — **단일 자기완결 HTML** Figma식 아트보드 보드 (외부 CDN·폰트·스크립트·이미지 0, `Pretendard` 시스템 폴백):
+  - **9개 아트보드**: `S-07` 온보딩 & 로그인 · `S-01` 홈 / 내 보드 보관함 · `S-02A` 새 계획 A 스텝형 · `S-02C` 새 계획 C 한 장 캔버스 · `S-03` 보드 상세 & 포맷 전환(9×9 만다라트 73칸 목업 + 영역 색·범례) · `S-04` 목표 편집 바텀시트(진행률 슬라이더·상태 3종·메모·기한) · `S-05` 인쇄 · 공유(프리셋 7종·QR SVG·인라인 오류/다시 시도·읽기 전용 링크) · `S-06` 설정 · 위젯 · AI/MCP(테마 3모드·토큰 1회 표시·리마인드 옵트인·최소 권한 안내) · `W-01` 네이티브 위젯(Android Glance 홈 2×2/4×2 + iOS WidgetKit 잠금 + 딥링크 주석)
+  - **Studio Toolbar**: `Blueprint · Screen Mockups v0.1`, 필터 필(`전체`·`핵심(Must)`·`확장(Should)`·`위젯`), 보기 전환(`보드 보기` / `한 장 보기`, Prev/Next·키보드 ←/→), `◐` 라이트/다크 토글(첫 로드는 `prefers-color-scheme` 따름), 화면 흐름 칩(`S-07 → S-01 → S-02 → S-03 ⇄ S-04 / S-05 / S-06`, `W-01 → S-03`)
+  - **아트보드 캡션 + Focus/Spec Drawer**: 아트보드를 탭하면 화면 클론 미리보기와 `docs/screen-spec.md`의 필수 요소 · 점진적 공개로 숨기는 요소 · 상태(빈/오류) · 매핑 REQ를 보여줌
+  - 뉴트럴 캔버스 + **Blueprint Cobalt**(라이트 `#2B59FF` / 다크 `#6E8FFF`) 절제, `html lang="ko" data-wide`, safe-area 패딩, 컨트롤 44px 터치 타깃
+- `README.md` 문서 표·변경 이력 요약에 시안 보드 연결
+- `STATUS.md` 준비된 것·최근 핸드오프 로그 갱신
+
+#### Notes
+- **S-02 A·C는 1차 후보(미확정 · OD-01)** 로 아트보드·드로어에 명시했고, **B(순수 AI 챗봇형)는 제외**했습니다.
+- 이 시안 보드는 `docs/screen-spec.md` v0.1 초안을 시각화한 목업이며, 구현 기준 문서는 `requirements.md`·`screen-spec.md`입니다.
+
 ### 2026-12-23 — 요구사항 명세서 & 화면 설계서 v0.1 (프로토타입 v3 갭 정리)
 
 #### Added
