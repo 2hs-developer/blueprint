@@ -60,7 +60,7 @@ _최종 갱신: 2026-12-23 (Claude Code)_
 - ⚠️ **공개 저장소 보안 주의(Claude Code 필독)**: 저장소가 `공개(Public)`이므로 `.env` / API 키 / 토큰 / Supabase service role key 등 비밀값을 **절대 커밋하지 말 것**. Issue #1 착수 시 **가장 먼저 `.gitignore`에 `.env*`·키 파일·시크릿을 등록**하고, 예제 값은 `.env.example`에 플레이스홀더로만 둘 것. 커밋 전 `git diff --cached`로 시크릿 포함 여부를 확인할 것.
 - **실제 Supabase 미검증**: SQL은 내장 PostgreSQL(PGlite)과 Supabase 흉내(`tests/supabase-stub.sql`)로만 확인했다. 실제 프로젝트의 기본 권한·`auth` 스키마와 어긋나는 곳이 있으면 적용할 때 드러난다. 시드의 예시 사용자는 비밀번호가 없어 로그인할 수 없다(#7에서 로그인 수단을 정한 뒤 보완).
 - 이 PC에는 Docker가 없다. 로컬 Supabase(`supabase start`)가 필요해지면 Docker Desktop 설치가 필요하다.
-- `docs/requirements.md`는 **v0.4 — Phase 1 구현 기준**(OD-09 종료, **OD-10은 옵션 1 확정**). `docs/screen-spec.md`는 상단 "v0.4 교차 검토 반영" 메모로 읽는다(본문의 OD-10 미확정·오프라인 서술은 아직 그대로다). 남은 미확정: OD-01 최종 입력 UX(A/C/절충), OD-02 무료·유료 경계, OD-03 결제 수단, OD-04 인쇄 실물 규격, OD-05 로그인 수단, OD-06 위젯 구성, OD-07 습관 반복 스키마, OD-08 캘린더 연동 범위, OD-11 무료 LLM 제공자.
+- `docs/requirements.md`는 **v0.4 — Phase 1 구현 기준**(OD-09 종료, **OD-10은 옵션 1 확정**). `docs/screen-spec.md`는 상단 "v0.4 교차 검토 반영" 메모로 읽는다(본문의 OD-10 미확정·오프라인 서술은 아직 그대로다). **2026-12-23 확정**: OD-01 = A 스텝형, OD-05 = 이메일 로그인, 호스팅 = Vercel(`owner-intent.md` D-24~D-26). 남은 미확정: OD-02 무료·유료 경계, OD-03 결제 수단, OD-04 인쇄 실물 규격, OD-06 위젯 구성, OD-07 습관 반복 스키마, OD-08 캘린더 연동 범위, OD-11 무료 LLM 제공자.
 - Prototype v3는 A/B/C 입력 UX 비교용이라 리뷰 불만 기능 상당수가 미반영 — 반영/미반영 현황은 `screen-spec.md` §6 갭 표 참고. 실제 구현 기준은 `requirements.md`·`screen-spec.md`다.
 - Windows 11에서는 iOS 위젯 로컬 빌드가 불가 → Phase 2(#5)에서 **EAS Build(클라우드 빌드)** 또는 Mac 환경이 필요한지 확인 필요.
 - 인쇄 프리셋 실물 규격(다이어리 내지 바인더 종류, POD 포스터 최종 사이즈·용지)과 결제 수단(PG/앱스토어 IAP)은 Phase 2(#6) 착수 시 확정 필요.
