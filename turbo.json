@@ -3,7 +3,8 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**"],
+      "env": ["SUPABASE_URL", "SUPABASE_ANON_KEY", "NEXT_PUBLIC_*", "AGENT_SERVER_URL", "WEB_URL"]
     },
     "typecheck": {
       "dependsOn": ["^build"]

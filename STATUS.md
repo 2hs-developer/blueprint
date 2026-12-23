@@ -7,7 +7,7 @@
 _최종 갱신: 2026-12-23 (Claude Code)_
 
 ## 현재 상태
-- 단계: **Phase 1 구현 중 — Issue #1 · #2 · #3 · #7 완료**(모노레포 · 공용 패키지 · DB 스키마 · RLS · 쓰기 함수 · MCP 서버). Issue #7(로그인·온보딩·설정)도 완료. **Phase 1 이슈(#1 · #2 · #3 · #7 · #4 · #8)를 모두 닫았다.** 운영 Supabase에 DB 변경과 AI 초안 함수까지 올라가 있다. 다음은 웹 배포와 실제 휴대폰 확인, 그다음 Phase 2(#5).
+- 단계: **Phase 1 구현 중 — Issue #1 · #2 · #3 · #7 완료**(모노레포 · 공용 패키지 · DB 스키마 · RLS · 쓰기 함수 · MCP 서버). Issue #7(로그인·온보딩·설정)도 완료. **Phase 1 이슈(#1 · #2 · #3 · #7 · #4 · #8)를 모두 닫았다.** 운영 Supabase에 DB 변경과 AI 초안 함수까지 올라가 있다. 웹도 배포했다(https://blueprint-web-sigma.vercel.app). 다음은 실제 휴대폰 확인과 Phase 2(#5).
 - MCP 서버: `https://blueprint-mcp.vercel.app/mcp`(Vercel 프로젝트 `blueprint-mcp`, 상태 확인 `/health`). 연결 방법은 `apps/mcp-server/README.md`. MCP를 직접 등록할 수 없는 AI는 같은 서버의 REST(`GET /api/tools`, `POST /api/tools/<도구 이름>`)를 쓴다. **실제 토큰으로 도구를 호출하는 확인은 아직**(#7에서 가입·토큰 발급 화면이 생긴 뒤).
 - DB: `supabase/migrations`의 SQL은 내장 PostgreSQL 테스트로 검증했고(`pnpm --filter @blueprint/supabase test`), **실제 Supabase 프로젝트(이름 `blueprint`, 무료 등급)에 2026-12-23 적용했다**(`supabase db push --remote`, 표 12개 RLS 켜짐·권한 설정 읽기 전용 조회로 확인. 시드는 넣지 않았다). 이 PC는 `supabase login`·`supabase link` 완료, DB 비밀번호는 커밋되지 않는 `.env`의 `SUPABASE_DB_PASSWORD`. 쓰기 규칙·접근 권한 표는 `supabase/README.md`.
 - 코드 검증: 저장소 폴더에서 `pnpm install` 후 `pnpm check`(타입 검사 · 단위 테스트 · 빌드). 실행 방법은 `README.md`의 "로컬 실행 · 검증".
@@ -54,7 +54,7 @@ _최종 갱신: 2026-12-23 (Claude Code)_
 ## 다음 할 일
 1. **운영 Supabase 반영 완료(2026-12-24, 사용자 승인)**: 마이그레이션 5개 모두 적용, Edge Function `generate-board-draft` 배포, 비밀값 `LLM_PROVIDER` · `LLM_API_KEY` 등록. 다시 올릴 때의 명령은 `supabase/README.md`.
 1. **검증용 시험 계정(D-35)**: 운영 Supabase에 `blueprint-test@example.com` 계정이 하나 있다(사용자 허락, 2026-12-24). 비밀번호는 이 PC의 `.env`(`TEST_USER_PASSWORD`)에만 있다. 로그인한 화면 검증은 이 계정으로 한다. 사용자 본인 가입은 아직 안 해 봤다 — 가입 확인 메일은 Supabase 가입 주소로만 온다.
-2. **웹 배포는 아직 안 했다**: 웹을 Vercel에 올리고 Supabase 로그인 설정에 그 주소를 등록하는 일이 남았다(새 공개 주소가 생기므로 사용자 확인 후 진행).
+2. **웹 배포 완료**: https://blueprint-web-sigma.vercel.app (Vercel 프로젝트 `blueprint-web`, 2026-12-24). **남은 것(사용자가 Supabase 대시보드에서)**: Authentication → URL Configuration에서 Site URL을 이 주소로, Redirect URLs에 `https://blueprint-web-sigma.vercel.app/**`와 `http://localhost:3000/**`를 추가. 안 하면 가입 확인·비밀번호 재설정 메일의 링크가 엉뚱한 주소로 간다(비밀번호 로그인은 지금도 된다).
 3. 이 PC의 `.env`에 Supabase 주소·키, Gemini 키가 들어 있다(커밋 안 됨). 휴대폰에서 보려면 `pnpm --filter @blueprint/mobile start` 후 Expo Go로 QR.
 
 ## 미해결 / 확인 필요
@@ -82,6 +82,7 @@ _최종 갱신: 2026-12-23 (Claude Code)_
 ## 최근 핸드오프 로그
 | 날짜 | 작성자 | 내용 | 관련 커밋·이슈 |
 | --- | --- | --- | --- |
+| 2026-12-24 | Claude Code | **웹 배포**(사용자 승인): Vercel 프로젝트 `blueprint-web`, 루트 폴더 `apps/web`, Vercel 서버에서 빌드(Windows에서는 로컬 빌드가 심볼릭 링크 권한으로 실패). `turbo.json` 빌드에 환경 변수 전달 추가(없으면 Supabase 설정이 빠진 채 빌드된다). 확인: 배포 주소에서 둘러보기 · 로그인 화면 · 로그인 보호. 배포 주소에서의 로그인은 AI가 해 보지 않았다. Supabase 로그인 주소 등록은 미완(대시보드에서 사용자가) | 이 커밋 |
 | 2026-12-24 | Claude Code | **운영 반영 · #4 · #8 닫음**(사용자 승인): 마이그레이션 2개 적용, 비밀값 등록, AI 초안 함수 배포(import 설정 `deno.json`은 함수 폴더 안에 있어야 묶인다 — 옮겨서 해결). 시험 계정으로 확인: 로그인 없이 401, 새 계획 → 약 12초에 세부 8 · 실행 64(73칸) 보드 생성, 요청 1건 기록, 목표 기간 저장·해제, 웹 화면에서 채워진 보드 표시 | 이 커밋 · #4 · #8 |
 | 2026-12-24 | Claude Code | **Issue #8 구현**: Edge Function `generate-board-draft`(프롬프트 · 응답 검증 · Gemini 어댑터 · 제공자 선택 · 하루 횟수 제한 · 25초 제한), 웹·앱 새 계획 화면 연결(`startPlan`: 초안 실패 시 빈 보드 + 안내). 검증: `pnpm check` 통과(supabase 53 · client 36 테스트), **실제 Gemini 호출로 8영역×8실행 초안 확인**(`gemini-flash-lite-latest`, 약 4~15초). 운영 배포는 안 함 — 화면에서 초안이 채워지는 것은 배포 후 확인 필요. 결정 D-40 · D-41 | 이 커밋 · #8 |
 | 2026-12-24 | Claude Code | **Issue #4 구현**: 웹·앱에 홈(보드 목록·연도 필터·보관함·보드 관리), 새 계획(질문 1개 → 추천 카드 → 보드), 만다라트 보드(전체 보기 ↔ 영역 3×3), 목표 편집 시트(진행률·상태·메모·기한·기간·색상·기록·삭제). 보기 등록 지점 `createRendererRegistry`. DB 함수 `set_goal_period` 추가(운영 DB 미적용). 검증: `pnpm check` 19개 작업 통과, 웹은 시험 계정으로 생성 → 영역·목표 추가 → 완료 → 영역 13% · 전체 2%(core 규칙과 일치) → 이름 변경 · 복제(0%로) · 보관 · 삭제 · 없는 보드 · 다크 모드 확인. 앱은 브라우저 미리보기에서 같은 계정으로 목록 → 보드 → 영역 → 진행률 30% 저장 확인, 안드로이드 번들 생성. 실제 휴대폰에서는 미확인. 결정 D-36~D-39 | 이 커밋 · #4 |

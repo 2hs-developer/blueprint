@@ -1,0 +1,19 @@
+# Uploaded for the web build only: no secrets, no other apps' build output.
+.env
+.env.*
+!.env.example
+node_modules
+**/node_modules
+**/dist
+**/.next
+**/.expo
+**/.vercel
+docs/mockups
+apps/mobile/assets
+.turbo
+**/.turbo
+**/.temp
+apps/mobile
+apps/mcp-server
+supabase
+docs

@@ -24,3 +24,16 @@ pnpm --filter @blueprint/web dev
 ```powershell
 pnpm --filter @blueprint/web test
 ```
+
+
+## 배포 (Vercel)
+
+운영 주소: https://blueprint-web-sigma.vercel.app (프로젝트 `blueprint-web`, 루트 폴더 `apps/web`, 빌드는 Vercel 서버에서). 저장소 루트에서 실행한다.
+
+```powershell
+pnpm exec vercel deploy --prod --yes --archive=tgz
+```
+
+- 올리는 파일은 루트 `.vercelignore`가 정한다(비밀값 · 다른 앱 제외).
+- Vercel 환경 변수 `SUPABASE_URL` · `SUPABASE_ANON_KEY` · `NEXT_PUBLIC_AGENT_SERVER_URL`(모두 공개 값)을 쓴다. `turbo.json`의 `build.env`가 이 값들을 빌드에 넘긴다.
+- 무료 플랜은 비상업용이다. 다른 사람에게 공개하기 전에 플랜을 바꾼다.

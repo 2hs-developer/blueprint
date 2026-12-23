@@ -6,6 +6,11 @@ Blueprint의 주요 변경 사항을 최신순으로 기록합니다.
 
 ## [Unreleased]
 
+### 2026-12-24 — 웹 배포
+
+#### Added
+- 웹을 https://blueprint-web-sigma.vercel.app 에 배포. AI 초안 함수와 DB 변경도 운영 Supabase에 반영.
+
 ### 2026-12-24 — 앱 내 AI 보드 초안 (Issue #8)
 
 #### Added
