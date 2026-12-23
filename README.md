@@ -96,8 +96,6 @@ blueprint/
    Claude Code가 `gh issue view 1`로 이슈를 읽고, PRD · 작업 규칙에 따라 구현 · 검증 · 보고까지 진행합니다.
 5. 이슈 목록은 `gh issue list`, 상세는 `gh issue view <N>`으로 확인합니다.
 
-> 저장소는 비공개(Private)입니다. GitHub 계정으로 로그인된 환경에서 클론하세요.
-
 ## 문서
 
 | 문서 | 내용 |
