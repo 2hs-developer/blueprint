@@ -1,11 +1,11 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { useAccount } from '../components/account';
 import { GuestTour } from '../components/guest';
-import { Brand, ErrorBanner, LoadingScreen, OfflineBanner, SetupNeeded } from '../components/ui';
+import { Home } from '../components/home';
+import { ErrorBanner, LoadingScreen, SetupNeeded } from '../components/ui';
 
 /** `/` — guests see the example board (S-07G); signed-in users see home (S-01). */
 export default function RootPage() {
@@ -25,34 +25,15 @@ export default function RootPage() {
   if (account.status === 'loading' || needsOnboarding) return <LoadingScreen />;
   if (!account.profileLoaded && !account.profileError) return <LoadingScreen />;
 
-  return (
-    <main className="screen">
-      <div className="row spread">
-        <Brand />
-        <Link href="/settings" className="icon-btn" aria-label="설정">
-          ⚙
-        </Link>
-      </div>
-      <OfflineBanner />
-      {account.profileError ? (
+  if (account.profileError) {
+    return (
+      <main className="screen">
         <ErrorBanner
           message={account.profileError.message}
           onRetry={() => void account.reloadProfile()}
         />
-      ) : null}
-      <div className="stack">
-        <h1 className="title">
-          {account.user?.name ? `${account.user.name}님, 반가워요` : '반가워요'}
-        </h1>
-        <p className="muted">생각을 구조로, 목표를 실행으로</p>
-      </div>
-      {/* The board list and "new plan" arrive with issue #4. */}
-      <section className="card stack">
-        <strong>아직 계획이 없어요</strong>
-        <p className="muted">
-          계획 만들기 화면을 준비하고 있어요. 곧 여기서 새 계획을 시작할 수 있어요.
-        </p>
-      </section>
-    </main>
-  );
+      </main>
+    );
+  }
+  return <Home />;
 }

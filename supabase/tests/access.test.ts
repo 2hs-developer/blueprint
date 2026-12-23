@@ -45,7 +45,7 @@ beforeAll(async () => {
 });
 
 describe('row level security: users are isolated', () => {
-  it('the owner sees their rows in all twelve tables', async () => {
+  it('the owner sees their rows in every table', async () => {
     await asUser(db, DEMO_USER, async (tx) => {
       for (const table of ALL_TABLES) {
         expect(await countOf(tx, table), table).toBeGreaterThan(0);
@@ -264,6 +264,30 @@ describe('write functions', () => {
         ),
       ).rejects.toThrow(message);
     }
+  });
+
+  it("set_goal_period sets and clears the period of the caller's own goal only", async () => {
+    const target = cellByTitle('책 24권 읽기');
+    await asUser(db, DEMO_USER, async (tx) => {
+      const set = await tx.query<{ period: string | null; updated_by: string }>(
+        `select * from public.set_goal_period($1, 'quarter')`,
+        [target.id],
+      );
+      expect(set.rows[0]).toMatchObject({ period: 'quarter', updated_by: 'user' });
+      const cleared = await tx.query<{ period: string | null }>(
+        `select * from public.set_goal_period($1, null)`,
+        [target.id],
+      );
+      expect(cleared.rows[0]!.period).toBeNull();
+      await expect(
+        tx.query(`select public.set_goal_period($1, 'decade')`, [target.id]),
+      ).rejects.toThrow(/invalid_period/);
+    });
+    await expect(
+      asUser(db, OTHER_USER, (tx) =>
+        tx.query(`select public.set_goal_period($1, 'month')`, [target.id]),
+      ),
+    ).rejects.toThrow();
   });
 
   it('upsert_cell edits by id and keeps the goal node and the cell in step', async () => {

@@ -9,6 +9,8 @@ export type AppErrorCode =
   | 'email_not_allowed'
   | 'session_expired'
   | 'too_many_tokens'
+  | 'not_found'
+  | 'invalid_input'
   | 'unknown';
 
 /** Messages say what happened and what to do next (screen-spec UX-06). */
@@ -22,6 +24,8 @@ export const ERROR_MESSAGES: Record<AppErrorCode, string> = {
   email_not_allowed: '지금은 이 주소로 메일을 보낼 수 없어요. 다른 주소로 시도해 주세요.',
   session_expired: '로그인이 만료됐어요. 다시 로그인해 주세요.',
   too_many_tokens: '토큰은 10개까지 만들 수 있어요. 안 쓰는 토큰을 지우고 다시 시도해 주세요.',
+  not_found: '찾을 수 없어요. 이미 지워졌을 수 있어요.',
+  invalid_input: '입력한 내용을 다시 확인해 주세요.',
   unknown: '문제가 생겼어요. 잠시 뒤에 다시 시도해 주세요.',
 };
 
@@ -73,6 +77,14 @@ export function toAppError(error: unknown): AppError {
     return new AppError('rate_limited');
   }
   if (/too_many_tokens/.test(text)) return new AppError('too_many_tokens');
+  if (/(board|cell|parent)_not_found/.test(text)) return new AppError('not_found');
+  if (
+    /invalid_(fields|position|parent|level|period|progress|status)|title_(required|too_long)|core_goal_required|derived_progress_locked|progress_required/.test(
+      text,
+    )
+  ) {
+    return new AppError('invalid_input');
+  }
   if (
     status === 401 ||
     /jwt expired|session_not_found|refresh_token_not_found|invalid refresh token|session missing/.test(

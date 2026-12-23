@@ -9,3 +9,6 @@ export * from './flows/signup.js';
 export * from './account/errors.js';
 export * from './account/api.js';
 export * from './legal.js';
+export * from './views/renderers.js';
+export * from './boards/api.js';
+export * from './boards/model.js';

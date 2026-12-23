@@ -5,6 +5,7 @@
 | `migrations/20261223000000_init_schema.sql` | 표 12개, 제약·인덱스, `updated_at` 트리거, RLS 정책, 권한 |
 | `migrations/20261223000100_write_functions.sql` | 쓰기 함수 5개(`create_board` · `upsert_cell` · `update_progress` · `delete_cell` · `duplicate_board`) |
 | `seed.sql` | **로컬 전용** 예시 데이터: 73칸을 모두 채운 보드 1개 + 일부만 채운 보드 1개 |
+| `migrations/20261224000000_goal_period.sql` | 목표의 기간(`period`)을 저장하는 함수 `set_goal_period` (이슈 #4) |
 | `tests/` | 내장 PostgreSQL(PGlite)로 마이그레이션·시드·RLS·쓰기 함수를 검증하는 테스트 |
 
 ## 검증

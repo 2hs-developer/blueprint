@@ -483,11 +483,14 @@ export function Sheet({
   onClose,
   title,
   children,
+  overlay,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   children: ReactNode;
+  /** Drawn above the sheet, e.g. a toast (a modal covers the screen's own). */
+  overlay?: ReactNode;
 }) {
   const c = useColors();
   return (
@@ -510,6 +513,7 @@ export function Sheet({
             {children}
           </ScrollView>
         </View>
+        {overlay}
       </KeyboardAvoidingView>
     </Modal>
   );

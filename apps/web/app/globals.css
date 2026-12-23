@@ -598,3 +598,207 @@ dialog.sheet::backdrop {
     transition: none !important;
   }
 }
+
+/* Boards (issue #4) -------------------------------------------------------- */
+.board-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--bp-border);
+  border-radius: 14px;
+  background: var(--bp-surface);
+}
+
+.board-card a {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.board-card strong {
+  overflow-wrap: anywhere;
+}
+
+.mandala {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tile,
+.square {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  aspect-ratio: 1;
+  min-height: 44px;
+  padding: 10px 6px 8px;
+  border: 1px solid var(--bp-border);
+  border-radius: 14px;
+  background: var(--bp-surface);
+  color: var(--bp-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+div.square {
+  cursor: default;
+}
+
+/* A goal's own colour shows as a thin bar, never as a filled background. */
+.tile[style*='--goal-color']::before,
+.square[style*='--goal-color']::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 4px;
+  background: var(--goal-color);
+}
+
+.tile.is-core,
+.square.is-centre {
+  background: var(--bp-surface-alt);
+}
+
+.tile.is-empty,
+.square.is-empty {
+  border-style: dashed;
+  color: var(--bp-text-muted);
+  font-weight: 600;
+}
+
+.square.is-doing {
+  border-color: var(--bp-accent);
+}
+
+.square.is-done {
+  border-color: var(--bp-accent);
+  background: var(--bp-accent-soft);
+}
+
+.tile:focus-visible,
+.square:focus-visible {
+  outline: 2px solid var(--bp-accent);
+  outline-offset: 2px;
+}
+
+.tile-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.tile small,
+.square small {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--bp-text-muted);
+}
+
+.mini {
+  display: grid;
+  grid-template-columns: repeat(3, 6px);
+  gap: 3px;
+}
+
+.mini i {
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--bp-border);
+}
+
+.mini i.is-set {
+  background: var(--bp-text-muted);
+}
+
+.mini i.is-doing {
+  background: var(--bp-accent);
+  opacity: 0.55;
+}
+
+.mini i.is-done {
+  background: var(--bp-accent);
+}
+
+.textarea {
+  min-height: 96px;
+  padding: 12px 14px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.slider {
+  width: 100%;
+  min-height: 44px;
+  accent-color: var(--bp-accent);
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.swatch {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  border: 2px solid var(--bp-border);
+  background: var(--bp-surface);
+  color: var(--bp-text-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.swatch[aria-pressed='true'] {
+  border-color: var(--bp-text);
+  box-shadow: 0 0 0 2px var(--bp-surface) inset;
+}
+
+details.fold > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+details.fold[open] > summary {
+  margin-bottom: 8px;
+}
+
+.preview-mini {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  width: 120px;
+  margin: 0 auto;
+}
+
+.preview-mini i {
+  aspect-ratio: 1;
+  border-radius: 6px;
+  border: 1px solid var(--bp-border);
+  background: var(--bp-surface-alt);
+}
+
+.preview-mini i:nth-child(5) {
+  background: var(--bp-accent-soft);
+  border-color: var(--bp-accent);
+}
