@@ -42,6 +42,11 @@ mandalart-2027/
 4. **완료 보고**: 바뀐 내용 요약, 복붙 가능한 확인 명령어, 남은 일을 짧은 한국어로 정리한다. 이슈 체크리스트를 갱신하고, Done criteria를 충족하면 이슈를 닫는다.
 5. **다음 단계 제안**: 다음에 진행할 이슈 번호를 하나 추천한다.
 
+## Context Sync (Pickle ↔ Claude Code)
+- 작업 시작 시 [`STATUS.md`](STATUS.md)를 먼저 읽어 최신 맥락·결정 사항·이슈 상태를 확인한다.
+- 작업 완료 시(또는 방향 변경·막힘 발생 시) `STATUS.md`의 현재 상태·다음 할 일·미해결·최근 핸드오프 로그(최신 항목이 위로)를 짧고 사실 위주로 갱신하고, 커밋·푸시에 포함한다.
+- 사용자에게 다음 행동을 안내할 때는 GitHub Issues(`#1`~`#5`)와 `STATUS.md` 기준으로 최소 프롬프트로 이어갈 수 있게 적는다.
+
 ## 코딩 컨벤션
 - 도메인 타입과 Zod 스키마는 `packages/shared-types`에만 정의하고, 앱·서버는 그것을 import한다. 테이블: `boards`, `cells`, `progress_logs`, `reminders`, `mcp_tokens`.
 - 9×9/3×3 매핑, 달성률 계산, 리마인드 규칙 같은 순수 로직은 `packages/core`에 둔다. UI·서버에서 중복 구현하지 않는다.
@@ -58,6 +63,7 @@ mandalart-2027/
 - **Phase 2 (위젯·리마인드)**: #5 네이티브 위젯·맥락형 리마인드
 
 ## 빠른 참조
+- 현황 보드: `STATUS.md`
 - PRD: `docs/2027-mandalart-prd.md`
 - 이슈 목록: `gh issue list`
 - 이슈 상세: `gh issue view <N>`
