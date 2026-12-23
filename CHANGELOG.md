@@ -6,6 +6,11 @@ Blueprint의 주요 변경 사항을 최신순으로 기록합니다.
 
 ## [Unreleased]
 
+### 2026-12-23 — 시안 보드 `docs/mockups/index.html` **v0.2.2** — `S-08`·`S-07S` 요약 칩 여백 정리 & 중복 STEP 라벨 제거
+
+- `S-08`·`S-07S`의 중복 `STEP n / 3 · ...` eyebrow 태그를 제거하고(요약 칩은 유지 — 탭하면 수정 단계로 점프), 진행 바·요약 칩·질문 사이 여백을 넓혀 라이트·다크 프레임 모두 640px 높이에서 넘침 없이 정리.
+- 시안 보드 버전 문자열 v0.2.2(제목·툴바·캔버스 헤더) · `/workspace/blueprint-mockups/index.html` 동일 사본 동기화(sha256 일치) · `STATUS.md` 갱신. `mini-app update`는 메인 에이전트가 실행.
+
 ### 2026-12-23 — 시안 보드 `docs/mockups/index.html` **v0.2.1** — 한 화면 동적 점진 공개 UX 개편 (`S-08` Hero · `S-07S` · `S-10` · `S-11`)
 
 #### Added
