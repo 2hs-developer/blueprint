@@ -417,6 +417,16 @@ describe('home copy', () => {
       pickMeta({ ...base, kind: 'habit', reason: 'habit_due', habit_week: { done: 1, target: 3 } })
         ?.text,
     ).toBe('이번 주 3번 중 1번');
+    const short = {
+      ...base,
+      kind: 'habit',
+      reason: 'habit_due',
+      week_note: '이번 주는 2번만 하면 돼요',
+    } as const;
+    expect(pickMeta({ ...short, habit_week: { done: 0, target: 2 } })?.text).toBe(short.week_note);
+    expect(pickMeta({ ...short, habit_week: { done: 1, target: 2 } })?.text).toBe(
+      '이번 주 2번 중 1번',
+    );
   });
 
   it('opens the wanted board, then the later of the last worked on and the newest', () => {

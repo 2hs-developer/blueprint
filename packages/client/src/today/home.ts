@@ -58,7 +58,8 @@ export function pickMeta(
     | 'reason'
     | 'habit_week'
     | 'area_title'
-  >,
+  > &
+    Partial<Pick<HomePick, 'week_note'>>,
 ): { text: string; urgent: boolean } | null {
   if (pick.done) return null;
   const calm = (text: string) => ({ text, urgent: false });
@@ -68,6 +69,8 @@ export function pickMeta(
     return calm(`${pick.days_left}일 남음`);
   }
   if (pick.kind === 'habit') {
+    // Explains a target below the title's; after the first check the count says more.
+    if (pick.week_note && pick.habit_week?.done === 0) return calm(pick.week_note);
     return calm(
       pick.habit_week
         ? `이번 주 ${pick.habit_week.target}번 중 ${pick.habit_week.done}번`
