@@ -45,18 +45,19 @@ console.log(await run(`[...document.querySelectorAll('#single > div')].map((d) =
   for (const e of p.querySelectorAll('*')) {
     const r = e.getBoundingClientRect();
     if (r.right > box.right + 1 || e.scrollWidth > e.clientWidth + 1 && e.clientWidth) out.push('wide: ' + e.className + ' ' + e.textContent.slice(0, 20));
-    if (e.matches('.tap,.ck,.row,.btn,.opt,.area,.four div,.tabs div') && (r.height < 44 || r.width < 44)) out.push('small: ' + e.className + ' ' + r.width + 'x' + r.height);
+    if (e.matches('.tap,.ck,.row,.btn,.link,.area,.quiet span,.cal .d,.nine div,.four div,.tabs div') && !e.closest('.ex') && (r.height < 44 || r.width < 44)) out.push('small: ' + e.className + ' ' + r.width + 'x' + r.height);
   }
+  if (p.querySelector('.hd').getBoundingClientRect().height !== 48) out.push('header squeezed');
   const last = b.lastElementChild.getBoundingClientRect().bottom;
   return d.id + ' free ' + Math.round(b.getBoundingClientRect().bottom - last) + ' rows ' + p.querySelectorAll('.row').length + ' ' + out.join(' | ');
 }).join('\\n')`));
 
 const names = {
-  s1: 'scene-1-before-signup', s2: 'scene-2-first-look', s3: 'scene-3-first-morning', s4: 'scene-4-ordinary-morning',
-  s5: 'scene-5-bad-week-count', s5b: 'scene-5-bad-week-target', s6: 'scene-6-back-after-22-days',
-  s7: 'scene-7-half-year-63', s7b: 'scene-7-half-year-7', s8: 'scene-8-year-end', today20: 'today-20',
-  year: 'year', 'q1-start-three': 'q1-start-three', 'q2-daily-number': 'q2-daily-number',
-  'q3-progress': 'q3-progress', 'q4-before-signup': 'q4-before-signup',
+  s1: 'scene-1-before-signup', s2: 'scene-2-first-look', s2b: 'scene-2-box-opened', s3: 'scene-3-first-morning',
+  s4: 'scene-4-ordinary-morning', s5: 'scene-5-bad-week', s6: 'scene-6-back-after-22-days', s7: 'scene-7-half-year',
+  list: 'scene-7-list', s8: 'scene-8-year-end', area: 'area-body', areaAdd: 'area-body-adding', item1: 'item-passport',
+  item1b: 'item-passport-typing', item2: 'item-walk', today20: 'today-20', year: 'year', q1: 'q1-start-three',
+  q2: 'q2-daily-number', q3: 'q3-progress', q4: 'q4-before-signup',
 };
 for (const [key, file] of Object.entries(names)) {
   const clip = await run(`(() => { const r = document.getElementById('${key}').getBoundingClientRect(); return { x: r.x + scrollX, y: r.y + scrollY, width: r.width, height: r.height, scale: 1 }; })()`);
