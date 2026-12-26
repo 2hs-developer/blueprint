@@ -419,7 +419,7 @@ const BOARDS = {
 
 /* ---------- Page ---------- */
 const sec = (h, lead, body) => `<section><h2>${h}</h2><p class="lead">${lead}</p>${body}</section>`;
-const SPEC = [['화면 위 시각', '9:41'], ['홈 진행률', `전체 계획 ${ALLP}%`], ['시트 제목 (크기를 키움)', '포트폴리오 사이트를 새로 만들고', 0, 'font-size:20px;font-weight:700'], ['버튼', '완료하기'], ['초안 가운데 칸', '핵심 목표', 13]];
+const SPEC = [['홈 진행률', `전체 계획 ${ALLP}%`], ['시트 제목 (크기를 키움)', '포트폴리오 사이트를 새로 만들고', 0, 'font-size:20px;font-weight:700'], ['버튼', '완료하기'], ['초안 가운데 칸', '핵심 목표', 13]];
 document.getElementById('app').innerHTML =
   sec('글자 굵기', '작은 글자를 굵게 쓴 것이 어색해 보인 원인인지 확인해 주세요. 바꾼 뒤에는 작은 글자를 굵게 쓰지 않고, 강조가 필요하면 색으로 해요. 글꼴도 더 또렷한 것이 먼저 나오게 바꿔서 글자 모양이 조금 달라 보여요. 아래 모든 시안에 이미 적용했어요.',
     `<div class="cols two">${fig('바꾸기 전 — 지난 시안 그대로', screen(homeInner()), 'before')}${fig('바꾼 뒤 — 작은 글자는 보통 굵기', screen(homeInner()))}</div>
