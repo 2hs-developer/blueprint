@@ -18,3 +18,8 @@ export * from './boards/model.js';
 export * from './boards/draft.js';
 export * from './today/model.js';
 export * from './today/api.js';
+export * from './reminders/load.js';
+export * from './reminders/actions.js';
+export * from './reminders/api.js';
+export * from './widgets/model.js';
+export * from './widgets/api.js';
