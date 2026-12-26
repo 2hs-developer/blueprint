@@ -7,15 +7,25 @@ import { createClient } from '@supabase/supabase-js';
  */
 export type Rpc = (fn: string, args: Record<string, unknown>) => Promise<unknown>;
 
-/** A database error with the stable code the SQL functions put in front. */
+/** What callers see when the database fails in a way the SQL functions did not name. */
+export const GENERIC_DATABASE_MESSAGE = 'The request could not be completed. Try again shortly.';
+
+/**
+ * A database error. Messages the SQL functions raise start with a stable code
+ * (`board_not_found: ...`) and are safe to show. Anything else is raw
+ * PostgreSQL text (table, constraint and column names): callers get a generic
+ * message and the original stays in `detail` for the server log only.
+ */
 export class RpcError extends Error {
   readonly code: string;
+  readonly detail?: string;
 
   constructor(message: string) {
     const match = /^([a-z_]+): (.*)$/s.exec(message);
-    super(match ? (match[2] as string) : message);
+    super(match ? (match[2] as string) : GENERIC_DATABASE_MESSAGE);
     this.name = 'RpcError';
     this.code = match ? (match[1] as string) : 'database_error';
+    if (!match) this.detail = message;
   }
 }
 

@@ -32,7 +32,7 @@ export function createPgliteRpc(db: PGlite): Rpc {
 export interface Harness {
   db: PGlite;
   app: (request: Request) => Promise<Response>;
-  logs: { tool: string; ok: boolean; code?: string; via: 'mcp' | 'rest' }[];
+  logs: { tool: string; ok: boolean; code?: string; detail?: string; via: 'mcp' | 'rest' }[];
   issueToken(userId: string, scopes?: string[]): Promise<string>;
   connect(token: string): Promise<Client>;
   /** Calls a tool and returns its parsed JSON payload plus the error flag. */

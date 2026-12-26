@@ -46,12 +46,24 @@ describe('return path after login', () => {
   it('accepts only same-site paths', () => {
     expect(safeNextPath('/settings')).toBe('/settings');
     expect(safeNextPath('/b/123?goal=4')).toBe('/b/123?goal=4');
+    expect(safeNextPath('/b/123?goal=4#memo')).toBe('/b/123?goal=4#memo');
+    expect(safeNextPath('/loginhelp')).toBe('/loginhelp');
+    expect(safeNextPath('/a/../settings')).toBe('/settings');
     for (const bad of [
       null,
       '',
       'https://evil.example',
       '//evil.example',
       '/\\evil',
+      '/\t/evil.example',
+      '/\n/evil.example',
+      '/\r/evil.example',
+      '\t//evil.example',
+      '/.//evil.example',
+      '/x/..//evil.example',
+      '/\u0000',
+      '/login?next=/x',
+      '/signup',
       '/login',
       '/auth/confirm',
     ]) {

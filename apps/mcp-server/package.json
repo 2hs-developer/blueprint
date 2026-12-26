@@ -10,7 +10,6 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "lint": "eslint .",
-    "token": "node --env-file-if-exists=../../.env scripts/issue-test-token.mjs",
     "build:vercel": "node scripts/build-vercel.mjs"
   },
   "dependencies": {
