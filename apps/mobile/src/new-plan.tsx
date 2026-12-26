@@ -5,8 +5,10 @@ import {
   createNewPlanFlow,
   createPlanInFormat,
   defaultPlanYear,
+  deviceClock,
   draftPlan,
   newPlanBlocker,
+  repeatsOfPlan,
   spacing,
   type NewPlanFlow,
 } from '@blueprint/client';
@@ -201,6 +203,7 @@ export function NewPlan({
       flow.chooseFormat(format);
       scroll.current?.scrollTo({ y: 0, animated: false });
     };
+    const repeats = repeatsOfPlan(state.plan, deviceClock().today).length > 0;
     return (
       <Screen
         key="preview"
@@ -221,7 +224,10 @@ export function NewPlan({
           </>
         }
       >
-        <Lead title={state.plan.core_goal} help={COPY.newPlan.formatHelp} />
+        <Lead
+          title={state.plan.core_goal}
+          help={repeats ? COPY.newPlan.repeatHelp : COPY.newPlan.formatHelp}
+        />
         <PlanPreview draft={state.plan} format={state.format} onChoose={choose} onArea={setArea} />
       </Screen>
     );
