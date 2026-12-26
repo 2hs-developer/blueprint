@@ -16,6 +16,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useMemo, useState } from 'react';
 import { usePlanApis } from '../lib/boards';
+import { shownProgress } from '../lib/goal-saves';
 import { useLatestLoad } from '../lib/use-latest-load';
 import { CheckButton } from './check-button';
 import { useCompletion } from './completion';
@@ -27,8 +28,8 @@ import {
   Button,
   ButtonLink,
   LoadingScreen,
+  LoadNotice,
   Message,
-  OfflineBanner,
   ProgressBar,
   Sheet,
   useToast,
@@ -183,7 +184,7 @@ export function Home() {
   // The board before stays until the chosen one is here, but not in its place.
   const loaded = failed && read?.wanted !== wanted ? null : read;
 
-  const { toggle, pending } = useCompletion(apis?.today ?? null, load, show, loaded?.today);
+  const { toggle, pending, shown } = useCompletion(apis?.today ?? null, load, show, loaded?.today);
   const home = loaded?.home ?? null;
   const today = loaded?.today ?? '';
   const habitDays = useMemo<ReadonlyMap<string, HabitDay>>(
@@ -271,6 +272,7 @@ export function Home() {
   const picks = model.picks.map((pick) => ({
     ...pick,
     done: pending.get(pick.goal_id) ?? pick.done,
+    progress_pct: shownProgress(pick.progress_pct, shown.get(pick.goal_id)),
   }));
   const headline = homeHeadline({ ...model, picks });
   // The last row stays while its undo is on offer; then the message takes over.
@@ -291,7 +293,7 @@ export function Home() {
         </button>
         <Gear />
       </div>
-      <OfflineBanner />
+      <LoadNotice failed={failed} onRetry={load} />
 
       {listed ? (
         <>

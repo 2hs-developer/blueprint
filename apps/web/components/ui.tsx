@@ -13,6 +13,7 @@ import {
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
+  type TextareaHTMLAttributes,
 } from 'react';
 import type { ToastAction } from '../lib/goal-saves';
 import { openerOf, returnFocus, watchPresses } from '../lib/sheet-focus';
@@ -102,13 +103,76 @@ export function TextField({ label, error, hint, ...rest }: TextFieldProps) {
   );
 }
 
+/**
+ * A title to write: one paragraph that grows to as many lines as it needs, so
+ * a long one is seen whole. Enter saves, as in a one-line field.
+ */
+export function TitleField({
+  label,
+  error,
+  value,
+  onChange,
+  ...rest
+}: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'onChange' | 'value'> & {
+  label: string;
+  error?: string | null;
+  value: string;
+  onChange(value: string): void;
+}) {
+  const id = useId();
+  const field = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const element = field.current;
+    // `field-sizing` in globals.css does this where the browser can.
+    if (!element || CSS.supports('field-sizing', 'content')) return;
+    element.style.height = 'auto';
+    element.style.height = `${element.scrollHeight + element.offsetHeight - element.clientHeight}px`;
+  }, [value]);
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <textarea
+        {...rest}
+        ref={field}
+        id={id}
+        className="input title-input"
+        rows={1}
+        enterKeyHint="done"
+        value={value}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        onChange={(event) => onChange(event.target.value.replace(/\s*[\r\n]+\s*/g, ' '))}
+        onKeyDown={(event) => {
+          // Enter also ends a Korean syllable that is being composed.
+          if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          event.currentTarget.form?.requestSubmit();
+        }}
+      />
+      {error ? (
+        <p id={`${id}-error`} className="field-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 /** Inline error with what to do next. Errors never rely on a toast alone. */
-export function ErrorBanner({ message, onRetry }: { message: string; onRetry?: () => void }) {
+export function ErrorBanner({
+  message,
+  onRetry,
+  busy,
+}: {
+  message: string;
+  onRetry?: () => void;
+  busy?: boolean;
+}) {
   return (
     <div className="banner banner-error" role="alert">
       <span>{message}</span>
       {onRetry ? (
-        <Button variant="secondary" block={false} onClick={onRetry}>
+        <Button variant="secondary" block={false} busy={busy} onClick={onRetry}>
           다시 시도
         </Button>
       ) : null}
@@ -364,6 +428,7 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel = COPY.common.cancel,
   danger = false,
+  keep = false,
   busy,
   error,
   onConfirm,
@@ -375,25 +440,64 @@ export function ConfirmDialog({
   confirmLabel: string;
   cancelLabel?: string;
   danger?: boolean;
+  /** Staying is the safe answer: it gets the main button, confirming the quiet one. */
+  keep?: boolean;
   busy?: boolean;
   error?: string | null;
   onConfirm: () => void;
   onClose: () => void;
 }) {
+  const confirm = (
+    <Button
+      variant={keep ? 'ghost' : danger ? 'danger' : 'primary'}
+      busy={busy}
+      onClick={onConfirm}
+    >
+      {confirmLabel}
+    </Button>
+  );
+  const stay = (
+    <Button variant={keep ? 'primary' : 'ghost'} disabled={busy} onClick={onClose}>
+      {cancelLabel}
+    </Button>
+  );
   return (
     // Nothing closes the question while its answer is being carried out.
     <Sheet open={open} onClose={() => !busy && onClose()} title={title} dialog>
       <p className="muted">{message}</p>
       {error ? <ErrorBanner message={error} /> : null}
       <div className="stack">
-        <Button variant={danger ? 'danger' : 'primary'} busy={busy} onClick={onConfirm}>
-          {confirmLabel}
-        </Button>
-        <Button variant="ghost" disabled={busy} onClick={onClose}>
-          {cancelLabel}
-        </Button>
+        {keep ? stay : confirm}
+        {keep ? confirm : stay}
       </div>
     </Sheet>
+  );
+}
+
+/** Where toasts appear: above the card or button that ends the screen. */
+function ToastArea({ children }: { children: ReactNode }) {
+  const area = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = area.current;
+    // In a sheet it stands at the top (globals.css).
+    if (!children || !element || element.closest('dialog')) return;
+    const place = () => {
+      const end = document.querySelector('main .bottom')?.getBoundingClientRect();
+      const inView = end && end.height > 0 && end.top < window.innerHeight;
+      element.style.bottom = inView ? `${window.innerHeight - end.top + 16}px` : '';
+    };
+    place();
+    window.addEventListener('scroll', place, { passive: true });
+    window.addEventListener('resize', place);
+    return () => {
+      window.removeEventListener('scroll', place);
+      window.removeEventListener('resize', place);
+    };
+  });
+  return (
+    <div ref={area} className="toast-area" role="status">
+      {children}
+    </div>
   );
 }
 
@@ -413,7 +517,7 @@ export function useToast() {
     [],
   );
   const toast = (
-    <div className="toast-area" role="status">
+    <ToastArea>
       {current ? (
         <div className="toast">
           <span>{current.message}</span>
@@ -430,12 +534,14 @@ export function useToast() {
           ) : null}
         </div>
       ) : null}
-    </div>
+    </ToastArea>
   );
   return { toast, show, visible: current !== null };
 }
 
-/** True while the browser reports no network. Phase 1 is online only. */
+const OFFLINE = '인터넷 연결이 필요해요.';
+
+/** False while the browser reports no network. Phase 1 is online only. */
 export function useOnline(): boolean {
   const [online, setOnline] = useState(true);
   useEffect(() => {
@@ -451,10 +557,36 @@ export function useOnline(): boolean {
   return online;
 }
 
+/** For screens with nothing to read again: it goes away with the connection. */
 export function OfflineBanner() {
+  return useOnline() ? null : <ErrorBanner message={OFFLINE} />;
+}
+
+/**
+ * The one notice about reading a screen's data: no connection, or a load that
+ * failed. Trying again reads the data; the page itself is never reloaded, as
+ * that leaves the app while there is no connection.
+ */
+export function LoadNotice({
+  failed = false,
+  onRetry,
+}: {
+  failed?: boolean;
+  onRetry(): Promise<void>;
+}) {
   const online = useOnline();
-  if (online) return null;
-  return <ErrorBanner message="인터넷 연결이 필요해요." onRetry={() => window.location.reload()} />;
+  const [busy, setBusy] = useState(false);
+  if (online && !failed) return null;
+  return (
+    <ErrorBanner
+      message={online ? COPY.common.loadFailed : OFFLINE}
+      busy={busy}
+      onRetry={() => {
+        setBusy(true);
+        void onRetry().finally(() => setBusy(false));
+      }}
+    />
+  );
 }
 
 export function LoadingScreen() {

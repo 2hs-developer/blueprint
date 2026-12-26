@@ -23,7 +23,7 @@ import {
 import type { CellFields, GoalPeriod, ProgressLog } from '@blueprint/shared-types';
 import { useEffect, useState } from 'react';
 import type { GoalContext } from './goal-sheet';
-import { Button, ErrorBanner, TextField } from './ui';
+import { Button, ErrorBanner, TextField, TitleField } from './ui';
 
 interface ViewProps {
   context: GoalContext;
@@ -91,14 +91,14 @@ export function TitleView(props: ViewProps) {
         else void saveFields(props, { title: title.trim() });
       }}
     >
-      <TextField
+      <TitleField
         label={COPY.goal.titleLabel}
         value={title}
         data-autofocus
         error={problem}
         // Room to go over and see why, instead of keys that stop working.
         maxLength={limit + 40}
-        onChange={(event) => setTitle(event.target.value)}
+        onChange={setTitle}
       />
       <Button type="submit" busy={busy} disabled={problem !== null}>
         {COPY.common.save}

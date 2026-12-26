@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   createGoalSaves,
   saveGoalProgress,
+  shownProgress,
   toggleGoal,
   type Completable,
   type ToastAction,
@@ -46,8 +47,17 @@ function setup() {
   };
   const slide = (value: number, loaded = 0, undo = false) =>
     saveGoalProgress(saves, 'g', { value, loaded, undo }, write(`${value}`));
-  const tap = (done: boolean, today = 'D1', screen = 'D1', kind: 'goal' | 'habit' = 'goal') =>
-    toggleGoal(saves, api, { kind, goal_id: 'g', cell_id: 'c' }, done, { today, screen });
+  const tap = (
+    done: boolean,
+    today = 'D1',
+    screen = 'D1',
+    kind: 'goal' | 'habit' = 'goal',
+    read = 0,
+  ) =>
+    toggleGoal(saves, api, { kind, goal_id: 'g', cell_id: 'c', progress_pct: read }, done, {
+      today,
+      screen,
+    });
   const shown = () => saves.getShown().get('g');
   return {
     saves,
@@ -210,5 +220,29 @@ describe('the day of a habit check', () => {
     await t.answers[0]!.ok();
     t.tap(false, 'D2', 'D1', 'habit');
     expect(t.sent.at(-1)).toBe('uncomplete g D2');
+  });
+});
+
+describe('the progress shown while a completion is taken back', () => {
+  it('is the value before the completion, not 100', async () => {
+    const t = setup();
+    t.tap(true, 'D1', 'D1', 'goal', 30);
+    await t.answers[0]!.ok();
+    await t.reloads[0]!();
+    expect(shownProgress(100, t.shown())).toBe(100);
+    t.undo();
+    expect(shownProgress(100, t.shown())).toBe(30);
+  });
+
+  it('is no number when only the history knows it', () => {
+    const t = setup();
+    t.tap(false, 'D1', 'D1', 'goal', 100);
+    expect(shownProgress(100, t.shown())).toBe(0);
+  });
+
+  it('leaves the percentage of a habit alone', () => {
+    const t = setup();
+    t.tap(false, 'D1', 'D1', 'habit', 40);
+    expect(shownProgress(40, t.shown())).toBe(40);
   });
 });

@@ -43,13 +43,13 @@ export function GuestTour() {
         </ButtonLink>
       </div>
 
-      <Sheet open={gate} onClose={() => setGate(false)} title="저장하려면 로그인이 필요해요">
+      <Sheet open={gate} onClose={() => setGate(false)} title="계획을 만들려면 계정이 필요해요">
         <div className="sheet-content">
           <p className="muted">내 계획은 계정에 저장돼요. 둘러보는 동안에는 저장되지 않아요.</p>
           <div className="stack-sm">
-            <ButtonLink href="/login">로그인하고 계속하기</ButtonLink>
-            <ButtonLink href="/signup" variant="secondary">
-              회원가입
+            <ButtonLink href="/signup">회원가입</ButtonLink>
+            <ButtonLink href="/login" variant="secondary">
+              로그인
             </ButtonLink>
             <Button variant="ghost" onClick={() => setGate(false)}>
               계속 둘러보기

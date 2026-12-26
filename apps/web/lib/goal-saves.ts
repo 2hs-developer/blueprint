@@ -1,4 +1,5 @@
-import { COPY, type HomePick, type TodayApi } from '@blueprint/client';
+import { COPY, previewProgress, type HomePick, type TodayApi } from '@blueprint/client';
+import type { GoalNode } from '@blueprint/shared-types';
 
 /** What the screen shows for a goal while its saves are on their way. */
 export interface GoalShown {
@@ -171,7 +172,32 @@ export type GoalSaves = ReturnType<typeof createGoalSaves>;
 /** One for the whole app, so the order holds across screens too. */
 export const goalSaves = createGoalSaves();
 
-export type Completable = Pick<HomePick, 'kind' | 'goal_id' | 'cell_id'>;
+export type Completable = Pick<HomePick, 'kind' | 'goal_id' | 'cell_id'> & {
+  /** What the screen read, to go back to when a completion is taken back. */
+  progress_pct?: number;
+};
+
+/**
+ * The progress to show for a goal, given what the screen read. A completion
+ * taken back whose earlier value only the server knows counts as 0 until the
+ * reload: better no number than a wrong one.
+ */
+export function shownProgress(read: number, shown: GoalShown | undefined): number {
+  if (!shown || shown.day !== undefined) return read;
+  if (shown.progress !== undefined) return shown.progress;
+  return shown.done === false && read >= 100 ? 0 : read;
+}
+
+/** A goal with its changes that are still being saved. */
+export function withShown(goal: GoalNode, shown: GoalShown | undefined): GoalNode {
+  const progress_pct = shownProgress(goal.progress_pct, shown);
+  if (progress_pct === goal.progress_pct) return goal;
+  const next = previewProgress(
+    goal,
+    progress_pct === 0 ? { progress_pct, status: 'todo' } : { progress_pct },
+  );
+  return { ...goal, progress_pct: next.progress_pct, status: next.status };
+}
 
 /**
  * One tap completes (or takes back) a goal or a day's check of a habit. The
@@ -192,6 +218,10 @@ export function toggleGoal(
   },
 ): void {
   const habit = item.kind === 'habit';
+  const now = saves.getShown().get(item.goal_id);
+  const before = now?.progress ?? (now ? undefined : item.progress_pct);
+  /** Known only when this tap completed it: older completions are in the history. */
+  const earlier = done && before !== undefined && before < 100 ? before : undefined;
   const change = (target: boolean, day: string, message: string, undo: boolean) => {
     void saves
       .add(
@@ -201,7 +231,7 @@ export function toggleGoal(
             ? api.completeGoal(item, { today: day })
             : api.uncompleteGoal(item, { today: day }),
         {
-          shows: habit ? { done: target, day } : { done: target, ...(target && { progress: 100 }) },
+          shows: habit ? { done: target, day } : { done: target, progress: target ? 100 : earlier },
           // Taking back needs the completion before it, so it drops nothing.
           ...(target ? { replaces: true } : { needsPrevious: true }),
         },

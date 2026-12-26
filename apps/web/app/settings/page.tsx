@@ -22,9 +22,10 @@ import {
   ErrorBanner,
   Header,
   LoadingScreen,
-  OfflineBanner,
+  LoadNotice,
   Sheet,
   TextField,
+  useOnline,
   useToast,
 } from '../../components/ui';
 
@@ -70,9 +71,11 @@ export default function SettingsPage() {
     }
   }, [api]);
 
+  // Also when the connection returns.
+  const online = useOnline();
   useEffect(() => {
-    if (ready) void loadTokens();
-  }, [ready, loadTokens]);
+    if (ready && online) void loadTokens();
+  }, [ready, online, loadTokens]);
 
   if (!ready || !account.user) return <LoadingScreen />;
 
@@ -159,7 +162,7 @@ export default function SettingsPage() {
   return (
     <main className="screen">
       <Header title="설정" backHref="/" />
-      <OfflineBanner />
+      <LoadNotice onRetry={loadTokens} />
 
       <section className="stack" aria-labelledby="s-account">
         <h2 id="s-account" className="section-title">
@@ -230,7 +233,9 @@ export default function SettingsPage() {
           Claude 같은 AI가 내 계획을 읽고 고칠 수 있게 연결해요. 연결마다 토큰을 하나씩 만들어요.
         </p>
         {listError ? (
-          <ErrorBanner message={listError} onRetry={() => void loadTokens()} />
+          online ? (
+            <ErrorBanner message={listError} onRetry={() => void loadTokens()} />
+          ) : null
         ) : tokens === null ? (
           <div className="skeleton" style={{ height: 64 }} />
         ) : tokens.length === 0 ? (

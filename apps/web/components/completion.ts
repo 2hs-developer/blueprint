@@ -34,5 +34,5 @@ export function useCompletion(
     [today, screenDay],
   );
 
-  return { pending, toggle };
+  return { pending, shown, toggle };
 }

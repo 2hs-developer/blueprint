@@ -8,7 +8,6 @@ import {
   deviceClock,
   formatDay,
   periodLabel,
-  previewProgress,
   repeatLabel,
   titleProblem,
   toAppError,
@@ -20,7 +19,7 @@ import type { HabitDay } from '@blueprint/core';
 import type { Cell, GoalNode, GoalRepeatRule } from '@blueprint/shared-types';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { PlanApis } from '../lib/boards';
-import { goalSaves, saveGoalProgress, type GoalShown } from '../lib/goal-saves';
+import { goalSaves, saveGoalProgress, withShown, type GoalShown } from '../lib/goal-saves';
 import type { Completable } from './completion';
 import {
   ColorView,
@@ -35,7 +34,7 @@ import {
 } from './goal-views';
 import { RightIcon } from './icons';
 import { ProgressReadOnly, ProgressSlider } from './progress-slider';
-import { Button, Sheet, TextField, useToast, type ToastAction } from './ui';
+import { Button, Sheet, TitleField, useToast, type ToastAction } from './ui';
 
 /** What the sheet is open for: a goal, or an empty square of the board. */
 export type SheetTarget =
@@ -102,15 +101,6 @@ const VIEW_TITLES: Record<Exclude<View, 'main' | 'more'>, string> = {
   delete: COPY.goal.removeTitle,
 };
 
-/** Progress set by hand, with the status that goes with it. */
-function progressState(goal: GoalNode, progress_pct: number) {
-  const next = previewProgress(
-    goal,
-    progress_pct === 0 ? { progress_pct, status: 'todo' } : { progress_pct },
-  );
-  return { progress_pct: next.progress_pct, status: next.status };
-}
-
 /** Whether the component is still on screen, for what ends after an await. */
 function useMounted() {
   const mounted = useRef(true);
@@ -143,8 +133,7 @@ function EditGoal({
     goalSaves.getShown,
   ).get(read.id);
   // The goal with the changes that are still being saved.
-  const goal: GoalNode =
-    shown?.progress === undefined ? read : { ...read, ...progressState(read, shown.progress) };
+  const goal = withShown(read, shown);
   // A sheet that was closed meanwhile speaks through the page.
   const tell = (message: string, action?: ToastAction) =>
     mounted.current ? say(message, action) : goalSaves.tell(message, action);
@@ -177,6 +166,7 @@ function EditGoal({
   const thisYear = Number(clock.today.slice(0, 4));
   const derived = detail.goals.some((item) => item.parent_goal_id === goal.id);
   const rule = derived ? null : currentRule(week.rules, goal.id, clock.today);
+  const action = goal.level === 'action';
   const parent = detail.goals.find((item) => item.id === goal.parent_goal_id);
   const place = goal.level === 'action' && parent ? parent.title : LEVEL_LABELS[goal.level];
 
@@ -225,7 +215,12 @@ function EditGoal({
   if (view === 'main') {
     const day = habitDays.get(goal.id);
     const done = shown?.done ?? (rule ? (day?.checked ?? false) : goal.progress_pct >= 100);
-    const item: Completable = { kind: rule ? 'habit' : 'goal', goal_id: goal.id, cell_id: cell.id };
+    const item: Completable = {
+      kind: rule ? 'habit' : 'goal',
+      goal_id: goal.id,
+      cell_id: cell.id,
+      progress_pct: read.progress_pct,
+    };
     return (
       <Sheet
         open
@@ -254,6 +249,7 @@ function EditGoal({
                   COPY.goal.due,
                   goal.target_date ? formatDay(goal.target_date, thisYear) : undefined,
                 )}
+                {action ? row('repeat', COPY.goal.repeat, repeatLabel(rule)) : null}
                 {row('more', COPY.goal.more)}
               </ul>
               {derived ? null : rule && !day?.scheduled ? (
@@ -302,8 +298,9 @@ function EditGoal({
                 COPY.goal.status,
                 goal.status === 'done' ? '완료' : goal.status === 'todo' ? '할 일' : '진행 중',
               )}
-          {row('period', COPY.goal.period, periodLabel(goal.period))}
-          {derived || goal.level === 'core'
+          {/* An action repeats; a period next to that would say the same twice. */}
+          {action ? null : row('period', COPY.goal.period, periodLabel(goal.period))}
+          {derived || action || goal.level === 'core'
             ? null
             : row('repeat', COPY.goal.repeat, repeatLabel(rule))}
           {row('color', COPY.goal.color)}
@@ -333,7 +330,7 @@ function EditGoal({
       open
       onClose={onClose}
       title={VIEW_TITLES[view]}
-      onBack={view === 'due' ? () => setView('main') : back}
+      onBack={view === 'due' || (view === 'repeat' && action) ? () => setView('main') : back}
     >
       {view === 'due' ? (
         <DueView context={context} onDone={() => setView('main')} />
@@ -346,7 +343,7 @@ function EditGoal({
       ) : view === 'period' ? (
         <PeriodView context={context} onDone={back} />
       ) : view === 'repeat' ? (
-        <RepeatView context={context} onDone={back} />
+        <RepeatView context={context} onDone={action ? () => setView('main') : back} />
       ) : view === 'color' ? (
         <ColorView context={context} onDone={back} />
       ) : view === 'history' ? (
@@ -405,13 +402,13 @@ function AddGoal({
             });
         }}
       >
-        <TextField
+        <TitleField
           label={LEVEL_LABELS[target.level]}
           placeholder={area ? COPY.goal.addAreaPlaceholder : COPY.goal.addPlaceholder}
           value={title}
           data-autofocus
           error={touched || tooLong ? problem : null}
-          onChange={(event) => setTitle(event.target.value)}
+          onChange={setTitle}
         />
         <Button type="submit" busy={busy}>
           {COPY.common.save}

@@ -4,7 +4,7 @@ import { COPY, TITLE_LIMITS, titleProblem, toAppError, type BoardsApi } from '@b
 import type { Board } from '@blueprint/shared-types';
 import { useEffect, useRef, useState } from 'react';
 import { RightIcon } from './icons';
-import { Button, ConfirmDialog, ErrorBanner, Sheet, TextField } from './ui';
+import { Button, ConfirmDialog, ErrorBanner, Sheet, TitleField } from './ui';
 
 type Mode = 'menu' | 'rename' | 'duplicate' | 'delete';
 
@@ -103,13 +103,13 @@ export function BoardMenu({
             );
           }}
         >
-          <TextField
+          <TitleField
             label={COPY.boardMenu.renameLabel}
             value={title}
             data-autofocus
             error={problem}
             maxLength={Math.max(TITLE_LIMITS.board, board.title.length) + 40}
-            onChange={(event) => setTitle(event.target.value)}
+            onChange={setTitle}
           />
           {error ? <ErrorBanner message={error} /> : null}
           <Button type="submit" busy={busy} disabled={problem !== null}>

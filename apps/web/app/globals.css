@@ -478,6 +478,14 @@ button {
   resize: vertical;
 }
 
+/* One line until the title needs more. */
+.title-input {
+  field-sizing: content;
+  padding: 15px 16px;
+  overflow: hidden;
+  resize: none;
+}
+
 .field-error {
   color: var(--bp-danger);
   font-size: 13px;

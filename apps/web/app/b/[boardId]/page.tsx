@@ -20,14 +20,14 @@ import { DotsIcon, LeftIcon } from '../../../components/icons';
 import {
   Button,
   ButtonLink,
-  ErrorBanner,
   Header,
   LoadingScreen,
+  LoadNotice,
   Message,
-  OfflineBanner,
   useToast,
 } from '../../../components/ui';
 import { usePlanApis, viewRegistry } from '../../../lib/boards';
+import { withShown } from '../../../lib/goal-saves';
 import { useLatestLoad } from '../../../lib/use-latest-load';
 
 interface Loaded {
@@ -85,7 +85,6 @@ function BoardScreen() {
     }
   }, [loaded]);
 
-  const open = useMemo(() => (loaded ? openBoard(loaded.detail, viewRegistry) : null), [loaded]);
   const habits = useMemo(
     () =>
       loaded
@@ -93,7 +92,12 @@ function BoardScreen() {
         : new Map(),
     [loaded],
   );
-  const { pending, toggle } = useCompletion(apis?.today ?? null, load, show, loaded?.today);
+  const { pending, shown, toggle } = useCompletion(apis?.today ?? null, load, show, loaded?.today);
+  const open = useMemo(() => {
+    if (!loaded) return null;
+    const goals = loaded.detail.goals.map((goal) => withShown(goal, shown.get(goal.id)));
+    return openBoard({ ...loaded.detail, goals }, viewRegistry);
+  }, [loaded, shown]);
 
   if (!ready || !apis) return <LoadingScreen />;
 
@@ -171,7 +175,11 @@ function BoardScreen() {
       show(COPY.toast.notToday);
       return;
     }
-    toggle({ kind: habit ? 'habit' : 'goal', goal_id: goalId, cell_id: cellId }, done);
+    const progress_pct = detail.goals.find((goal) => goal.id === goalId)?.progress_pct;
+    toggle(
+      { kind: habit ? 'habit' : 'goal', goal_id: goalId, cell_id: cellId, progress_pct },
+      done,
+    );
   }
 
   return (
@@ -195,8 +203,7 @@ function BoardScreen() {
           <DotsIcon />
         </button>
       </div>
-      <OfflineBanner />
-      {failed ? <ErrorBanner message={COPY.common.loadFailed} onRetry={() => void load()} /> : null}
+      <LoadNotice failed={failed} onRetry={load} />
       {board.is_archived ? <p className="caption">{COPY.board.archived}</p> : null}
 
       {open && View ? (
