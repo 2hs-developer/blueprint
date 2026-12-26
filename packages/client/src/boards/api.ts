@@ -102,7 +102,8 @@ export function createBoardsApi(client: SupabaseClient, source: ClientSource) {
       if (!board.data) return null;
       return {
         board: BoardSchema.parse(board.data),
-        views: BoardViewSchema.array().parse(views.data ?? []),
+        // A view this version does not know is left out: the board opens as 9칸 표.
+        views: (views.data ?? []).flatMap((row) => BoardViewSchema.safeParse(row).data ?? []),
         goals: GoalNodeSchema.array().parse(goals.data ?? []),
         cells: CellSchema.array().parse(cells.data ?? []),
       };

@@ -1,4 +1,4 @@
-import type { DraftFallbackReason } from '@blueprint/shared-types';
+import type { DraftFallbackReason, PlanFormat } from '@blueprint/shared-types';
 import { toAppError } from '../account/errors.js';
 import type { PlanDraft } from '../boards/draft.js';
 import { planFromInput, type PlanToCreate } from '../boards/model.js';
@@ -13,7 +13,14 @@ export type NewPlanState =
   | { step: 'input' }
   | { step: 'waiting'; slow: boolean; creating: boolean }
   | { step: 'failed'; reason: DraftFallbackReason; creating: boolean; createError: string | null }
-  | { step: 'preview'; plan: PlanToCreate; creating: boolean; createError: string | null }
+  | {
+      step: 'preview';
+      plan: PlanToCreate;
+      /** The format the draft is shown in, and the one its board will open in. */
+      format: PlanFormat;
+      creating: boolean;
+      createError: string | null;
+    }
   /** `drafted`: go to the home (first day); otherwise to the empty board. */
   | { step: 'created'; boardId: string; drafted: boolean };
 
@@ -24,7 +31,9 @@ export interface NewPlanFlow {
   start(text: string, year: number): void;
   /** Back to the input from waiting, failed or preview. Drops the draft. */
   backToInput(): void;
-  /** Creates the previewed board. */
+  /** Shows the same draft in another format. Asks for no new draft. */
+  chooseFormat(format: PlanFormat): void;
+  /** Creates the previewed board, opening in the chosen format. */
   accept(): void;
   /** Creates a board without a draft, while waiting or after a failure. */
   startBlank(): void;
@@ -38,7 +47,8 @@ export interface NewPlanFlow {
  */
 export function createNewPlanFlow(deps: {
   draft(text: string, year: number): Promise<PlanDraft>;
-  create(plan: PlanToCreate): Promise<string>;
+  /** `format` is given only for a previewed draft; without it, 9칸 표. */
+  create(plan: PlanToCreate, format?: PlanFormat): Promise<string>;
 }): NewPlanFlow {
   let state: NewPlanState = { step: 'input' };
   let input = { text: '', year: 0 };
@@ -62,11 +72,12 @@ export function createNewPlanFlow(deps: {
     plan: PlanToCreate,
     drafted: boolean,
     onError: (message: string) => NewPlanState,
+    format?: PlanFormat,
   ) {
     if (creating) return;
     creating = true;
     try {
-      const boardId = await deps.create(plan);
+      const boardId = await (format ? deps.create(plan, format) : deps.create(plan));
       // `creating` stays true: this flow is finished.
       set({ step: 'created', boardId, drafted });
     } catch (cause) {
@@ -101,7 +112,13 @@ export function createNewPlanFlow(deps: {
           stopTimer(slowTimer);
           set(
             result.ok
-              ? { step: 'preview', plan: result.plan, creating: false, createError: null }
+              ? {
+                  step: 'preview',
+                  plan: result.plan,
+                  format: 'mandalart',
+                  creating: false,
+                  createError: null,
+                }
               : { step: 'failed', reason: result.reason, creating: false, createError: null },
           );
         });
@@ -113,16 +130,22 @@ export function createNewPlanFlow(deps: {
       set({ step: 'input' });
     },
 
+    chooseFormat(format) {
+      // The board being created opens in the format that was on screen.
+      if (creating || state.step !== 'preview') return;
+      set({ ...state, format, createError: null });
+    },
+
     accept() {
       if (creating || state.step !== 'preview') return;
-      const { plan } = state;
-      set({ step: 'preview', plan, creating: true, createError: null });
-      void create(plan, true, (createError) => ({
-        step: 'preview',
+      const { plan, format } = state;
+      set({ step: 'preview', plan, format, creating: true, createError: null });
+      void create(
         plan,
-        creating: false,
-        createError,
-      }));
+        true,
+        (createError) => ({ step: 'preview', plan, format, creating: false, createError }),
+        format,
+      );
     },
 
     startBlank() {

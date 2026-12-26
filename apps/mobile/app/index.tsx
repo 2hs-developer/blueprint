@@ -203,7 +203,7 @@ function BoardCard({
       ) : null}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${board.title}, 만다라트, ${board.year}, ${achievement_pct}%`}
+        accessibilityLabel={`${board.title}, 9칸 표, ${board.year}, ${achievement_pct}%`}
         onPress={onOpen}
         style={({ pressed }) => [styles.cardBody, pressed ? styles.pressed : null]}
       >

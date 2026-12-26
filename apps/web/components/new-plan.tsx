@@ -11,13 +11,14 @@ import {
   newPlanBlocker,
   type NewPlanFlow,
 } from '@blueprint/client';
-import { MANDALART_SLOT_POSITIONS } from '@blueprint/shared-types';
+import type { PlanFormat } from '@blueprint/shared-types';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { PlanApis } from '../lib/boards';
 import { CloseIcon, LeftIcon } from './icons';
-import { LivePreview, ReadOnlyBoard } from './plan-preview';
+import { FormatPicker } from './plan-formats';
+import { LivePreview, PlanPreview } from './plan-preview';
 import { Button, ConfirmDialog, Message, useToast } from './ui';
 
 /**
@@ -34,7 +35,13 @@ export function NewPlan({ apis, nav }: { apis: PlanApis; nav?: ReactNode }) {
   const [flow] = useState<NewPlanFlow>(() =>
     createNewPlanFlow({
       draft: (input, year) => draftPlan(apis.client, input, year),
-      create: (plan) => createPlan(apis.boards, plan),
+      create: (plan, format) =>
+        createPlan(
+          format && format !== 'mandalart'
+            ? { ...apis.boards, createBoard: (input) => apis.formats.createBoard(input, format) }
+            : apis.boards,
+          plan,
+        ),
     }),
   );
   const state = useSyncExternalStore(flow.subscribe, flow.getState, flow.getState);
@@ -146,22 +153,20 @@ export function NewPlan({ apis, nav }: { apis: PlanApis; nav?: ReactNode }) {
   }
 
   if (state.step === 'preview') {
+    const choose = (format: PlanFormat) => {
+      flow.chooseFormat(format);
+      window.scrollTo(0, 0);
+    };
     return (
       <main className="screen is-plain">
         {back}
         <div className="lead">
           <h1 className="title">{state.plan.core_goal}</h1>
-          <p>{COPY.newPlan.previewHelp}</p>
+          <p>{COPY.newPlan.formatHelp}</p>
         </div>
-        <ReadOnlyBoard
-          core={COPY.newPlan.previewCore}
-          areas={(state.plan.sub_goals ?? []).map((area, index) => ({
-            position: MANDALART_SLOT_POSITIONS[index]!,
-            title: area.title,
-            actions: area.actions ?? [],
-          }))}
-        />
-        <div className="bottom">
+        <PlanPreview draft={state.plan} format={state.format} onChoose={choose} />
+        <div className="bottom is-sticky">
+          <FormatPicker value={state.format} disabled={state.creating} onChoose={choose} />
           <Button busy={state.creating} onClick={flow.accept}>
             {COPY.newPlan.accept}
           </Button>

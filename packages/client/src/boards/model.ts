@@ -1,5 +1,6 @@
 import {
   applyProgressInput,
+  mandalartProjector,
   placementsFromCells,
   resolveActiveView,
   type MandalartArea,
@@ -15,6 +16,7 @@ import type {
   GoalNode,
   GoalPeriod,
   GoalStatus,
+  PlanFormat,
   ProgressLog,
   ProgressSource,
 } from '@blueprint/shared-types';
@@ -168,27 +170,43 @@ export type BoardArea = MandalartArea<GoalNode>;
 
 export interface OpenBoard<TComponent> {
   renderer: ViewRenderer<TComponent>;
+  /** What the renderer's own projector made; its component knows the type. */
+  layout: unknown;
+  /**
+   * The 73 squares, in every format: the area screen, the summary and all
+   * writes work on them. The same object as `layout` for 9칸 표.
+   */
   projection: BoardProjection;
 }
 
 /**
- * Projects a board's Goal Graph through its active view. Returns null when
- * the view has no renderer yet. Switching views never touches the goals.
+ * Projects a board's Goal Graph through `format`, by default the view the board
+ * opens in. A view without a renderer here falls back to 9칸 표, so a board is
+ * never unreadable. Switching views never touches the goals.
  */
 export function openBoard<TComponent>(
   detail: BoardDetail,
   registry: RendererRegistry<TComponent>,
-  viewId?: string | null,
+  format?: PlanFormat,
 ): OpenBoard<TComponent> | null {
-  const view = resolveActiveView(detail.views, viewId);
-  const renderer = registry.get(view?.view_type ?? 'mandalart');
+  const wanted = format ?? resolveActiveView(detail.views)?.view_type ?? 'mandalart';
+  const renderer = registry.get(wanted) ?? registry.get('mandalart');
   if (!renderer) return null;
+  const view = resolveActiveView(
+    detail.views.filter((item) => item.view_type === renderer.viewType),
+  );
   const config = {
     ...renderer.projector.parseConfig(view?.config ?? {}),
     // In the database the square of a goal lives in `cells.position_index`.
     ...placementsFromCells(detail.cells),
   };
-  return { renderer, projection: renderer.projector.project(detail.goals, config) };
+  const layout: unknown = renderer.projector.project(detail.goals, config);
+  const projection = (
+    renderer.viewType === 'mandalart'
+      ? layout
+      : mandalartProjector.project(detail.goals, placementsFromCells(detail.cells))
+  ) as BoardProjection;
+  return { renderer, layout, projection };
 }
 
 /** The mandalart cell row of a goal: needed to address writes. */
