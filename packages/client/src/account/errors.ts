@@ -9,6 +9,9 @@ export type AppErrorCode =
   | 'email_not_allowed'
   | 'session_expired'
   | 'too_many_tokens'
+  | 'too_many_boards'
+  | 'too_many_reminders'
+  | 'limit_reached'
   | 'not_found'
   | 'invalid_input'
   | 'unknown';
@@ -24,6 +27,9 @@ export const ERROR_MESSAGES: Record<AppErrorCode, string> = {
   email_not_allowed: '지금은 이 주소로 메일을 보낼 수 없어요. 다른 주소로 시도해 주세요.',
   session_expired: '로그인이 만료됐어요. 다시 로그인해 주세요.',
   too_many_tokens: '토큰은 10개까지 만들 수 있어요. 안 쓰는 토큰을 지우고 다시 시도해 주세요.',
+  too_many_boards: '보드는 50개까지 만들 수 있어요. 안 쓰는 보드를 지우고 다시 시도해 주세요.',
+  too_many_reminders: '리마인드가 너무 많이 쌓였어요. 지난 리마인드를 정리하고 다시 시도해 주세요.',
+  limit_reached: '더 만들 수 없어요. 안 쓰는 것을 지우고 다시 시도해 주세요.',
   not_found: '찾을 수 없어요. 이미 지워졌을 수 있어요.',
   invalid_input: '입력한 내용을 다시 확인해 주세요.',
   unknown: '문제가 생겼어요. 잠시 뒤에 다시 시도해 주세요.',
@@ -77,6 +83,10 @@ export function toAppError(error: unknown): AppError {
     return new AppError('rate_limited');
   }
   if (/too_many_tokens/.test(text)) return new AppError('too_many_tokens');
+  if (/too_many_boards/.test(text)) return new AppError('too_many_boards');
+  if (/too_many_reminders/.test(text)) return new AppError('too_many_reminders');
+  if (/too_many_(views|relations)|config_too_large/.test(text))
+    return new AppError('limit_reached');
   if (/(board|cell|parent)_not_found/.test(text)) return new AppError('not_found');
   if (
     /invalid_(fields|position|parent|level|period|progress|status)|title_(required|too_long)|core_goal_required|derived_progress_locked|progress_required/.test(

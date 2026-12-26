@@ -49,11 +49,7 @@ pnpm --filter @blueprint/mcp-server start
 
 테스트는 내장 PostgreSQL에 실제 마이그레이션과 시드를 올리고, MCP 클라이언트로 `initialize` → `tools/list` → 도구 호출까지 한다(Docker 불필요).
 
-테스트용 토큰(로컬 확인용, 사용자 ID는 Supabase 대시보드 Authentication에서 확인):
-
-```powershell
-pnpm --filter @blueprint/mcp-server token <user-id>
-```
+토큰은 웹 설정 화면(AI 연결)에서 만든다. 만든 직후 한 번만 보인다.
 
 호출 예시(토큰은 본인 것으로 바꾼다):
 

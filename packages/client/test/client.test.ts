@@ -185,6 +185,17 @@ describe('errors and formatting', () => {
       [new TypeError('Failed to fetch'), 'offline'],
       [{ name: 'AuthRetryableFetchError', message: '' }, 'offline'],
       [{ message: 'too_many_tokens: at most 10 tokens' }, 'too_many_tokens'],
+      [
+        { message: 'too_many_boards: delete a board before making a new one (limit 50)' },
+        'too_many_boards',
+      ],
+      [
+        { message: 'too_many_reminders: at most 100 reminders can be waiting' },
+        'too_many_reminders',
+      ],
+      [{ message: 'too_many_views: at most 20 views per board' }, 'limit_reached'],
+      [{ message: 'too_many_relations: at most 200 links' }, 'limit_reached'],
+      [{ message: 'config_too_large: a view config may be at most 16 kB' }, 'limit_reached'],
       [{ message: 'JWT expired', status: 401 }, 'session_expired'],
       [{ message: 'duplicate key value violates unique constraint "x"' }, 'unknown'],
       [null, 'unknown'],

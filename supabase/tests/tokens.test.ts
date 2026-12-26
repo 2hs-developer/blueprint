@@ -51,7 +51,7 @@ describe('MCP tokens', () => {
   it('mcp_authenticate finds the owner by hash and records the use', async () => {
     const issued = await one<{ r: { id: string; token: string } }>(
       db,
-      `select public.mcp_issue_token($1, 'script') as r`,
+      `select app.issue_mcp_token($1, 'script', array['read', 'write']) as r`,
       [OTHER_USER],
     );
     const found = await one<{ r: Record<string, unknown> | null }>(
@@ -77,7 +77,6 @@ describe('MCP tokens', () => {
   it('only the server may call the mcp_* functions', async () => {
     const calls = [
       `select public.mcp_authenticate('x')`,
-      `select public.mcp_issue_token('${DEMO_USER}', 'x')`,
       `select public.mcp_list_boards('${DEMO_USER}')`,
       `select public.mcp_get_board('${DEMO_USER}', '${DEMO_USER}')`,
       `select public.mcp_create_board('${DEMO_USER}', 't', 2027, 'c')`,
