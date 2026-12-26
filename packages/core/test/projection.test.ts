@@ -185,13 +185,13 @@ describe('views never move goal data', () => {
     expect(() => setDefaultView(first, 'missing')).toThrow(/unknown view/);
   });
 
-  it('registers mandalart as View #1 and lists the others as not implemented', () => {
+  it('registers the three formats and lists the others as not implemented', () => {
     const registry = createDefaultViewRegistry();
-    expect(registry.implemented()).toEqual(['mandalart']);
+    expect(registry.implemented()).toEqual(['mandalart', 'task_list', 'mindmap']);
     expect(registry.catalog()).toEqual(
       ViewTypeSchema.options.map((viewType) => ({
         viewType,
-        implemented: viewType === 'mandalart',
+        implemented: ['mandalart', 'task_list', 'mindmap'].includes(viewType),
       })),
     );
     expect(() => registry.register(mandalartProjector)).toThrow(/already registered/);

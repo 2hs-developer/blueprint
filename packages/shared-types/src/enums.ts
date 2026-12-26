@@ -29,8 +29,16 @@ export const ViewTypeSchema = z.enum([
   'eisenhower',
   'routine_table',
   'mindmap',
+  'task_list',
 ]);
 export type ViewType = z.infer<typeof ViewTypeSchema>;
+
+/**
+ * The views a user can choose today, in the order they are offered (D-48).
+ * The database accepts the same three in `set_default_view`.
+ */
+export const PlanFormatSchema = ViewTypeSchema.extract(['mandalart', 'task_list', 'mindmap']);
+export type PlanFormat = z.infer<typeof PlanFormatSchema>;
 
 export const ProgressSourceSchema = z.enum(['app', 'web', 'widget', 'mcp']);
 export type ProgressSource = z.infer<typeof ProgressSourceSchema>;

@@ -4,6 +4,8 @@ export * from './mandalart/projection.js';
 export * from './progress/rules.js';
 export * from './progress/logs.js';
 export * from './views/registry.js';
+export * from './views/outline.js';
+export * from './views/draft.js';
 export * from './progress/focus.js';
 export * from './habits/dates.js';
 export * from './habits/rules.js';
