@@ -12,7 +12,7 @@ const widgets = createWidgetsApi(sources, reminders, createQuickActions(client, 
 
 ## 알림: 휴대폰이 직접 예약한다
 
-서버 발송(푸시)은 쓰지 않는다. 유료 서비스나 외부 계정이 필요 없고, 앱이 꺼져 있어도 울린다. 구현할 때 `expo-notifications`의 로컬 알림을 추가해야 한다(아직 추가하지 않음).
+서버 발송(푸시)은 쓰지 않는다. 유료 서비스나 외부 계정이 필요 없고, 앱이 꺼져 있어도 울린다. 앱의 구현은 `apps/mobile/src/reminders`에 있다(`expo-notifications`의 로컬 알림).
 
 1. 사용자가 리마인드를 켤 때만 이유를 한 줄로 알리고 알림 권한을 요청한다. 허용하면 `updateSettings({ reminders_enabled: true })`.
 2. 다음 때마다 계획을 새로 만든다: 앱을 열 때, 목표 · 진행률 · 습관 · 리마인드 · 설정을 바꾼 뒤, 시간대가 바뀐 뒤.

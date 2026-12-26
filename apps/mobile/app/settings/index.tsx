@@ -32,6 +32,7 @@ import {
   SheetContent,
   useToast,
 } from '../../src/screen';
+import { ReminderSettingsSection, useReminderSheets } from '../../src/reminders/settings';
 import {
   AppButton,
   Badge,
@@ -62,6 +63,8 @@ export default function SettingsScreen() {
   const router = useRouter();
   const { toast, show } = useToast();
   const { api, colors } = account;
+
+  const reminders = useReminderSheets(show);
 
   const [tokens, setTokens] = useState<McpTokenSummary[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
@@ -298,6 +301,7 @@ export default function SettingsScreen() {
             onConfirm={() => void signOut()}
             onClose={() => setConfirm(null)}
           />
+          {reminders.sheets}
           {toast}
         </>
       }
@@ -347,6 +351,8 @@ export default function SettingsScreen() {
           onChange={(mode) => void changeTheme(mode)}
         />
       </View>
+
+      <ReminderSettingsSection sheets={reminders} />
 
       <View style={layout.gapMd}>
         <SectionTitle>AI 연결</SectionTitle>
