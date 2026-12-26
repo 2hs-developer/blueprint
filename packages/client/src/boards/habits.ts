@@ -11,6 +11,7 @@ import {
 } from '@blueprint/shared-types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError, toAppError } from '../account/errors.js';
+import { changeIdArg, type ChangeOptions } from '../change-id.js';
 import type { ClientSource } from './api.js';
 
 /** One week of a board's habits: what a routine table or a week row needs. */
@@ -49,12 +50,13 @@ export function createHabitsApi(client: SupabaseClient, source: ClientSource) {
     return GoalNodeSchema.parse(data);
   }
 
-  const setCheck = (goalId: string, date: string, checked: boolean) =>
+  const setCheck = (goalId: string, date: string, checked: boolean, options: ChangeOptions) =>
     rpc('set_habit_check', {
       p_goal_id: goalId,
       p_date: localDate(date),
       p_checked: checked,
       p_source: source,
+      ...changeIdArg(options),
     });
 
   return {
@@ -85,12 +87,12 @@ export function createHabitsApi(client: SupabaseClient, source: ClientSource) {
     },
 
     /** Marks a date done. Doing it twice is the same as once. */
-    check(goalId: string, date: string): Promise<GoalNode> {
-      return setCheck(goalId, date, true);
+    check(goalId: string, date: string, options: ChangeOptions = {}): Promise<GoalNode> {
+      return setCheck(goalId, date, true, options);
     },
 
-    uncheck(goalId: string, date: string): Promise<GoalNode> {
-      return setCheck(goalId, date, false);
+    uncheck(goalId: string, date: string, options: ChangeOptions = {}): Promise<GoalNode> {
+      return setCheck(goalId, date, false, options);
     },
 
     /** Rules and checks of a board for the Monday-Sunday week that holds `date`. */

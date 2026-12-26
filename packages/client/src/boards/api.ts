@@ -17,6 +17,7 @@ import {
 } from '@blueprint/shared-types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError, toAppError } from '../account/errors.js';
+import { changeIdArg, type ChangeOptions } from '../change-id.js';
 
 /** A board as the home list shows it. */
 export interface BoardSummary {
@@ -108,13 +109,17 @@ export function createBoardsApi(client: SupabaseClient, source: ClientSource) {
       };
     },
 
-    /** Creates a board with its core goal. Returns the new board id. */
-    createBoard(input: NewBoardInput): Promise<string> {
+    /**
+     * Creates a board with its core goal. Returns the new board id; with the
+     * change id of a board already made, that board's id.
+     */
+    createBoard(input: NewBoardInput, options: ChangeOptions = {}): Promise<string> {
       return rpc<string>('create_board', {
         p_title: input.title,
         p_year: input.year,
         p_core_goal: input.core_goal,
         p_sub_goals: input.sub_goals ?? [],
+        ...changeIdArg(options),
       });
     },
 
@@ -178,8 +183,12 @@ export function createBoardsApi(client: SupabaseClient, source: ClientSource) {
     async saveProgress(
       cellId: string,
       change: ProgressChangeInput,
-      /** `undo`: the change takes an earlier one back; it is logged as an undo. */
-      options: { undo?: boolean } = {},
+      /**
+       * `undo`: the change takes an earlier one back; it is logged as an undo.
+       * `expectedPct`: refuse with `progress_changed` when the goal is not at
+       * this percentage any more.
+       */
+      options: ChangeOptions & { undo?: boolean; expectedPct?: number } = {},
     ): Promise<Cell> {
       return CellSchema.parse(
         await rpc('update_progress', {
@@ -189,6 +198,8 @@ export function createBoardsApi(client: SupabaseClient, source: ClientSource) {
           p_note: change.note?.trim() || null,
           p_source: source,
           ...(options.undo ? { p_is_undo: true } : {}),
+          ...changeIdArg(options),
+          ...(options.expectedPct === undefined ? {} : { p_expected_pct: options.expectedPct }),
         }),
       );
     },

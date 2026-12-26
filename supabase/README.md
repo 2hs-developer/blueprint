@@ -13,6 +13,7 @@
 | `migrations/20261226000100_habits.sql` | 습관·루틴(이슈 #10): 반복 규칙 표 `goal_repeat_rules`, 날짜별 체크 표 `habit_checks`, 함수 `set_goal_repeat` · `set_habit_check`. 습관 목표의 진행률은 체크로 계산해 저장하고 `update_progress`로는 바꿀 수 없다 |
 | `migrations/20261226000400_integration.sql` | 통합 보완: 되돌리기 표시(`progress_logs.is_undo`), 진행률 변경 한도(계정당 1시간 600건), 습관 보호 규칙(아직 오지 않은 날 체크 불가 · 기간 최대 5년 · 보드 기간을 바꾸면 다시 계산), 보드 복사 시 반복 규칙 복사, 회원탈퇴에 습관 표 포함, 홈 화면용 읽기 함수 `goal_last_progress_logs` |
 | `migrations/20261226000500_plan_formats.sql` | 계획표 세 가지(D-48): `board_views.view_type`에 `task_list` 추가, 기본 보기를 바꾸는 `set_default_view`, `create_board`에 선택 입력 `p_view_type` 추가. `board_views`만 쓰고 목표 · 칸 · 기록은 건드리지 않는다 |
+| `migrations/20261226000700_apply_once.sql` | 응답이 사라져 다시 보낸 쓰기를 한 번만 적용한다(이슈 #9): 비공개 표 `app.applied_changes`, `update_progress` · `set_habit_check` · `create_board`에 선택 입력 `p_change_id`, `update_progress`에 `p_expected_pct` |
 | `functions/generate-board-draft/` | AI 보드 초안 Edge Function. 로직은 `functions/_shared/`(프롬프트 · 응답 검증 · 제공자 어댑터 · 요청 처리)에 있고 `tests/draft.test.ts`가 검증한다 |
 | `tests/` | 내장 PostgreSQL(PGlite)로 마이그레이션·시드·RLS·쓰기 함수를 검증하는 테스트 |
 
@@ -48,14 +49,14 @@ supabase db reset
 
 | 함수 | 하는 일 |
 | --- | --- |
-| `create_board(p_title, p_year, p_core_goal, p_sub_goals, p_view_type)` | 보드 + 만다라트 View + 핵심 목표, 선택으로 세부 목표(최대 8)와 실행 계획(각 최대 8). `p_view_type`(`mandalart` · `task_list` · `mindmap`)을 주면 그 보기를 기본으로 저장하고, 생략하면 만다라트다. MCP의 `create_board`에는 이 입력이 없다 |
+| `create_board(p_title, p_year, p_core_goal, p_sub_goals, p_view_type, p_change_id)` | 보드 + 만다라트 View + 핵심 목표, 선택으로 세부 목표(최대 8)와 실행 계획(각 최대 8). `p_view_type`(`mandalart` · `task_list` · `mindmap`)을 주면 그 보기를 기본으로 저장하고, 생략하면 만다라트다. MCP의 `create_board`에는 이 입력이 없다 |
 | `set_default_view(p_board_id, p_view_type)` | 보드의 기본 보기를 바꾸고 그 `board_views` 행을 돌려준다. 해당 종류의 행이 없으면 만들고 있으면 다시 쓴다. 여러 번 불러도 결과가 같고, 보관한 보드도 바꿀 수 있다. 화면이 없는 종류는 `unsupported_view`, View 20개를 넘으면 `too_many_views`로 거부한다 |
 | `upsert_cell(p_board_id, p_fields, p_cell_id \| p_level, p_parent_id, p_position_index)` | 칸 하나를 만들거나 고친다(`title` · `memo` · `target_date` · `color`) |
-| `update_progress(p_cell_id, p_progress_pct, p_status, p_note, p_source, p_is_undo)` | 하위 목표가 없는 목표의 진행률·상태 직접 입력. `p_is_undo`(기본 `false`)를 `true`로 주면 기록에 "되돌리기"로 표시된다. 습관 목표는 거부한다(`habit_progress_locked`) |
+| `update_progress(p_cell_id, p_progress_pct, p_status, p_note, p_source, p_is_undo, p_change_id, p_expected_pct)` | 하위 목표가 없는 목표의 진행률·상태 직접 입력. `p_is_undo`(기본 `false`)를 `true`로 주면 기록에 "되돌리기"로 표시된다. 습관 목표는 거부한다(`habit_progress_locked`). `p_expected_pct`를 주면 지금 진행률이 그 값일 때만 저장하고, 다르면 `progress_conflict`로 거부한다 |
 | `delete_cell(p_cell_id)` | 칸을 비운다(그 아래 목표도 함께 삭제). 핵심 목표는 지울 수 없다 |
 | `duplicate_board(p_board_id, p_title, p_year, p_reset_progress)` | 목표·관계·View·칸을 새 보드로 복사. 진행 기록은 복사하지 않는다. 습관은 복사한 날 적용 중인 반복 규칙 하나만 복사하고(시작일은 복사한 날과 새 계획의 첫날 중 늦은 쪽, 서버 UTC 날짜 기준), 체크는 복사하지 않으므로 0%에서 시작한다 |
 | `set_goal_repeat(p_goal_id, p_rule, p_effective_from, p_source)` | 목표를 습관으로 만들거나(반복 규칙) 해제한다. 규칙 시작일부터 계획 끝까지가 5년을 넘으면 거부한다(`habit_span_too_long`) |
-| `set_habit_check(p_goal_id, p_date, p_checked, p_source)` | 습관의 하루를 체크하거나 해제한다. 지구 어디에서도 아직 시작하지 않은 날(UTC+14 기준 오늘보다 뒤)은 체크할 수 없다(`invalid_date`) |
+| `set_habit_check(p_goal_id, p_date, p_checked, p_source, p_change_id)` | 습관의 하루를 체크하거나 해제한다. 지구 어디에서도 아직 시작하지 않은 날(UTC+14 기준 오늘보다 뒤)은 체크할 수 없다(`invalid_date`) |
 | `goal_last_progress_logs(p_board_id, p_before)` | 읽기 전용. 목표마다 `p_before` 이전의 마지막 변화 기록 한 줄(되돌리기 · 메모만 남긴 기록 · 체크 해제는 제외). 호출한 사람의 권한(RLS)으로 실행된다 |
 
 **한도와 보호 규칙** (`20261226000400`)
@@ -64,6 +65,33 @@ supabase db reset
 - 보드의 연도나 기간(`year` · `period_start` · `period_end`)을 바꾸면 그 보드의 습관 진행률을 다시 계산한다. 바꾼 결과 습관 기간이 5년을 넘게 되면 보드 수정 자체가 `habit_span_too_long`으로 거부된다.
 - MCP 도구 7개의 이름과 입력은 그대로다. `mcp_update_progress`는 되돌리기 표시를 쓰지 않는다.
 - `seed.sql`은 2027년 1월 날짜의 예시 체크를 넣기 위해 "아직 오지 않은 날" 검사를 잠깐 끈다. 로컬 전용이다.
+
+### 한 번만 적용 (`20261226000700`)
+
+`p_change_id`(uuid)를 주면 같은 사용자의 같은 id는 한 번만 적용된다. 응답을 받지 못했으면 **같은 id로 같은 요청을 그대로** 다시 보낸다.
+
+- **반복하면** 아무것도 쓰지 않고 처음 결과를 돌려준다. `create_board`는 처음 만든 보드의 id(그 뒤에 지웠어도 같은 id), 나머지는 지금 행에 처음 결과의 진행률 · 상태 · 시각을 넣은 것이다. 그사이 목표를 지웠으면 `cell_not_found` · `goal_not_found`다.
+- **같은 id로 다른 요청**을 보내면 `change_id_reused`로 거부한다. `p_expected_pct`는 요청 내용이 아니라 조건이라서 비교하지 않는다. `progress_conflict`로 거부된 변경은 다시 읽고 같은 id로 보내면 된다.
+- 거부된 쓰기는 기록을 남기지 않는다. 기록은 쓰기와 같은 트랜잭션에 들어간다.
+- **기간**: 적어도 30일. 예약 작업 없이, 새 기록이 생길 때마다 30일이 지난 기록을 20개까지(누구 것이든) 지운다. 30일이 지나 다시 보내면 새 요청으로 처리될 수 있다.
+- 기록에는 요청의 해시와 결과 값만 있고 제목 · 메모는 없다. 표는 비공개 스키마에 있어 어떤 API 역할도 읽지 못하고, id는 사용자별로 따로 센다. 계정당 1시간 600건을 넘으면 `too_many_progress_updates`다.
+- 새 입력이 없는 호출은 전과 똑같이 동작하고 기록도 남기지 않는다. MCP 도구와 `mcp_*` 함수는 바뀌지 않았으므로 **AI가 같은 도구를 두 번 부르면 두 번 적용된다**.
+- **배포 순서**: 마이그레이션을 먼저 올리고 그다음 웹 · 앱을 배포한다. 새 웹 · 앱은 `p_change_id`를 보내므로 마이그레이션이 없으면 새 계획 만들기가 실패한다. 이미 배포된 웹과 MCP 서버는 마이그레이션 뒤에도 그대로 동작한다.
+
+**동시 호출 확인(직접 해야 함).** 테스트용 PostgreSQL(PGlite)은 연결이 하나라 "동시에 온 두 호출"은 자동 테스트가 확인하지 못한다. 테스트 데이터만 있는 DB에 `psql` 창 두 개를 열고 확인한다. `<사용자>`는 테스트 계정의 id다.
+
+```sql
+-- 창 A
+begin;
+select set_config('request.jwt.claim.sub', '<사용자>', true);
+select public.create_board('동시 확인', 2027, '핵심', p_change_id => '33333333-3333-4333-8333-333333333333');
+-- 아직 commit 하지 않는다. 창 B에서 위 세 줄을 똑같이 실행하면 기다려야 한다.
+commit;
+-- 창 B가 풀리면서 A와 같은 id를 돌려준다. B도 commit 한 뒤 보드 수를 센다: 1이어야 한다.
+select count(*) from public.boards where title = '동시 확인';
+```
+
+확인용 보드를 지우고 새 id로 한 번 더 하되, 이번에는 창 A에서 `commit` 대신 `rollback`을 한다. B가 보드를 만들어 역시 1이어야 한다. 끝나면 확인용 보드를 지운다.
 
 구현은 비공개 스키마 `app`에 있고(`app.create_board(p_user_id, ...)` 등), `public`의 함수는 로그인한 사용자(`auth.uid()`)로 그것을 부른다. MCP 서버(#3)는 토큰 주인의 `user_id`로 `app.*`를 쓴다.
 
@@ -139,6 +167,7 @@ pnpm exec supabase functions deploy generate-board-draft
 | `mcp_tokens` | 본인 AI 연결 토큰 전부(연결한 AI가 즉시 끊김) | ② `user_id` |
 | `entitlements` | 본인 이용 권한 기록 전부 | ② `user_id` |
 | `ai_draft_requests` | 본인 AI 초안 요청 기록 전부 | ② `user_id` |
+| `app.applied_changes` | 본인 변경 id 기록 전부 | ② `user_id` |
 | `profiles` | 본인 프로필(온보딩 답 · 테마) | ② `user_id` |
 | `auth.users` | 로그인 계정(이메일 · 비밀번호 해시 · 이름 · 동의 시각)과 로그인 세션 | ③ 함수가 Auth 관리 API로 삭제 |
 
@@ -147,4 +176,4 @@ pnpm exec supabase functions deploy generate-board-draft
 - **권한.** `account_delete_data` · `account_export_paths`는 `service_role`만 실행할 수 있다. 로그인한 사용자나 방문자가 직접 부르면 거부된다. service role key는 함수 안에서만 쓴다.
 - **새 표를 추가할 때.** `tests/helpers.ts`의 `ALL_TABLES`에 넣으면 `tests/account-deletion.test.ts`가 실패한다. `account_delete_data`에 삭제를 추가하고(새 마이그레이션), 테스트의 예시 데이터에도 행을 넣는다.
 - **하지 않는 것.** 구독 해지(결제 연동 이후), 삭제 전 내보내기(#6), Supabase가 보관하는 백업 · 로그에서의 삭제.
-- **배포(아직 하지 않음).** `shared-types` 빌드 → `pnpm exec supabase db push --linked` → `pnpm exec supabase functions deploy delete-account`. 새 비밀값은 필요 없다. `db push`는 `20261226000000`부터 `20261226000400`까지를 함께 올려야 한다: 습관 표를 지우는 삭제 함수는 `000400`에 있다.
+- **배포(아직 하지 않음).** `shared-types` 빌드 → `pnpm exec supabase db push --linked` → `pnpm exec supabase functions deploy delete-account`. 새 비밀값은 필요 없다. `db push`는 `20261226000000`부터 `20261226000700`까지를 함께 올려야 한다: 습관 표와 변경 id 기록까지 지우는 삭제 함수는 `000700`에 있다.

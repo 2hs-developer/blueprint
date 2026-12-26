@@ -22,7 +22,7 @@ export type OfflineLock = <T>(name: string, task: () => Promise<T>) => Promise<T
 
 export const OFFLINE_KEY_PREFIX = 'blueprint.offline.';
 /** Raise when the stored shape changes; older data is then dropped, never shown. */
-export const OFFLINE_DATA_VERSION = 1;
+export const OFFLINE_DATA_VERSION = 2;
 /** Characters of cached plans kept per device (localStorage allows about 5 million). */
 export const OFFLINE_MAX_CHARS = 2_000_000;
 

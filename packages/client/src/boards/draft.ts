@@ -1,5 +1,7 @@
 import { GenerateBoardDraftResultSchema, type DraftFallbackReason } from '@blueprint/shared-types';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { AppError } from '../account/errors.js';
+import { newChangeId } from '../change-id.js';
 import type { BoardsApi } from './api.js';
 import { startTimer, stopTimer } from '../timers.js';
 import { TITLE_LIMITS, planFromInput, type PlanToCreate } from './model.js';
@@ -75,27 +77,44 @@ export async function draftPlan(
   }
 }
 
-/** Step 2: creates the board, drafted or blank. Returns its id. */
+/**
+ * Step 2: creates the board, drafted or blank. Returns its id.
+ *
+ * Throws `plan_text_not_saved` when the board was made but the memo with the
+ * person's own words was not saved. Whatever it throws, call it again with
+ * the same plan: thanks to `change_id` that finds the board already made
+ * instead of making another.
+ */
 export async function createPlan(api: BoardsApi, plan: PlanToCreate): Promise<string> {
-  const { memo, ...input } = plan;
-  const boardId = await api.createBoard(input);
+  const { memo, change_id, ...input } = plan;
+  const boardId = await api.createBoard(input, { changeId: change_id });
   if (memo) {
     try {
       const detail = await api.getBoard(boardId);
       const core = detail?.cells.find((cell) => cell.level === 'core');
-      if (core) await api.saveGoal(boardId, core.id, { memo });
+      if (!core) throw new AppError('not_found');
+      // Not over a memo saved by an earlier try, which may have been edited.
+      if (!core.memo) await api.saveGoal(boardId, core.id, { memo });
     } catch {
-      // The board exists; failing here would make the user create it twice.
+      throw new AppError('plan_text_not_saved');
     }
   }
   return boardId;
 }
 
+/** What `startPlan` was making when it failed, per data access object. */
+const unfinished = new WeakMap<
+  BoardsApi,
+  { text: string; year: number; plan: PlanToCreate; draft: PlanDraft }
+>();
+
 /**
- * Both steps in one go, without a preview. The board is always created; when
- * the draft fails for any reason it starts with the user's text as the core
- * goal and empty squares (REQ-03). Screens with a preview use
- * `createNewPlanFlow` instead.
+ * Both steps in one go, without a preview. When the draft fails for any
+ * reason the board starts with the user's text as the core goal and empty
+ * squares (REQ-03). Screens with a preview use `createNewPlanFlow` instead.
+ *
+ * Throws like `createPlan`. Calling it again with the same text and year goes
+ * on with the plan it had, without asking for another draft.
  */
 export async function startPlan(
   client: SupabaseClient,
@@ -103,8 +122,16 @@ export async function startPlan(
   text: string,
   year: number,
 ): Promise<StartedPlan> {
-  const draft = await draftPlan(client, text, year);
-  if (draft.ok) return { boardId: await createPlan(api, draft.plan), drafted: true };
-  const boardId = await createPlan(api, planFromInput(text, year));
-  return { boardId, drafted: false, reason: draft.reason };
+  let work = unfinished.get(api);
+  if (work?.text !== text || work.year !== year) {
+    const draft = await draftPlan(client, text, year);
+    const plan = draft.ok ? draft.plan : planFromInput(text, year);
+    work = { text, year, draft, plan: { ...plan, change_id: newChangeId() } };
+    unfinished.set(api, work);
+  }
+  const boardId = await createPlan(api, work.plan);
+  unfinished.delete(api);
+  return work.draft.ok
+    ? { boardId, drafted: true }
+    : { boardId, drafted: false, reason: work.draft.reason };
 }

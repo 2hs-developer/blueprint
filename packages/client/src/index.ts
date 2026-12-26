@@ -3,6 +3,7 @@ export * from './copy.js';
 export * from './validation.js';
 export * from './format.js';
 export * from './connect.js';
+export { newChangeId, type ChangeOptions } from './change-id.js';
 export * from './example-board.js';
 export * from './flows/steps.js';
 export * from './flows/onboarding.js';

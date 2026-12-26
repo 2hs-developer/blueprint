@@ -6,6 +6,7 @@ import {
 } from '@blueprint/shared-types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError, toAppError } from '../account/errors.js';
+import { changeIdArg, type ChangeOptions } from '../change-id.js';
 import type { NewBoardInput } from './api.js';
 
 const UNSUPPORTED = '아직 쓸 수 없는 계획표예요. 다른 계획표를 골라 주세요.';
@@ -38,7 +39,11 @@ export function createPlanFormatsApi(client: SupabaseClient) {
 
   return {
     /** Creates a board that opens in `format`. Returns the new board id. */
-    async createBoard(input: NewBoardInput, format: PlanFormat = 'mandalart'): Promise<string> {
+    async createBoard(
+      input: NewBoardInput,
+      format: PlanFormat = 'mandalart',
+      options: ChangeOptions = {},
+    ): Promise<string> {
       return (await rpc('create_board', {
         p_title: input.title,
         p_year: input.year,
@@ -46,6 +51,7 @@ export function createPlanFormatsApi(client: SupabaseClient) {
         p_sub_goals: input.sub_goals ?? [],
         // The server's own default is left out, so this works before it knows formats.
         ...(supported(format) === 'mandalart' ? {} : { p_view_type: format }),
+        ...changeIdArg(options),
       })) as string;
     },
 

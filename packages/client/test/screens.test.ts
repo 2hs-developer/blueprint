@@ -24,6 +24,7 @@ import {
   repeatLabel,
   repeatNotice,
   ruleFromForm,
+  startPlan,
   stepProgress,
   type BoardsApi,
   type BoardSummary,
@@ -87,7 +88,7 @@ describe('new plan flow', () => {
     flow.backToInput();
     expect(flow.getState().step).toBe('created');
     expect(create).toHaveBeenCalledTimes(1);
-    expect(create).toHaveBeenCalledWith(planFromInput(TEXT, 2027));
+    expect(create).toHaveBeenCalledWith(expect.objectContaining(planFromInput(TEXT, 2027)));
   });
 
   it('drops the draft of a cancelled request', async () => {
@@ -153,14 +154,108 @@ describe('drafting and creating a plan', () => {
     });
   });
 
-  it('saves the memo on the core goal, and a failing memo does not fail the board', async () => {
-    const saveGoal = vi.fn().mockRejectedValue(new Error('down'));
+  it('saves the memo on the core goal', async () => {
+    const saveGoal = vi.fn().mockResolvedValue({});
     const createBoard = vi.fn().mockResolvedValue(uuid(1));
     const getBoard = vi.fn().mockResolvedValue({ cells: [{ id: uuid(5), level: 'core' }] });
     const api = { createBoard, getBoard, saveGoal } as unknown as BoardsApi;
     expect(await createPlan(api, { ...PLAN, memo: '메모' })).toBe(uuid(1));
     expect(createBoard.mock.calls[0]![0]).not.toHaveProperty('memo');
     expect(saveGoal).toHaveBeenCalledWith(uuid(1), uuid(5), { memo: '메모' });
+  });
+
+  /** Boards as the server keeps them: one per change id. */
+  function boardServer() {
+    const boards = new Map<string, { id: string; memo: string | null }>();
+    const faults: ('lose_reply' | 'memo_fails')[] = [];
+    const api = {
+      createBoard: async (_input: unknown, options: { changeId?: string } = {}) => {
+        const key = options.changeId ?? `none-${boards.size}`;
+        const board = boards.get(key) ?? { id: uuid(boards.size + 1), memo: null };
+        boards.set(key, board);
+        if (faults[0] === 'lose_reply') {
+          faults.shift();
+          throw new AppError('offline');
+        }
+        return board.id;
+      },
+      getBoard: async (id: string) => {
+        const board = [...boards.values()].find((item) => item.id === id);
+        return board && { cells: [{ id, level: 'core', memo: board.memo }] };
+      },
+      saveGoal: async (id: string, _cell: string, fields: { memo: string }) => {
+        if (faults[0] === 'memo_fails') {
+          faults.shift();
+          throw new AppError('offline');
+        }
+        [...boards.values()].find((item) => item.id === id)!.memo = fields.memo;
+      },
+    } as unknown as BoardsApi;
+    return { api, boards, faults };
+  }
+  const LONG =
+    '올해는 건강을 챙기면서 이직도 하고 책도 많이 읽고 가족과 시간도 더 보내고 싶어요. '.repeat(2);
+  const settled = (flow: ReturnType<typeof createNewPlanFlow>) =>
+    vi.waitFor(() => {
+      const state = flow.getState();
+      if (state.step === 'waiting' || ('creating' in state && state.creating)) throw new Error();
+      return state;
+    });
+
+  it('pressing again after a lost reply opens the board already made', async () => {
+    for (const result of [
+      { ok: true, plan: PLAN },
+      { ok: false, reason: 'provider_error' },
+    ] satisfies PlanDraft[]) {
+      const { api, boards, faults } = boardServer();
+      const flow = createNewPlanFlow({
+        draft: async () => result,
+        create: (plan) => createPlan(api, plan),
+      });
+      const press = result.ok ? flow.accept : flow.startBlank;
+      flow.start(TEXT, 2027);
+      await settled(flow);
+      faults.push('lose_reply');
+      press();
+      expect(await settled(flow)).toMatchObject({ createError: expect.any(String) });
+      press();
+      expect(await settled(flow)).toMatchObject({ step: 'created', boardId: uuid(1) });
+      expect(boards.size).toBe(1);
+    }
+  });
+
+  it('says so when a long text was not saved, and saves it on the next press', async () => {
+    const { api, boards, faults } = boardServer();
+    const flow = createNewPlanFlow({
+      draft: async () => ({ ok: false, reason: 'provider_error' }),
+      create: (plan) => createPlan(api, plan),
+    });
+    flow.start(LONG, 2027);
+    await settled(flow);
+    faults.push('memo_fails');
+    flow.startBlank();
+    expect(await settled(flow)).toMatchObject({
+      step: 'failed',
+      textNotSaved: true,
+      createError: '계획은 만들었는데 적은 글을 저장하지 못했어요. 다시 눌러 주세요.',
+    });
+    flow.startBlank();
+    expect(await settled(flow)).toMatchObject({ step: 'created', boardId: uuid(1) });
+    expect([...boards.values()]).toEqual([{ id: uuid(1), memo: LONG.trim() }]);
+  });
+
+  it('startPlan goes on with the same plan when it is called again', async () => {
+    const { api, boards, faults } = boardServer();
+    const invoke = vi.fn(async () => ({ data: null, error: { message: 'down' } }));
+    const start = (text: string) => startPlan(client(invoke), api, text, 2027);
+    faults.push('lose_reply', 'memo_fails');
+    await expect(start(LONG)).rejects.toMatchObject({ code: 'offline' });
+    await expect(start(LONG)).rejects.toMatchObject({ code: 'plan_text_not_saved' });
+    expect(await start(LONG)).toMatchObject({ boardId: uuid(1), drafted: false });
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect([...boards.values()]).toEqual([{ id: uuid(1), memo: LONG.trim() }]);
+    // Finished: the same words make a new plan the next time.
+    expect((await start(LONG)).boardId).toBe(uuid(2));
   });
 });
 
