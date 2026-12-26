@@ -10,6 +10,7 @@
 | `migrations/20261226000300_limits_and_hardening.sql` | 계정당 저장 한도(보드 50개 · 대기 리마인드 100개 · 보드당 View 20개 · 목표 연결 200개), AI 초안 전체 하루 한도, `mcp_issue_token` 제거 |
 | `migrations/20261226000000_account_deletion.sql` | 회원탈퇴용 함수 `account_delete_data` · `account_export_paths` — 서버(service role)만 호출 (이슈 #12) |
 | `functions/delete-account/` | 회원탈퇴 Edge Function. 로직은 `functions/_shared/account.ts`에 있고 `tests/account-deletion.test.ts`가 검증한다 |
+| `migrations/20261226000100_habits.sql` | 습관·루틴(이슈 #10): 반복 규칙 표 `goal_repeat_rules`, 날짜별 체크 표 `habit_checks`, 함수 `set_goal_repeat` · `set_habit_check`. 습관 목표의 진행률은 체크로 계산해 저장하고 `update_progress`로는 바꿀 수 없다 |
 | `functions/generate-board-draft/` | AI 보드 초안 Edge Function. 로직은 `functions/_shared/`(프롬프트 · 응답 검증 · 제공자 어댑터 · 요청 처리)에 있고 `tests/draft.test.ts`가 검증한다 |
 | `tests/` | 내장 PostgreSQL(PGlite)로 마이그레이션·시드·RLS·쓰기 함수를 검증하는 테스트 |
 
