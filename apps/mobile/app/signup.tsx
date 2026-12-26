@@ -10,6 +10,7 @@ import {
   reopenStep,
   signupBlocker,
   signupFieldError,
+  spacing,
   startFlow,
   toAppError,
   type AppErrorCode,
@@ -21,6 +22,7 @@ import { useEffect, useState } from 'react';
 import { View, type TextInputProps } from 'react-native';
 import { useAccount } from '../src/account';
 import { webLink } from '../src/lib/supabase';
+import { LoadingScreen, OfflineBanner, QuietNav, Screen, SetupNeeded } from '../src/screen';
 import {
   AppButton,
   Card,
@@ -28,13 +30,9 @@ import {
   Chip,
   ErrorBanner,
   Field,
-  Header,
   InfoBanner,
   LinkText,
-  LoadingScreen,
   ProgressBar,
-  Screen,
-  SetupNeeded,
   T,
   layout,
 } from '../src/ui';
@@ -94,7 +92,7 @@ export default function SignupScreen() {
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    if (status === 'signed_in') router.replace('/');
+    if (status === 'signed_in') router.dismissTo('/');
   }, [status, router]);
 
   useEffect(() => {
@@ -188,8 +186,8 @@ export default function SignupScreen() {
 
   if (waiting) {
     return (
-      <Screen>
-        <Header title="이메일 확인" />
+      <Screen gap={spacing.lg} swipeBack={false} nav={<QuietNav title="이메일 확인" />}>
+        <OfflineBanner />
         <View style={layout.gapSm}>
           <T size="title" accessibilityRole="header">
             메일함에서 확인 링크를 눌러 주세요
@@ -233,14 +231,22 @@ export default function SignupScreen() {
   const folded = foldedSteps(flow);
 
   return (
-    <Screen>
-      <Header title="회원가입" onBack={() => router.back()} />
-      <View style={layout.gapSm}>
-        <T size="caption">
+    <Screen
+      gap={spacing.lg}
+      nav={
+        <QuietNav
+          title="회원가입"
+          onBack={() => (router.canGoBack() ? router.back() : router.replace('/login'))}
+        />
+      }
+    >
+      <View style={layout.gapMd}>
+        <T size="caption" tone="muted">
           {position}/{total}
         </T>
         <ProgressBar value={(position / total) * 100} label={`진행 ${position}/${total}`} />
       </View>
+      <OfflineBanner />
 
       {folded.length > 0 ? (
         <View style={layout.wrap}>
@@ -248,6 +254,7 @@ export default function SignupScreen() {
             <Chip
               key={item}
               label={item === 'password' ? '비밀번호 ••••••••' : (flow.answers[item] ?? '')}
+              accessibilityLabel={`${FIELDS[item].label} 수정`}
               onPress={() => open(item)}
             />
           ))}
@@ -255,7 +262,7 @@ export default function SignupScreen() {
       ) : null}
 
       {step && field ? (
-        <View style={layout.gapXl}>
+        <View style={layout.gapLg}>
           <T size="title" accessibilityRole="header">
             {field.question}
           </T>
@@ -272,6 +279,7 @@ export default function SignupScreen() {
               setFieldError(null);
             }}
             returnKeyType="next"
+            submitBehavior="submit"
             onSubmitEditing={next}
             {...field.input}
           />
@@ -280,13 +288,12 @@ export default function SignupScreen() {
       ) : null}
 
       {isComplete(flow) ? (
-        <View style={layout.gapXl}>
+        <View style={layout.gapLg}>
           <T size="title" accessibilityRole="header">
             약관에 동의해 주세요
           </T>
           <Card>
             <Check
-              bold
               label="전체 동의"
               checked={allAgreed(consents)}
               onChange={(checked) => setConsents(agreeAll(checked))}
@@ -342,14 +349,18 @@ export default function SignupScreen() {
               disabled={blocker !== null}
               onPress={() => void signUp()}
             />
-            {blocker ? <T size="caption">{blocker}</T> : null}
+            {blocker ? (
+              <T size="caption" tone="muted">
+                {blocker}
+              </T>
+            ) : null}
           </View>
         </View>
       ) : null}
 
       <View style={[layout.bottom, layout.centerItems]}>
         <View style={layout.row}>
-          <T size="small" tone="muted">
+          <T size="caption" tone="muted">
             이미 계정이 있나요?
           </T>
           <LinkText label="로그인" strong onPress={() => router.replace('/login')} />

@@ -1,4 +1,4 @@
-import { usePathname, useRouter } from 'expo-router';
+import { useIsFocused, usePathname, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { useAccount } from './account';
 
@@ -13,6 +13,8 @@ export function useRequireUser(options: { allowWithoutProfile?: boolean } = {}):
   const account = useAccount();
   const router = useRouter();
   const pathname = usePathname();
+  // Screens below this one stay mounted: only the one in front sends away.
+  const focused = useIsFocused();
   const needsOnboarding =
     account.status === 'signed_in' &&
     account.profileLoaded &&
@@ -20,15 +22,28 @@ export function useRequireUser(options: { allowWithoutProfile?: boolean } = {}):
     !options.allowWithoutProfile;
 
   useEffect(() => {
+    if (!focused) return;
     if (account.status === 'guest') {
-      router.replace({
-        pathname: '/login',
-        params: { next: pathname, ...(account.expired ? { reason: 'expired' } : {}) },
-      });
+      // Someone who chose to leave goes to the guest home, not to the login.
+      if (account.leaving) router.dismissTo('/');
+      else {
+        router.replace({
+          pathname: '/login',
+          params: { next: pathname, ...(account.expired ? { reason: 'expired' } : {}) },
+        });
+      }
     } else if (needsOnboarding) {
       router.replace('/onboarding/profile');
     }
-  }, [account.status, account.expired, needsOnboarding, pathname, router]);
+  }, [
+    focused,
+    account.status,
+    account.expired,
+    account.leaving,
+    needsOnboarding,
+    pathname,
+    router,
+  ]);
 
   if (account.status !== 'signed_in') return false;
   if (options.allowWithoutProfile) return true;

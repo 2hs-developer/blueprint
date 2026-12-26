@@ -1,8 +1,13 @@
 import {
+  COPY,
   connectionGuide,
   describeScopes,
   formatRelativeTime,
+  fontSize,
   labelFor,
+  lineHeight,
+  radius,
+  spacing,
   toAppError,
   type CreatedMcpToken,
   type McpTokenSummary,
@@ -10,29 +15,38 @@ import {
 import type { ThemeMode } from '@blueprint/shared-types';
 import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useAccount } from '../../src/account';
 import { useRequireUser } from '../../src/guard';
 import { extra } from '../../src/lib/supabase';
+import { RightIcon } from '../../src/icons';
+import { useOnline } from '../../src/lib/network';
+import {
+  ConfirmDialog,
+  LoadNotice,
+  LoadingScreen,
+  QuietNav,
+  Screen,
+  Sheet,
+  SheetContent,
+  useToast,
+} from '../../src/screen';
 import {
   AppButton,
   Badge,
   Card,
   Check,
-  ConfirmSheet,
   ErrorBanner,
   Field,
-  Header,
   List,
-  ListRow,
-  LoadingScreen,
-  Screen,
+  MAX_FONT_SCALE,
+  Row,
+  SectionTitle,
   Segmented,
-  Sheet,
+  Skeleton,
   T,
   layout,
-  useToast,
 } from '../../src/ui';
 
 const THEME_OPTIONS = [
@@ -60,19 +74,26 @@ export default function SettingsScreen() {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  /** The newest list wins: an older one may still hold a removed token. */
+  const run = useRef(0);
   const loadTokens = useCallback(async () => {
     if (!api) return;
+    run.current += 1;
+    const mine = run.current;
     setListError(null);
     try {
-      setTokens(await api.listTokens());
+      const list = await api.listTokens();
+      if (mine === run.current) setTokens(list);
     } catch (cause) {
-      setListError(toAppError(cause).message);
+      if (mine === run.current) setListError(toAppError(cause).message);
     }
   }, [api]);
 
+  // Also when the connection returns.
+  const online = useOnline();
   useEffect(() => {
-    if (ready) void loadTokens();
-  }, [ready, loadTokens]);
+    if (ready && online) void loadTokens();
+  }, [ready, online, loadTokens]);
 
   if (!ready || !account.user) return <LoadingScreen />;
 
@@ -144,7 +165,7 @@ export default function SettingsScreen() {
     setActionError(null);
     try {
       await account.signOut();
-      router.replace('/');
+      router.dismissTo('/');
     } catch (cause) {
       setActionError(toAppError(cause).message);
       setBusy(false);
@@ -154,227 +175,232 @@ export default function SettingsScreen() {
   const { profile, user } = account;
   const now = new Date();
 
+  const about = profile
+    ? [
+        labelFor('role', profile.role),
+        labelFor('planning_style', profile.planning_style),
+        labelFor('review_cadence', profile.review_cadence),
+      ].join(' · ')
+    : '아직 정하지 않았어요';
+  const arrow = <RightIcon small color={colors.textMuted} />;
+  const ask = (what: 'revoke' | 'signout') => {
+    setActionError(null);
+    setConfirm(what);
+  };
+  const fact = (name: string, value: string) => (
+    <Row>
+      <T tone="muted" style={layout.grow}>
+        {name}
+      </T>
+      <T>{value}</T>
+    </Row>
+  );
+
   return (
-    <>
-      <Screen>
-        <Header title="설정" onBack={() => router.back()} />
+    <Screen
+      gap={spacing.lg}
+      nav={<QuietNav onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />}
+      overlay={
+        <>
+          <Sheet
+            open={creating}
+            onClose={closeCreate}
+            title={created ? '토큰을 만들었어요' : '새 토큰 만들기'}
+          >
+            {created ? (
+              <SheetContent>
+                <T tone="muted">지금 복사해 두세요. 이 창을 닫으면 다시 볼 수 없어요.</T>
+                <View style={[styles.tokenBox, { backgroundColor: colors.surfaceAlt }]}>
+                  <Text
+                    selectable
+                    maxFontSizeMultiplier={MAX_FONT_SCALE}
+                    accessibilityLabel="토큰"
+                    style={[styles.token, { color: colors.text }]}
+                  >
+                    {created.token}
+                  </Text>
+                </View>
+                <AppButton label="복사" onPress={() => void copyToken()} />
+                <View style={layout.gapMd}>
+                  <SectionTitle>연결 방법</SectionTitle>
+                  {connectionGuide(extra.agentServerUrl || undefined).map((line) => (
+                    <T key={line} size="caption" tone="muted">
+                      {line}
+                    </T>
+                  ))}
+                </View>
+                <AppButton label="복사했어요 · 닫기" variant="ghost" onPress={closeCreate} />
+              </SheetContent>
+            ) : (
+              <SheetContent>
+                <Field
+                  onSheet
+                  label="어떤 AI에 쓸 토큰인가요?"
+                  placeholder="예: Claude"
+                  maxLength={60}
+                  value={label}
+                  hint="나중에 목록에서 알아볼 이름이에요."
+                  returnKeyType="done"
+                  onChangeText={setLabel}
+                  onSubmitEditing={() => void createToken()}
+                />
+                <Check
+                  label="읽기 전용으로 만들기 (AI가 계획을 고칠 수 없어요)"
+                  checked={readOnly}
+                  onChange={setReadOnly}
+                />
+                {actionError ? <ErrorBanner message={actionError} /> : null}
+                <AppButton
+                  label="토큰 만들기"
+                  busy={busy}
+                  disabled={!label.trim()}
+                  onPress={() => void createToken()}
+                />
+              </SheetContent>
+            )}
+          </Sheet>
 
-        <View style={layout.gapMd}>
-          <T size="section" accessibilityRole="header">
-            계정
-          </T>
-          <List>
-            <ListRow first>
-              <View style={layout.grow}>
-                <T bold>{user.name || '이름 없음'}</T>
-                <T size="small" tone="muted">
-                  {user.email}
-                </T>
-              </View>
-              <AppButton
-                label="로그아웃"
-                variant="secondary"
-                inline
-                onPress={() => setConfirm('signout')}
-              />
-            </ListRow>
-            <ListRow onPress={() => router.push('/settings/profile')} accessibilityLabel="내 정보">
-              <View style={layout.grow}>
-                <T bold>내 정보</T>
-                <T size="small" tone="muted">
-                  {profile
-                    ? [
-                        labelFor('role', profile.role),
-                        labelFor('planning_style', profile.planning_style),
-                        labelFor('review_cadence', profile.review_cadence),
-                      ].join(' · ')
-                    : '아직 정하지 않았어요'}
-                </T>
-              </View>
-              <T tone="muted">›</T>
-            </ListRow>
-          </List>
-        </View>
+          <Sheet
+            open={selected !== null && confirm !== 'revoke'}
+            onClose={() => setSelected(null)}
+            title={selected?.label ?? ''}
+          >
+            {selected ? (
+              <SheetContent>
+                <View>
+                  {fact('권한', describeScopes(selected.scopes))}
+                  {fact('마지막 사용', formatRelativeTime(selected.last_used_at, now))}
+                  {fact('만든 날', new Date(selected.created_at).toLocaleDateString('ko-KR'))}
+                </View>
+                <AppButton label="토큰 지우기" variant="danger" onPress={() => ask('revoke')} />
+              </SheetContent>
+            ) : null}
+          </Sheet>
 
-        <View style={layout.gapMd}>
-          <T size="section" accessibilityRole="header">
-            외관
-          </T>
-          <Segmented
-            label="테마"
-            options={THEME_OPTIONS}
-            value={account.themeMode}
-            onChange={(mode) => void changeTheme(mode)}
+          <ConfirmDialog
+            open={confirm === 'revoke'}
+            title="이 토큰을 지울까요?"
+            message={`"${selected?.label ?? ''}" 토큰을 쓰던 AI는 바로 연결이 끊겨요. 되돌릴 수 없어요.`}
+            confirmLabel="지우기"
+            danger
+            busy={busy}
+            error={actionError}
+            onConfirm={() => void revoke()}
+            onClose={() => setConfirm(null)}
           />
-        </View>
+          <ConfirmDialog
+            open={confirm === 'signout'}
+            title="로그아웃할까요?"
+            message="이 기기에서 로그아웃해요. 계획은 계정에 그대로 남아 있어요."
+            confirmLabel="로그아웃"
+            busy={busy}
+            error={actionError}
+            onConfirm={() => void signOut()}
+            onClose={() => setConfirm(null)}
+          />
+          {toast}
+        </>
+      }
+    >
+      <T size="title" accessibilityRole="header" style={{ paddingTop: spacing.sm }}>
+        설정
+      </T>
+      <LoadNotice onRetry={loadTokens} />
 
-        <View style={layout.gapMd}>
-          <T size="section" accessibilityRole="header">
-            AI 연결
-          </T>
-          <T size="small" tone="muted">
-            Claude 같은 AI가 내 계획을 읽고 고칠 수 있게 연결해요. 연결마다 토큰을 하나씩 만들어요.
-          </T>
-          {listError ? (
+      <View style={layout.gapMd}>
+        <SectionTitle>계정</SectionTitle>
+        <List>
+          <Row>
+            <View style={layout.grow}>
+              <T>{user.name || '이름 없음'}</T>
+              <T size="caption" tone="muted">
+                {user.email}
+              </T>
+            </View>
+            <AppButton label="로그아웃" variant="secondary" inline onPress={() => ask('signout')} />
+          </Row>
+          <Row label={`내 정보, ${about}`} onPress={() => router.push('/settings/profile')}>
+            <View style={layout.grow}>
+              <T>내 정보</T>
+              <T size="caption" tone="muted">
+                {about}
+              </T>
+            </View>
+            {arrow}
+          </Row>
+          <Row
+            label={COPY.deleteAccount.link}
+            onPress={() => router.push('/settings/account/delete')}
+          >
+            <T style={layout.grow}>{COPY.deleteAccount.link}</T>
+            {arrow}
+          </Row>
+        </List>
+      </View>
+
+      <View style={layout.gapMd}>
+        <SectionTitle>외관</SectionTitle>
+        <Segmented
+          label="테마"
+          options={THEME_OPTIONS}
+          value={account.themeMode}
+          onChange={(mode) => void changeTheme(mode)}
+        />
+      </View>
+
+      <View style={layout.gapMd}>
+        <SectionTitle>AI 연결</SectionTitle>
+        <T size="caption" tone="muted">
+          Claude 같은 AI가 내 계획을 읽고 고칠 수 있게 연결해요. 연결마다 토큰을 하나씩 만들어요.
+        </T>
+        {listError ? (
+          online ? (
             <ErrorBanner message={listError} onRetry={() => void loadTokens()} />
-          ) : tokens === null ? (
-            <Card>
-              <T tone="muted">불러오는 중…</T>
-            </Card>
-          ) : tokens.length === 0 ? (
-            <Card>
-              <T tone="muted">아직 연결된 AI가 없어요. 토큰을 만들어 AI에 알려 주세요.</T>
-            </Card>
-          ) : (
-            <List>
-              {tokens.map((token, index) => (
-                <ListRow
+          ) : null
+        ) : tokens === null ? (
+          <Skeleton height={64} />
+        ) : tokens.length === 0 ? (
+          <Card>
+            <T tone="muted">아직 연결된 AI가 없어요. 토큰을 만들어 AI에 알려 주세요.</T>
+          </Card>
+        ) : (
+          <List>
+            {tokens.map((token) => {
+              const used = `마지막 사용 ${formatRelativeTime(token.last_used_at, now)}`;
+              const scopes = describeScopes(token.scopes);
+              return (
+                <Row
                   key={token.id}
-                  first={index === 0}
-                  accessibilityLabel={`${token.label} 토큰`}
+                  label={`${token.label} 토큰, ${used}, ${scopes}`}
                   onPress={() => {
                     setActionError(null);
                     setSelected(token);
                   }}
                 >
                   <View style={layout.grow}>
-                    <T bold>{token.label}</T>
-                    <T size="small" tone="muted">
-                      마지막 사용 {formatRelativeTime(token.last_used_at, now)}
+                    <T>{token.label}</T>
+                    <T size="caption" tone="muted">
+                      {used}
                     </T>
                   </View>
-                  <Badge label={describeScopes(token.scopes)} />
-                  <T tone="muted">›</T>
-                </ListRow>
-              ))}
-            </List>
-          )}
-          <AppButton
-            label="＋ 새 토큰 만들기"
-            variant="secondary"
-            onPress={() => setCreating(true)}
-          />
-        </View>
-      </Screen>
-
-      <Sheet
-        open={creating}
-        onClose={closeCreate}
-        title={created ? '토큰을 만들었어요' : '새 토큰 만들기'}
-      >
-        {created ? (
-          <>
-            <T tone="muted">지금 복사해 두세요. 이 창을 닫으면 다시 볼 수 없어요.</T>
-            <View
-              style={[
-                styles.tokenBox,
-                { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
-              ]}
-            >
-              <Text
-                selectable
-                accessibilityLabel="토큰"
-                style={[styles.token, { color: colors.text }]}
-              >
-                {created.token}
-              </Text>
-            </View>
-            <AppButton label="복사" onPress={() => void copyToken()} />
-            <View style={layout.gapSm}>
-              <T size="section">연결 방법</T>
-              {connectionGuide(extra.agentServerUrl || undefined).map((line) => (
-                <T key={line} size="small" tone="muted" selectable>
-                  {line}
-                </T>
-              ))}
-            </View>
-            <AppButton label="복사했어요 · 닫기" variant="ghost" onPress={closeCreate} />
-          </>
-        ) : (
-          <>
-            <Field
-              label="어떤 AI에 쓸 토큰인가요?"
-              placeholder="예: Claude"
-              maxLength={60}
-              value={label}
-              hint="나중에 목록에서 알아볼 이름이에요."
-              onChangeText={setLabel}
-            />
-            <Check
-              label="읽기 전용으로 만들기 (AI가 계획을 고칠 수 없어요)"
-              checked={readOnly}
-              onChange={setReadOnly}
-            />
-            {actionError ? <ErrorBanner message={actionError} /> : null}
-            <AppButton
-              label="토큰 만들기"
-              busy={busy}
-              disabled={!label.trim()}
-              onPress={() => void createToken()}
-            />
-          </>
+                  <Badge label={scopes} />
+                  {arrow}
+                </Row>
+              );
+            })}
+          </List>
         )}
-      </Sheet>
-
-      <Sheet
-        open={selected !== null && confirm !== 'revoke'}
-        onClose={() => setSelected(null)}
-        title={selected?.label ?? ''}
-      >
-        {selected ? (
-          <>
-            <List>
-              <ListRow first>
-                <T tone="muted" style={layout.grow}>
-                  권한
-                </T>
-                <T>{describeScopes(selected.scopes)}</T>
-              </ListRow>
-              <ListRow>
-                <T tone="muted" style={layout.grow}>
-                  마지막 사용
-                </T>
-                <T>{formatRelativeTime(selected.last_used_at, now)}</T>
-              </ListRow>
-              <ListRow>
-                <T tone="muted" style={layout.grow}>
-                  만든 날
-                </T>
-                <T>{new Date(selected.created_at).toLocaleDateString('ko-KR')}</T>
-              </ListRow>
-            </List>
-            <AppButton label="토큰 지우기" variant="danger" onPress={() => setConfirm('revoke')} />
-          </>
-        ) : null}
-      </Sheet>
-
-      <ConfirmSheet
-        open={confirm === 'revoke'}
-        title="이 토큰을 지울까요?"
-        message={`"${selected?.label ?? ''}" 토큰을 쓰던 AI는 바로 연결이 끊겨요. 되돌릴 수 없어요.`}
-        confirmLabel="지우기"
-        danger
-        busy={busy}
-        error={actionError}
-        onConfirm={() => void revoke()}
-        onClose={() => setConfirm(null)}
-      />
-      <ConfirmSheet
-        open={confirm === 'signout'}
-        title="로그아웃할까요?"
-        message="이 기기에서 로그아웃해요. 계획은 계정에 그대로 남아 있어요."
-        confirmLabel="로그아웃"
-        busy={busy}
-        error={actionError}
-        onConfirm={() => void signOut()}
-        onClose={() => setConfirm(null)}
-      />
-      {toast}
-    </>
+        <AppButton label="새 토큰 만들기" variant="secondary" onPress={() => setCreating(true)} />
+      </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  tokenBox: { padding: 14, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed' },
-  token: { fontFamily: 'monospace', fontSize: 13, lineHeight: 19 },
+  tokenBox: { padding: spacing.md, borderRadius: radius.md },
+  token: {
+    fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }),
+    fontSize: fontSize.caption,
+    lineHeight: fontSize.caption * lineHeight.body,
+  },
 });
