@@ -14,8 +14,8 @@ import {
 } from '../src/index.js';
 
 const ID = '00000000-0000-4000-8000-000000000001';
-const ME = { email: 'me@example.com' };
-const OTHER = { email: 'other@example.com' };
+const ME = { id: 'me', email: 'me@example.com' };
+const OTHER = { id: 'other', email: 'other@example.com' };
 const LINE = '내년엔 몸 좀 챙기고 싶어';
 
 function device(storage: OfflineStorage = createMemoryStorage()) {

@@ -38,6 +38,8 @@ export * from './offline/index.js';
 export * from './start/index.js';
 export * from './start/api.js';
 export * from './start/device.js';
+export * from './start/social.js';
+export * from './start/provider-look.js';
 export * from './start/hand.js';
 export * from './start/open-plan.js';
 export * from './start/first-step.js';

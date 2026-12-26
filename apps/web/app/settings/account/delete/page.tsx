@@ -17,7 +17,7 @@ import { loginPath } from '../../../../lib/paths';
 /** S-11: what is lost, one check, the red button, one last question. */
 export default function DeleteAccountPage() {
   const ready = useRequireUser({ allowWithoutProfile: true });
-  const { deleteAccount } = useAccount();
+  const { deleteAccount, user } = useAccount();
   const router = useRouter();
   const online = useOnline();
   const [confirmed, setConfirmed] = useState(false);
@@ -60,6 +60,7 @@ export default function DeleteAccountPage() {
         {COPY.deleteAccount.consequences.map((line) => (
           <li key={line}>{line}</li>
         ))}
+        {user?.socials?.includes('google') ? <li>{COPY.socialAccount.deleteGoogle}</li> : null}
       </ul>
       <div className="bottom">
         {error ? <ErrorBanner message={error} /> : null}

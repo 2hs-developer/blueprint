@@ -23,8 +23,14 @@ import {
   TERMS_VERSION,
   type AppError,
   type BoardSummary,
+  giveWords,
+  wayOf,
+  wordsOf,
   type HandDraft,
+  type LeavingWords,
   type OpenPlan,
+  type SocialProblem,
+  type SocialProvider,
   type StartDraft,
   type StartDraftEdit,
   type StartDraftRead,
@@ -50,9 +56,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useAccount } from '../account';
 import { isOnline, onOnlineChange } from '../lib/network';
-import { getSupabase, webLink } from '../lib/supabase';
+import { social } from '../lib/social';
+import { PROVIDERS, getSupabase, webLink } from '../lib/supabase';
 import { announce } from '../plan/sheets';
 import { forgetStart, keeper, readShape, saveShape, startDrafts } from './drafts';
+import type { Arrived, Went } from './social';
 import {
   NOTHING_LEFT,
   isTheirs,
@@ -64,7 +72,18 @@ import {
 } from './whose';
 
 export type FlowScreen =
-  'write' | 'mailJoin' | 'mailLogin' | 'mail' | 'making' | 'three' | 'pick' | 'manual';
+  | 'write'
+  | 'join'
+  | 'login'
+  | 'mailJoin'
+  | 'mailLogin'
+  | 'mail'
+  | 'making'
+  | 'three'
+  | 'pick'
+  | 'manual';
+
+const ACCOUNT_SCREENS: readonly FlowScreen[] = ['join', 'login', 'mail', 'mailLogin', 'mailJoin'];
 
 /** What the agreement is asked for: a plan of the line, of the list, or to start one. */
 type AgreeFor = StartWay | 'start';
@@ -94,12 +113,17 @@ export interface Making {
 
 export type WriteNote = 'empty' | 'tooShort' | 'tooLong' | 'offline' | 'planLimit' | null;
 
+/** Where signing up and in begins. Without a simple login that is the e-mail itself. */
+export const HAS_PROVIDERS = PROVIDERS.length > 0;
+const TO_JOIN: FlowScreen = HAS_PROVIDERS ? 'join' : 'mailJoin';
+const TO_LOGIN: FlowScreen = HAS_PROVIDERS ? 'login' : 'mailLogin';
+
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 const { mailJoin: JOIN, mailLogin: LOGIN, mail: MAIL, three: THREE } = START_COPY;
 
 export interface FlowEntry {
   /** The screen a link asked for, over the first one. */
-  first?: 'mailJoin' | 'mailLogin';
+  first?: 'join' | 'login';
   /** Where to go after signing in, when nothing is waiting here. */
   next?: string;
 }
@@ -118,9 +142,11 @@ export function useFlow({ first, next: goTo }: FlowEntry = {}) {
   const start = useMemo(() => (client ? createStartApi(client) : null), [client]);
   const boardsApi = useMemo(() => (client ? createBoardsApi(client, 'app') : null), [client]);
   const member = status === 'signed_in';
-  const viewer = useMemo(() => (user ? { email: user.email } : null), [user]);
+  const viewer = useMemo(() => (user ? { id: user.id, email: user.email } : null), [user]);
 
-  const [stack, setStack] = useState<readonly FlowScreen[]>(first ? ['write', first] : ['write']);
+  const [stack, setStack] = useState<readonly FlowScreen[]>(
+    first ? ['write', first === 'join' ? TO_JOIN : TO_LOGIN] : ['write'],
+  );
   const screen = stack.at(-1) ?? 'write';
   /** Whose things are shown: a member's are read first. */
   const [readyFor, setReadyFor] = useState<string | null>(null);
@@ -195,15 +221,30 @@ export function useFlow({ first, next: goTo }: FlowEntry = {}) {
   const intent = useRef<StartWay | null>(null);
   /** The same, for what the sign-up screens say is kept. */
   const [way, setWay] = useState<StartWay | null>(null);
+  const wayNow = useRef<StartWay | null>(null);
+  const keepsFor = (what: StartWay | null) => {
+    wayNow.current = what;
+    setWay(what);
+  };
   const press = (what: StartWay) => {
     intent.current = what;
-    setWay(what);
+    keepsFor(what);
     keeper.keep({ way: what, pressed: true });
   };
   /** Written in this visit. */
   const mine = useRef(false);
   /** What an earlier visit left in the fields, and for whom. */
   const left = useRef<Left>(NOTHING_LEFT);
+  /** The address they were given to in this visit. */
+  const givenTo = useRef<string | null>(null);
+  /** Signed in at another company and not here yet: the agreement is missing. */
+  const arrived = useRef<{ person: Arrived; words: LeavingWords; agreed: boolean } | null>(null);
+  const [problem, setProblem] = useState<{
+    provider: SocialProvider;
+    what: SocialProblem;
+  } | null>(null);
+  /** The password did not fit: perhaps they came another way. */
+  const [elsewhere, setElsewhere] = useState(false);
 
   const active = boards.filter(({ board }) => !board.is_archived);
   const hasPlan = active.length > 0;
@@ -530,7 +571,7 @@ export function useFlow({ first, next: goTo }: FlowEntry = {}) {
     press('line');
     keeper.keep({ line: text });
     void flush();
-    if (!member) return go('mailJoin');
+    if (!member) return go(TO_JOIN);
     if (!consented) return setAgreeFor('line');
     void make(text);
   }
@@ -563,7 +604,7 @@ export function useFlow({ first, next: goTo }: FlowEntry = {}) {
     keeper.keep({ hand });
     void flush();
     if (!isOnline()) return setStartError(START_COPY.common.offline);
-    if (!member) return go('mailJoin');
+    if (!member) return go(TO_JOIN);
     if (!consented) return setAgreeFor('hand');
     void startHand();
   }
@@ -625,6 +666,7 @@ export function useFlow({ first, next: goTo }: FlowEntry = {}) {
         hand: !!draft?.hand,
       };
       if (draft?.email) setEmail((now) => now || draft.email!);
+      if (HAS_PROVIDERS) void pickUpNow.current();
       return;
     }
 
@@ -777,6 +819,7 @@ export function useFlow({ first, next: goTo }: FlowEntry = {}) {
   }, [settled, userId]);
 
   async function agree() {
+    if (arrived.current) return agreeAndEnter();
     if (!start || busy) return;
     const next = agreeFor;
     setBusy(true);
@@ -795,6 +838,104 @@ export function useFlow({ first, next: goTo }: FlowEntry = {}) {
     }
   }
 
+  // --- With another company -------------------------------------------------------------------
+  /** Words are given out on the way back: only then is it known who signed in. */
+  const wordsNow = (): LeavingWords => ({
+    any: line.trim() !== '' || hand.items.length > 0,
+    mine: mine.current,
+    leftBy: left.current.email,
+    givenTo: givenTo.current,
+  });
+
+  async function withProvider(provider: SocialProvider) {
+    if (busy) return;
+    setProblem(null);
+    const here = arrived.current;
+    if (here?.person.provider === provider) {
+      return here.agreed ? void (await enter()) : askArrived(here.words);
+    }
+    arrived.current = null;
+    if (!isOnline()) return setProblem({ provider, what: 'offline' });
+    setBusy(true);
+    await flush();
+    const words = wordsNow();
+    const step = screen === 'login' ? 'login' : 'join';
+    await came(provider, words, await social.leave({ provider, step, words }));
+    setBusy(false);
+  }
+
+  async function came(provider: SocialProvider, words: LeavingWords, went: Went) {
+    if ('problem' in went) return setProblem({ provider, what: went.problem });
+    const person = went.arrived;
+    const agreed = await social.hasAgreed(person);
+    arrived.current = { person, words, agreed };
+    if (!agreed) return askArrived(words);
+    await enter();
+  }
+
+  /** S-start-06 over this screen. Closing it stays here, and the button asks again. */
+  function askArrived(words: LeavingWords) {
+    const { viewer: who } = arrived.current!.person;
+    setAgreeFor(wayNow.current === 'line' && wordsOf(words, who) === 'theirs' ? 'line' : 'start');
+  }
+
+  async function agreeAndEnter() {
+    const here = arrived.current;
+    if (!here || busy) return;
+    setBusy(true);
+    setErrors({});
+    try {
+      await social.agree(here.person);
+      here.agreed = true;
+      setAgreeFor(null);
+      await enter();
+    } catch (cause) {
+      setErrors({ form: formError(toAppError(cause)) });
+    }
+    setBusy(false);
+  }
+
+  /** The words get their owner first: the flow reads them as soon as the app is signed in. */
+  async function enter() {
+    const here = arrived.current;
+    if (!here) return;
+    const { person, words } = here;
+    await flush();
+    await giveWords(startDrafts, words, person.viewer);
+    if (wordsOf(words, person.viewer) !== 'theirs' || !words.mine) {
+      intent.current = null;
+      keepsFor(null);
+    }
+    const what = await social.enter(person);
+    if (what) setProblem({ provider: person.provider, what });
+    else arrived.current = null;
+  }
+
+  /** Android closed the app behind the browser, or they finished there later. */
+  async function pickUp() {
+    if (member) return;
+    const back = await social.pickUp();
+    if (!back) return;
+    const { provider, step, words } = back.trip;
+    mine.current = words.mine;
+    left.current = { ...left.current, email: words.leftBy };
+    givenTo.current = words.givenTo;
+    const read = await startDrafts.read(null);
+    if (read.state === 'own' && read.draft.pressed) keepsFor(wayOf(read.draft));
+    reset('write', step);
+    setProblem(null);
+    setBusy(true);
+    await came(provider, words, await back.went);
+    setBusy(false);
+  }
+  const pickUpNow = useRef(pickUp);
+  useEffect(() => {
+    pickUpNow.current = pickUp;
+  });
+  useEffect(() => {
+    if (HAS_PROVIDERS) return social.onReturn(() => void pickUpNow.current());
+  }, []);
+
   // --- E-mail --------------------------------------------------------------------------------
   const formError = ({ code, message }: AppError) =>
     code === 'offline' ? START_COPY.common.offline : message;
@@ -802,26 +943,30 @@ export function useFlow({ first, next: goTo }: FlowEntry = {}) {
   function editEmail(value: string) {
     setEmail(value);
     setErrors({});
+    setElsewhere(false);
     setForgot(false);
   }
   function editPassword(value: string) {
     setPassword(value);
     setErrors({});
+    setElsewhere(false);
     setForgot(false);
   }
 
   /** Words go on by themselves only for the one who wrote them. */
   async function beforeSignIn() {
+    arrived.current = null;
     await flush();
     if (line.trim() === '' && hand.items.length === 0) return;
     const address = email.trim();
     if (isTheirs(left.current, mine.current, address)) {
       await startDrafts.save({ email: address }, null);
+      givenTo.current = address;
       return;
     }
     // Words of somebody else keep their address. Of nobody: shown, not sent.
     intent.current = null;
-    setWay(null);
+    keepsFor(null);
     if (left.current.email === null) await startDrafts.save({ pressed: false }, null);
   }
 
@@ -875,8 +1020,10 @@ export function useFlow({ first, next: goTo }: FlowEntry = {}) {
       await accountApi.signIn(email, password);
     } catch (cause) {
       const error = toAppError(cause);
-      if (error.code === 'invalid_credentials') setErrors({ password: LOGIN.noMatch });
-      else if (error.code === 'email_not_confirmed') {
+      if (error.code === 'invalid_credentials') {
+        setErrors({ password: LOGIN.noMatch });
+        setElsewhere(true);
+      } else if (error.code === 'email_not_confirmed') {
         setMailNote(MAIL.notConfirmed);
         setResendIn(0);
         go('mail');
@@ -976,10 +1123,15 @@ export function useFlow({ first, next: goTo }: FlowEntry = {}) {
       press('line');
       keeper.keep({ line });
     }
+    openLogin();
+  }
+  function openLogin() {
     setErrors({});
+    setProblem(null);
     setPassword('');
     setForgot(false);
-    setStack((now) => [...now.filter((one) => one !== 'mailLogin'), 'mailLogin']);
+    setElsewhere(false);
+    setStack((now) => [...now.filter((one) => one !== TO_LOGIN && one !== 'mailLogin'), TO_LOGIN]);
   }
 
   // --- Going back -------------------------------------------------------------------------------
@@ -987,6 +1139,7 @@ export function useFlow({ first, next: goTo }: FlowEntry = {}) {
     if (starting) return;
     if (unknown) return leave();
     setErrors({});
+    setProblem(null);
     setStartError(null);
     if (screen === 'write') {
       if (redo && aiPlan) {
@@ -1006,7 +1159,7 @@ export function useFlow({ first, next: goTo }: FlowEntry = {}) {
     if (screen === 'pick') atLeastOne();
     if (screen === 'manual' || screen === 'pick') setHandPlan(null);
     if (screen === 'mailJoin' || screen === 'mailLogin') setPassword('');
-    if (member && (screen === 'mail' || screen === 'mailLogin' || screen === 'mailJoin')) {
+    if (member && ACCOUNT_SCREENS.includes(screen)) {
       return reset('write');
     }
     setStack((now) => (now.length > 1 ? now.slice(0, -1) : now));
@@ -1072,6 +1225,15 @@ export function useFlow({ first, next: goTo }: FlowEntry = {}) {
       },
       errors,
       busy,
+      problem,
+      withProvider,
+      elsewhere,
+      byMail() {
+        setErrors({});
+        setProblem(null);
+        go(screen === 'login' ? 'mailLogin' : 'mailJoin');
+      },
+      otherWay: openLogin,
       toLogin,
       /** What is waiting for the person, for the words over the fields. */
       has:
@@ -1091,7 +1253,14 @@ export function useFlow({ first, next: goTo }: FlowEntry = {}) {
         setErrors({});
       },
     },
-    mail: { note: mailNote, resendIn, resend, fix: fixMail, pressed: () => checkMail(true) },
+    mail: {
+      note: mailNote,
+      often: resends > 1,
+      resendIn,
+      resend,
+      fix: fixMail,
+      pressed: () => checkMail(true),
+    },
     making: {
       ...making,
       again: () => void make(line.trim()),

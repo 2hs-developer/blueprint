@@ -4,7 +4,11 @@ import { fileURLToPath } from 'node:url';
 import { DELETE_ACCOUNT_CONFIRMATION } from '@blueprint/shared-types';
 import type { PGlite, Transaction } from '@electric-sql/pglite';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { handleDeleteAccount, type DeleteAccountDeps } from '../functions/_shared/account.ts';
+import {
+  handleDeleteAccount,
+  kakaoUnlink,
+  type DeleteAccountDeps,
+} from '../functions/_shared/account.ts';
 import {
   ALL_TABLES,
   asRole,
@@ -357,5 +361,61 @@ describe('delete-account request handling', () => {
     const { db, others } = await setup();
     await db.query('delete from auth.users where id = $1', [DEMO_USER]);
     expect(await snapshot(db)).toEqual(others);
+  });
+});
+
+describe('leaving Kakao', () => {
+  const KAKAO = [
+    { provider: 'email', id: 'mail' },
+    { provider: 'kakao', id: '1234', identity_data: { sub: '1234' } },
+  ];
+  const deps = (overrides: Partial<DeleteAccountDeps>): DeleteAccountDeps => ({
+    userId: DEMO_USER,
+    exportPaths: async () => [],
+    removeFiles: async () => undefined,
+    deleteData: async () => ({}),
+    deleteAuthUser: async () => undefined,
+    ...overrides,
+  });
+
+  it('asks Kakao for the member of the login only', async () => {
+    const sent: { url: string; init: RequestInit }[] = [];
+    const send = (async (url: string, init: RequestInit) => {
+      sent.push({ url, init });
+      return new Response('{}', { status: 200 });
+    }) as unknown as typeof fetch;
+    await kakaoUnlink(KAKAO, 'key', send)!();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.url).toBe('https://kapi.kakao.com/v1/user/unlink');
+    expect(sent[0]!.init.headers).toMatchObject({ Authorization: 'KakaoAK key' });
+    expect(sent[0]!.init.body).toBe('target_id_type=user_id&target_id=1234');
+  });
+
+  it('has nothing to do without a Kakao account or a key', () => {
+    expect(kakaoUnlink(KAKAO, undefined)).toBeUndefined();
+    expect(kakaoUnlink([KAKAO[0]!], 'key')).toBeUndefined();
+    expect(kakaoUnlink(undefined, 'key')).toBeUndefined();
+  });
+
+  it('comes before the login is gone, and a failure there does not keep the account', async () => {
+    const steps: string[] = [];
+    const logs: string[] = [];
+    const refuse = (async () => new Response('no', { status: 401 })) as unknown as typeof fetch;
+    const unlink = kakaoUnlink(KAKAO, 'secret-key', refuse)!;
+    const result = await handleDeleteAccount(
+      CONFIRM,
+      deps({
+        deleteData: async () => (steps.push('data'), {}),
+        unlink: async () => {
+          steps.push('kakao');
+          await unlink();
+        },
+        deleteAuthUser: async () => void steps.push('auth'),
+        log: (message) => logs.push(message),
+      }),
+    );
+    expect(result.status).toBe(200);
+    expect(steps).toEqual(['data', 'kakao', 'auth']);
+    expect(logs).toEqual(['unlink failed: Kakao answered 401']);
   });
 });

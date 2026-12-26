@@ -1,4 +1,8 @@
 import {
+  PROVIDER_LOOKS,
+  PROVIDER_MARKS,
+  PROVIDER_MARK_SIZE,
+  PROVIDER_RADIUS,
   START_COPY,
   button,
   radius,
@@ -6,6 +10,7 @@ import {
   spacingFine,
   touchTarget,
   touchTargetSmall,
+  type SocialProvider,
   type StartIconName,
   type WeekMark,
 } from '@blueprint/client';
@@ -13,6 +18,7 @@ import { useState, type ReactNode } from 'react';
 import {
   Animated,
   Easing,
+  Image,
   Platform,
   Pressable,
   StyleSheet,
@@ -21,7 +27,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { useColors } from '../account';
+import { useAccount, useColors } from '../account';
 import { useReducedMotion } from '../ui';
 import { Icon } from './icon';
 import { CircleText, Text, useGrown, useLargeText, type Spaced, type TextTone } from './text';
@@ -490,16 +496,19 @@ export function CircleButtons({
   );
 }
 
-/** Another company's account. `letter` stands in for its logo. */
+/** Another company's account, with its logo in its own colours. */
 export function ProviderButton({
-  letter,
+  provider,
   children,
   disabled,
   onPress,
-}: Press & { letter: string; children: string }) {
-  const c = useColors();
+}: Press & { provider: SocialProvider; children: string }) {
+  const { themeName } = useAccount();
+  const look = PROVIDER_LOOKS[provider][themeName];
   const large = useLargeText();
-  const side = useGrown()(32);
+  const grown = useGrown();
+  const side = grown(32);
+  const mark = grown(PROVIDER_MARK_SIZE);
   return (
     <Pressable
       accessibilityRole="button"
@@ -508,21 +517,18 @@ export function ProviderButton({
       onPress={onPress}
       style={(state) => [
         styles.provider,
-        { backgroundColor: c.surface, borderColor: c.inputBorder },
+        { backgroundColor: look.background, borderColor: look.border ?? look.background },
         faded(state),
       ]}
     >
-      <View
-        style={[
-          styles.middle,
-          { width: side, height: side, borderRadius: side / 2, backgroundColor: c.surfaceAlt },
-        ]}
-      >
-        <CircleText most={21} tone="small">
-          {letter}
-        </CircleText>
+      <View style={[styles.middle, { width: side, height: side }]}>
+        <Image
+          source={{ uri: PROVIDER_MARKS[provider] }}
+          accessible={false}
+          style={{ width: mark, height: mark }}
+        />
       </View>
-      <Text medium center style={styles.grow}>
+      <Text medium center style={[styles.grow, { color: look.text }]}>
         {children}
       </Text>
       {large ? null : <View style={{ width: side }} />}
@@ -617,7 +623,7 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     paddingHorizontal: 15,
     borderWidth: 1,
-    borderRadius: radius.md,
+    borderRadius: PROVIDER_RADIUS,
   },
   or: { flexDirection: 'row', alignItems: 'center', gap: spacingFine.snug, marginTop: spacing.sm },
 });

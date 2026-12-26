@@ -10,9 +10,28 @@ enabled = true
 sql_paths = ["./seed.sql"]
 
 # Where links in account emails may land (issue #7). The deployed web app
-# first; localhost for development on this machine.
+# first; localhost for development on this machine; the app itself after a
+# simple login (issue #13).
 [auth]
 # Same as PASSWORD_MIN_LENGTH in packages/client/src/validation.ts.
 minimum_password_length = 8
 site_url = "https://blueprint-web-sigma.vercel.app"
-additional_redirect_urls = ["https://blueprint-web-sigma.vercel.app/**", "http://localhost:3000/**"]
+additional_redirect_urls = ["https://blueprint-web-sigma.vercel.app/**", "http://localhost:3000/**", "blueprint://auth/return"]
+
+# Simple login (issue #13): docs/social-login-setup.md. The values come from
+# the .env in the root of the repository. Take the # away from one company only
+# when its values are there: without them the CLI would send the words "env(...)".
+# The address to register at both companies is
+# https://vlmveqmyckqiaplcqxfr.supabase.co/auth/v1/callback
+#
+[auth.external.google]
+enabled = true
+client_id = "env(GOOGLE_LOGIN_CLIENT_ID)"
+secret = "env(GOOGLE_LOGIN_CLIENT_SECRET)"
+
+# [auth.external.kakao]
+# enabled = true
+# client_id = "env(KAKAO_LOGIN_REST_API_KEY)"
+# secret = "env(KAKAO_LOGIN_CLIENT_SECRET)"
+# # Some Kakao accounts have no e-mail address at all.
+# email_optional = true

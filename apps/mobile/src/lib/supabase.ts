@@ -1,4 +1,5 @@
 import 'react-native-url-polyfill/auto';
+import { socialProviders } from '@blueprint/client';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import Constants from 'expo-constants';
 import { isOnline, onOnlineChange } from './network';
@@ -11,9 +12,14 @@ interface Extra {
   webUrl?: string;
   /** The new way to make a plan; decided when the app is built. */
   startFlow?: boolean;
+  /** `kakao,google`; decided when the app is built, after they are set up in Supabase. */
+  loginProviders?: string;
 }
 
 export const extra: Extra = (Constants.expoConfig?.extra ?? {}) as Extra;
+
+/** The simple logins of this build, in the order of the screen. */
+export const PROVIDERS = socialProviders(extra.loginProviders);
 
 export const SESSION_KEY = 'bp-session';
 

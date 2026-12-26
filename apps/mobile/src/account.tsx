@@ -2,6 +2,7 @@ import {
   colors,
   createAccountApi,
   resolveTheme,
+  toAccountUser,
   toAppError,
   type AccountApi,
   type AccountUser,
@@ -167,12 +168,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         setStatus('guest');
         return;
       }
-      const name = session.user.user_metadata?.name;
-      setUser({
-        id: session.user.id,
-        email: session.user.email ?? '',
-        name: typeof name === 'string' ? name : '',
-      });
+      setUser(toAccountUser(session.user));
       setExpired(false);
       if (!signingOut.current) setLeaving(false);
       setDeleted(false);

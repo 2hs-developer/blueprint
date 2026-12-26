@@ -10,7 +10,7 @@ import { AppButton, Bullets, Check, ErrorBanner, Lead } from '../../../src/ui';
 /** S-11: what is lost, one check, the red button, one last question. */
 export default function DeleteAccountScreen() {
   const ready = useRequireUser({ allowWithoutProfile: true });
-  const { deleteAccount } = useAccount();
+  const { deleteAccount, user } = useAccount();
   const router = useRouter();
   const online = useOnline();
   const [confirmed, setConfirmed] = useState(false);
@@ -19,6 +19,10 @@ export default function DeleteAccountScreen() {
   const [error, setError] = useState<string | null>(null);
 
   if (!ready) return <LoadingScreen />;
+  const lines = [
+    ...COPY.deleteAccount.consequences,
+    ...(user?.socials?.includes('google') ? [COPY.socialAccount.deleteGoogle] : []),
+  ];
 
   async function submit() {
     setBusy(true);
@@ -79,7 +83,7 @@ export default function DeleteAccountScreen() {
       }
     >
       <Lead title={COPY.deleteAccount.title} help={COPY.deleteAccount.help} />
-      <Bullets lines={COPY.deleteAccount.consequences.map((text) => ({ key: text, text }))} />
+      <Bullets lines={lines.map((text) => ({ key: text, text }))} />
     </Screen>
   );
 }

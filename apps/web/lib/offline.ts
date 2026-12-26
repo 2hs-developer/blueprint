@@ -8,6 +8,7 @@ import {
   createTodayApi,
   goalSaves,
   readOfflineOwner,
+  socialProviders,
   type AccountUser,
   type BoardDetail,
   type ChangeResult,
@@ -238,7 +239,14 @@ export async function readSavedAccount(userId: string): Promise<SavedAccount | n
   const profile = ProfileSchema.safeParse(raw?.profile);
   if (user?.id !== userId || !profile.success || profile.data.user_id !== userId) return null;
   return {
-    user: { id: userId, email: String(user.email ?? ''), name: String(user.name ?? '') },
+    user: {
+      id: userId,
+      email: String(user.email ?? ''),
+      name: String(user.name ?? ''),
+      ...(Array.isArray(user.socials)
+        ? { socials: socialProviders(user.socials.join(',')), password: user.password === true }
+        : {}),
+    },
     profile: profile.data,
   };
 }

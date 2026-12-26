@@ -3,7 +3,7 @@
 import { COPY } from '@blueprint/client';
 import { useRouter } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
-import { useAccount } from '../components/account';
+import { useAccount, useViewer } from '../components/account';
 import { GuestTour } from '../components/guest';
 import { Home } from '../components/home';
 import { Waiting } from '../components/plan/main';
@@ -14,10 +14,10 @@ import { START_FLOW, wantsPlan } from '../lib/start-flow';
 
 /** `/` with the new flow: a guest writes the first line, a member sees today. */
 function NewRoot() {
-  const { status, user, recovery, deleted } = useAccount();
+  const { status, recovery, deleted } = useAccount();
+  const viewer = useViewer();
   const router = useRouter();
   const [ready, setReady] = useState(false);
-  const email = user?.email ?? null;
   const { toast, show } = useToast();
   useEffect(() => {
     if (deleted) show(COPY.deleteAccount.done);
@@ -28,7 +28,7 @@ function NewRoot() {
     if (status !== 'signed_in') return setReady(false);
     let gone = false;
     // Pressed before signing in: the plan is made now, also next to another one.
-    void wantsPlan({ email }).then((wants) => {
+    void wantsPlan(viewer).then((wants) => {
       if (gone) return;
       if (wants && isOnline()) router.replace('/new');
       else setReady(true);
@@ -36,7 +36,7 @@ function NewRoot() {
     return () => {
       gone = true;
     };
-  }, [status, email, recovery, router]);
+  }, [status, viewer, recovery, router]);
 
   if (status === 'unconfigured') return <SetupNeeded />;
   if (status === 'guest') {

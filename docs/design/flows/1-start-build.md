@@ -24,7 +24,7 @@
 | 3 | `make-plan` 함수 | AI | `supabase/functions/make-plan`(새로), `supabase/functions/_shared/plan-*.ts`(새로), `_shared/gemini.ts`, `_shared/providers.ts`, `supabase/eval`, `supabase/tests/make-plan*.test.ts` | 부르는 화면이 아직 없다. `generate-board-draft`는 그대로 둔다 |
 | 4 | 웹 화면 | 웹 | `apps/web` 전부 | 1 ~ 3이 나간 뒤에 낸다. 먼저 오늘과 계획, 다음에 새 흐름을 낸다 |
 | 5 | 앱 화면 | 앱 | `apps/mobile` 전부 | 4와 같다. 웹을 기다리지 않는다 |
-| 6 | 간편 로그인 | 나중 (#13) | 그때 정한다 | 없으면 단추를 보이지 않는다 |
+| 6 | 간편 로그인(카카오, Google) | 코드 끝남 (#13). 회사에 등록한 뒤 켠다: `docs/social-login-setup.md` | `packages/client/src/start/social.ts`, 웹 `lib/social.ts`와 `/auth/return`, 앱 `src/flow/social.ts` | 켜지 않으면 단추를 보이지 않는다 |
 | 7 | 다른 기기에서 메일을 눌러도 적은 글이 이어짐(`keep-first-line`) | 나중 | 새 함수 하나 | §5를 본다 |
 | 8 | 영역이 8개로 찬 계획에 직접 적은 일 더하기 | DB | `supabase/migrations/20261226001200`, 그다음 `packages/core`의 `STARTABLE_AREAS` | DB만 넣으면 아무것도 바뀌지 않는다. 순서는 §5를 본다 |
 
@@ -117,7 +117,7 @@
 - **영역이 8개인 계획에 직접 적은 일 더하기**(조각 8). 아홉 번째 영역은 아홉 칸에 들어갈 자리가 없다. 칸을 늘리면 이미 깔린 앱이 계획을 통째로 열지 못한다. 그래서 **칸 없이 목표로만** 두고 아홉 칸 아래에 보여 준다. `projectMandalart`의 `more_areas`, 목록과 마인드맵에서는 다른 영역과 똑같이 나온다. 영역은 모두 16개까지다. 직접 적은 영역은 목표의 `by_hand`가 `true`다. 이름을 바꿔도 이것으로 찾는다. 비어 있으면 모르는 것이다(먼저 만든 계획). `startPlanInput`이 저절로 넣는다.
   - **순서**: ① `20261226001200`을 운영에 넣는다. ② 웹과 앱이 `more_areas`를 그린다. ③ 그 화면이 나간 뒤에 `STARTABLE_AREAS`를 `PLAN_AREA_MAX`로 올린다. 그때까지 `addHandItems`는 8개를 넘으면 `null`을 준다. 화면은 `AI 계획에 더하기`를 보이지 않고 `내가 적은 것만 쓰기`만 둔다. **AI 계획은 보통 8개를 다 채우므로 거의 늘 이렇다.** 확정한 화면과 다른 단 한 곳이다.
   - 아홉 칸 아래의 할 일은 아직 이름 고치기, 지우기, 기한 고치기를 못 한다. 지금 함수가 칸 번호로 찾는다. 흐름 ③에서 넣는다.
-- 간편 로그인, 메일 보내는 서비스, 아침 8시 알림, 인쇄.
+- 네이버와 Apple 로그인, 메일 보내는 서비스, 아침 8시 알림, 인쇄.
 - 옛 계획의 진행률을 새 방식으로 바꾸기. 흐름 ③에서 한다. 웹과 앱이 모두 `progressOptionsFor`를 쓴 뒤라야 숫자가 어긋나지 않는다.
 - 주 5번을 주중에 3번으로 줄이면 이미 한 2번을 안 세는 문제와, 한 주 안에 그만했다가 다시 시작할 때의 횟수. 흐름 ③에서 한 주를 하나로 세면 함께 풀린다(`3-daily-build.md` §6).
 

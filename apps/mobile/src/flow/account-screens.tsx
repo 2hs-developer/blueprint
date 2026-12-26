@@ -6,7 +6,9 @@ import {
   CheckLine,
   ErrorText,
   MainButton,
+  OrLine,
   PasswordField,
+  ProviderButton,
   RoundPicture,
   Screen,
   Sheet,
@@ -16,18 +18,22 @@ import {
   TextField,
   Title,
   TopRow,
+  WrittenBox,
 } from '../start';
-import type { Flow } from './use-flow';
+import { PROVIDERS } from '../lib/supabase';
+import { HAS_PROVIDERS, type Flow } from './use-flow';
 
 const { join: JOIN, mailJoin: MAIL_JOIN, login: LOGIN, mailLogin: MAIL_LOGIN } = START_COPY;
 const { agree: AGREE, mail: MAIL } = START_COPY;
 
 /**
- * No simple login is set up yet, so S-start-02 and S-start-04 would have one
- * button each: their title and sentence stand over the e-mail fields instead.
- * What names Kakao and the others is not said until it is true.
+ * Without a simple login S-start-02 and S-start-04 would have one button each:
+ * their title and sentence stand over the e-mail fields instead. Only the
+ * companies that are switched on are named.
  */
-const FORGOT_SENT = `${MAIL_LOGIN.forgotSent('android').split('. ')[0]}.`;
+const FORGOT_SENT = HAS_PROVIDERS
+  ? MAIL_LOGIN.forgotSent(PROVIDERS)
+  : `${MAIL_LOGIN.forgotSent(PROVIDERS).split('. ')[0]}.`;
 
 type LegalName = 'terms' | 'privacy';
 interface Agreed {
@@ -77,11 +83,76 @@ function Agreement({
 }
 
 const LegalText = ({ name }: { name: LegalName }) =>
-  legalNotices('new')[name].paragraphs.map((text, index) => (
+  legalNotices('new', PROVIDERS)[name].paragraphs.map((text, index) => (
     <Text key={text} top={index === 0 ? 0 : spacing.md}>
       {text}
     </Text>
   ));
+
+/** The simple logins of this build, with why the last try did not work, and e-mail below. */
+function Ways({ flow, byMail }: { flow: Flow; byMail: string }) {
+  const { problem, withProvider, busy } = flow.account;
+  const said =
+    problem &&
+    (problem.what === 'offline'
+      ? START_COPY.common.offline
+      : JOIN[problem.what === 'stopped' ? 'cancelled' : problem.what](problem.provider));
+  return (
+    <>
+      {/* The last button has the 8 below it that stand between them. */}
+      <View style={{ marginTop: spacing.lg }}>
+        {PROVIDERS.map((provider) => (
+          <ProviderButton
+            key={provider}
+            provider={provider}
+            disabled={busy}
+            onPress={() => void withProvider(provider)}
+          >
+            {JOIN.provider(provider)}
+          </ProviderButton>
+        ))}
+      </View>
+      {said ? <ErrorText top={0}>{said}</ErrorText> : null}
+      <OrLine>{JOIN.or}</OrLine>
+      <TextButton disabled={busy} onPress={flow.account.byMail}>
+        {byMail}
+      </TextButton>
+    </>
+  );
+}
+
+/** S-start-02: only where a simple login is set up. */
+export function JoinScreen({ flow }: { flow: Flow }) {
+  const { account, write, hand } = flow;
+  return (
+    <Screen
+      top={
+        <TopRow
+          onBack={flow.back}
+          right={<SmallAction onPress={account.toLogin}>{JOIN.login}</SmallAction>}
+        />
+      }
+    >
+      <Title help={JOIN.help(account.has)}>{JOIN.title}</Title>
+      {account.has === 'nothing' ? null : (
+        <WrittenBox>
+          {account.has === 'items' ? JOIN.ownItems(hand.items.length) : write.line.trim()}
+        </WrittenBox>
+      )}
+      <Ways flow={flow} byMail={JOIN.byMail} />
+    </Screen>
+  );
+}
+
+/** S-start-04: only where a simple login is set up. `notice`: why it is asked again. */
+export function LoginScreen({ flow, notice }: { flow: Flow; notice?: string | null }) {
+  return (
+    <Screen top={<TopRow onBack={flow.back} />}>
+      <Title help={notice ?? LOGIN.help(flow.account.has)}>{LOGIN.title}</Title>
+      <Ways flow={flow} byMail={LOGIN.byMail} />
+    </Screen>
+  );
+}
 
 /** S-start-03. */
 export function MailJoinScreen({ flow }: { flow: Flow }) {
@@ -106,7 +177,11 @@ export function MailJoinScreen({ flow }: { flow: Flow }) {
           </ButtonArea>
         }
       >
-        <Title help={JOIN.help(account.has)}>{JOIN.title}</Title>
+        {HAS_PROVIDERS ? (
+          <Title>{MAIL_JOIN.title}</Title>
+        ) : (
+          <Title help={JOIN.help(account.has)}>{JOIN.title}</Title>
+        )}
         <TextField
           label={MAIL_JOIN.email}
           value={account.email}
@@ -163,7 +238,11 @@ export function MailLoginScreen({ flow, notice }: { flow: Flow; notice?: string 
         </ButtonArea>
       }
     >
-      <Title help={notice ?? help}>{LOGIN.title}</Title>
+      {HAS_PROVIDERS ? (
+        <Title help={notice ?? undefined}>{MAIL_LOGIN.title}</Title>
+      ) : (
+        <Title help={notice ?? help}>{LOGIN.title}</Title>
+      )}
       <TextField
         label={MAIL_JOIN.email}
         value={account.email}
@@ -192,10 +271,15 @@ export function MailLoginScreen({ flow, notice }: { flow: Flow; notice?: string 
       <TextButton start onPress={() => void account.forgotPassword()}>
         {MAIL_LOGIN.forgot}
       </TextButton>
-      {account.forgot ? (
+      {account.forgot || (HAS_PROVIDERS && account.elsewhere) ? (
         <Text tone="muted" top={spacing.sm} accessibilityLiveRegion="polite">
-          {FORGOT_SENT}
+          {account.forgot ? FORGOT_SENT : MAIL_LOGIN.joinedElsewhere(PROVIDERS)}
         </Text>
+      ) : null}
+      {HAS_PROVIDERS && (account.forgot || account.elsewhere) ? (
+        <TextButton start onPress={account.otherWay}>
+          {MAIL_LOGIN.otherWay}
+        </TextButton>
       ) : null}
     </Screen>
   );
@@ -274,6 +358,11 @@ export function MailScreen({ flow }: { flow: Flow }) {
           </Text>
         </Text>
       </Pressable>
+      {HAS_PROVIDERS && mail.often ? (
+        <Text small top={spacing.sm}>
+          {MAIL_LOGIN.joinedElsewhere(PROVIDERS)}
+        </Text>
+      ) : null}
     </Screen>
   );
 }

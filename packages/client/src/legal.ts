@@ -1,4 +1,6 @@
 import { isCurrentTerms, TERMS_VERSION } from '@blueprint/shared-types';
+import { PROVIDER_NAMES } from './start/copy.js';
+import type { SocialProvider } from './start/social.js';
 
 /**
  * Draft notices shown where the terms and the privacy policy will be.
@@ -67,12 +69,43 @@ const NEW_LEGAL: LegalNotices = {
   },
 };
 
+const LEAVING: Record<SocialProvider, string> = {
+  kakao:
+    '회원탈퇴를 하면 카카오와의 연결도 끊어요. 끊지 못했으면 카카오계정 설정에서 끊을 수 있어요.',
+  google: 'Google과의 연결은 Google 계정 설정에서 끊을 수 있어요.',
+};
+
+/** What a simple login adds: only what the switched-on companies give us (issue #13). */
+const socialParagraph = (providers: readonly SocialProvider[]) => {
+  const names = providers.map((provider) => PROVIDER_NAMES[provider]).join('나 ');
+  return [
+    `간편 로그인: ${names}로 로그인하면 그 회사에서 이메일 주소와 그 주소를 확인했는지, 회원 번호를 받아요. 로그인하고 내 계정을 찾는 데만 써요. 이름과 사진은 달라고 하지 않아요. 로그인할 때 그 회사는 Blueprint를 쓴다는 것을 알게 돼요. 적은 글과 계획은 그 회사에 보내지 않아요.`,
+    '같은 이메일로 이미 가입했고 그 회사가 확인한 주소이면 한 계정으로 합쳐요.',
+    ...providers.map((provider) => LEAVING[provider]),
+  ].join(' ');
+};
+
 /**
  * Both texts exist until the new first flow is on everywhere: a person must
- * read what is true for the sign-up they are in.
+ * read what is true for the sign-up they are in. `socials`: the simple logins
+ * of this build. None: the text is the one without them, letter for letter.
+ *
+ * `TERMS_VERSION` stays when one is switched on. Nothing changes for who signs
+ * in by e-mail, and a new person agrees to the text with this paragraph in it.
  */
-export const legalNotices = (signUp: 'old' | 'new'): LegalNotices =>
-  signUp === 'new' ? NEW_LEGAL : LEGAL;
+export function legalNotices(
+  signUp: 'old' | 'new',
+  socials: readonly SocialProvider[] = [],
+): LegalNotices {
+  if (signUp === 'old') return LEGAL;
+  if (socials.length === 0) return NEW_LEGAL;
+  const { terms, privacy } = NEW_LEGAL;
+  const [about = '', collected = '', ...rest] = privacy.paragraphs;
+  return {
+    terms,
+    privacy: { ...privacy, paragraphs: [about, collected, socialParagraph(socials), ...rest] },
+  };
+}
 
 /** What an expert must check before the service is opened. Never shown to people. */
 export const LEGAL_TO_CHECK = [
@@ -84,6 +117,7 @@ export const LEGAL_TO_CHECK = [
   'Whether the notice that a generative AI is used is worded and placed as 인공지능기본법 제31조 asks.',
   'The minimum age and the consent of a parent under 14: neither sign-up asks for an age.',
   'Backups of the database: "바로 지워요" is true for the tables only.',
+  'Simple login: is the text on S-start-06 enough for what Kakao and Google give us, also for a member who first signed up by e-mail and later presses one of them? Kakao asks for its own consent to a transfer abroad (개인정보 국외이전), because Supabase stores the address.',
   'What the full policy still lacks: the person in charge, how to ask for access or correction, the rights of the person.',
 ] as const;
 

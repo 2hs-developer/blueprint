@@ -1,9 +1,9 @@
 import { legalNotices } from '@blueprint/client';
 import { Header } from '../../components/ui';
-import { START_FLOW } from '../../lib/start-flow';
+import { PROVIDERS, START_FLOW } from '../../lib/start-flow';
 
 /** The text that people agree to with the sign-up that is on. */
-const notice = legalNotices(START_FLOW ? 'new' : 'old').privacy;
+const notice = legalNotices(START_FLOW ? 'new' : 'old', PROVIDERS).privacy;
 
 export const metadata = { title: `${notice.title} · Blueprint` };
 

@@ -14,7 +14,7 @@ export type StartPlatform = 'ios' | 'android' | 'web';
 
 export type StartProvider = 'kakao' | 'naver' | 'google' | 'apple';
 
-const PROVIDER_NAMES: Record<StartProvider, string> = {
+export const PROVIDER_NAMES: Record<StartProvider, string> = {
   kakao: '카카오',
   naver: '네이버',
   google: 'Google',
@@ -28,10 +28,9 @@ export function startProviders(platform: StartPlatform): readonly StartProvider[
     : ['kakao', 'naver', 'google', 'apple'];
 }
 
-const providerNames = (platform: StartPlatform) =>
-  startProviders(platform)
-    .map((provider) => PROVIDER_NAMES[provider])
-    .join(', ');
+/** Only the ones that are there to press are named. */
+const providerNames = (providers: readonly StartProvider[]) =>
+  providers.map((provider) => PROVIDER_NAMES[provider]).join(', ');
 
 const DAY_LETTERS = ['월', '화', '수', '목', '금', '토', '일'] as const;
 
@@ -161,7 +160,7 @@ export const START_COPY = {
     ownItems: (n: number) => `직접 적은 할 일 ${n}개`,
     /** Every name here ends in a vowel or ㄹ, so it is always 로. */
     provider: (provider: StartProvider) => `${PROVIDER_NAMES[provider]}로 계속하기`,
-    /** The letter that stands for a logo until the companies' own are in place. */
+    /** Stands for the logo of a company that is not set up yet. */
     providerLetter: (provider: StartProvider) =>
       ({ kakao: '카', naver: '네', google: 'G', apple: 'A' })[provider],
     or: '또는',
@@ -170,6 +169,14 @@ export const START_COPY = {
     /** 로그인 always ends in a consonant: 을. */
     cancelled: (provider: StartProvider) =>
       `${PROVIDER_NAMES[provider]} 로그인을 그만뒀어요. 다른 방법으로도 할 수 있어요.`,
+    failed: (provider: StartProvider) =>
+      `${PROVIDER_NAMES[provider]} 로그인이 되지 않았어요. 다시 누르거나 다른 방법으로 해 주세요.`,
+    unconfirmed: (provider: StartProvider) =>
+      `${PROVIDER_NAMES[provider]}에 등록된 이메일이 아직 확인되지 않았어요. 방금 보낸 메일의 버튼을 누르고 다시 해 주세요.`,
+    blocked: (provider: StartProvider) =>
+      `${PROVIDER_NAMES[provider]} 로그인 화면을 열 수 없어요. 브라우저를 확인하거나 이메일로 해 주세요.`,
+    /** Between the return and what comes next. */
+    returning: '로그인하는 중이에요',
   },
 
   /** S-start-03; the agreement lines are also in S-start-06. */
@@ -209,11 +216,11 @@ export const START_COPY = {
     otherWay: '다른 방법으로 로그인하기',
     emailWrong: EMAIL_WRONG,
     noMatch: '이메일이나 비밀번호가 맞지 않아요. 다시 확인해 주세요.',
-    joinedElsewhere: (platform: StartPlatform) =>
-      `${providerNames(platform)}로 가입했다면 그 방법으로 로그인해 주세요.`,
+    joinedElsewhere: (providers: readonly StartProvider[]) =>
+      `${providerNames(providers)}로 가입했다면 그 방법으로 로그인해 주세요.`,
     forgotNoEmail: '이메일 주소를 먼저 적어 주세요.',
-    forgotSent: (platform: StartPlatform) =>
-      `이메일로 가입했다면 비밀번호를 다시 정하는 메일이 가요. 메일이 안 오면 ${providerNames(platform)}로 로그인해 보세요.`,
+    forgotSent: (providers: readonly StartProvider[]) =>
+      `이메일로 가입했다면 비밀번호를 다시 정하는 메일이 가요. 메일이 안 오면 ${providerNames(providers)}로 로그인해 보세요.`,
   },
 
   /** S-start-06 */

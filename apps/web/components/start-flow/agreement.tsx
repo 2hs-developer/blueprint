@@ -2,11 +2,12 @@
 
 import { START_COPY, legalNotices } from '@blueprint/client';
 import { useState } from 'react';
+import { PROVIDERS } from '../../lib/start-flow';
 import { CheckLine, ErrorText, Lines, MainButton, Sheet, SmallAction, Text } from '../start';
 
 const c = START_COPY.agree;
 /** These screens are only there with the new sign-up. */
-const LEGAL = legalNotices('new');
+const LEGAL = legalNotices('new', PROVIDERS);
 export type Agreed = readonly [terms: boolean, privacy: boolean];
 export type LegalName = 'terms' | 'privacy';
 export const NOT_AGREED: Agreed = [false, false];

@@ -7,6 +7,7 @@ import {
   labelFor,
   lineHeight,
   radius,
+  signInWays,
   spacing,
   toAppError,
   type CreatedMcpToken,
@@ -99,6 +100,7 @@ export default function SettingsScreen() {
   }, [ready, online, loadTokens]);
 
   if (!ready || !account.user) return <LoadingScreen />;
+  const ways = signInWays(account.user);
 
   async function changeTheme(mode: ThemeMode) {
     try {
@@ -320,8 +322,13 @@ export default function SettingsScreen() {
             <View style={layout.grow}>
               <T>{user.name || '이름 없음'}</T>
               <T size="caption" tone="muted">
-                {user.email}
+                {user.email || COPY.socialAccount.noEmail}
               </T>
+              {ways ? (
+                <T size="caption" tone="muted">
+                  {ways}
+                </T>
+              ) : null}
             </View>
             <AppButton label="로그아웃" variant="secondary" inline onPress={() => ask('signout')} />
           </Row>

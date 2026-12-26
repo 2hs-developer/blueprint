@@ -394,6 +394,19 @@ body:has(.st-screen.is-white) {
   text-align: center;
 }
 
+.st-logo {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+}
+
+.st-logo img {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
 .st-or {
   display: flex;
   align-items: center;
@@ -1308,6 +1321,16 @@ dialog.st-sheet::backdrop {
 
 .is-large .st-today-item > .st-tick {
   margin-top: 0;
+}
+
+.is-large .st-logo {
+  width: 48px;
+  height: 48px;
+}
+
+.is-large .st-logo img {
+  width: 32px;
+  height: 32px;
 }
 
 .is-large .st-letter {

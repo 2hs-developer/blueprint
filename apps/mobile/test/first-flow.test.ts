@@ -69,7 +69,7 @@ describe('what waits to be kept', () => {
     const keeper = createKeeper(store);
     keeper.keep({ line: '비밀' });
     await keeper.forget();
-    await keeper.flush({ email: A });
+    await keeper.flush({ id: 'a', email: A });
     expect(await store.read(null)).toEqual({ state: 'none' });
   });
 
@@ -78,8 +78,8 @@ describe('what waits to be kept', () => {
     const keeper = createKeeper(store);
     keeper.keep({ way: 'line', pressed: true });
     keeper.keep({ line: '운동' });
-    await keeper.flush({ email: A });
-    expect(await store.read({ email: A })).toMatchObject({
+    await keeper.flush({ id: 'a', email: A });
+    expect(await store.read({ id: 'a', email: A })).toMatchObject({
       state: 'own',
       draft: { line: '운동', way: 'line', pressed: true, email: A },
     });

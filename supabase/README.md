@@ -176,6 +176,8 @@ Supabase 문서에 따르면 2026-06-03 이후 만든 무료 프로젝트는 기
 
 순서: ① 내보내기 파일 삭제 → ② DB 함수 `account_delete_data`가 아래 표의 행을 **한 트랜잭션**으로 삭제(중간에 실패하면 전부 되돌림) → ③ Auth 사용자 삭제.
 
+카카오로 로그인하는 사람은 ②와 ③ 사이에 카카오 쪽 연결도 끊는다(이슈 #13). 비밀값 `KAKAO_ADMIN_KEY`가 있을 때만 하고, 실패하면 기록만 남기고 탈퇴는 끝낸다. 카카오 로그인을 켜기 전에 이 값을 등록하고 함수를 다시 배포한다: [`docs/social-login-setup.md`](../docs/social-login-setup.md).
+
 | 표 / 대상 | 지워지는 것 | 방법 |
 | --- | --- | --- |
 | Storage `print-exports` 버킷 | 본인 내보내기 파일(`print_exports.storage_path`) | ① 함수가 Storage API로 삭제. 버킷 이름은 `PRINT_EXPORTS_BUCKET`으로 바꿀 수 있다 |
@@ -204,4 +206,4 @@ Supabase 문서에 따르면 2026-06-03 이후 만든 무료 프로젝트는 기
 - **권한.** `account_delete_data` · `account_export_paths`는 `service_role`만 실행할 수 있다. 로그인한 사용자나 방문자가 직접 부르면 거부된다. service role key는 함수 안에서만 쓴다.
 - **새 표를 추가할 때.** `tests/helpers.ts`의 `ALL_TABLES`에 넣으면 `tests/account-deletion.test.ts`가 실패한다. `account_delete_data`에 삭제를 추가하고(새 마이그레이션), 테스트의 예시 데이터에도 행을 넣는다.
 - **하지 않는 것.** 구독 해지(결제 연동 이후), 삭제 전 내보내기(#6), Supabase가 보관하는 백업 · 로그에서의 삭제.
-- **배포(아직 하지 않음).** `shared-types` 빌드 → `pnpm exec supabase db push --linked` → `pnpm exec supabase functions deploy delete-account`. 새 비밀값은 필요 없다. `db push`는 `20261226000000`부터 `20261226000900`까지를 함께 올려야 한다: 모든 표를 지우는 최신 삭제 함수는 `000900`에 있다.
+- **배포(아직 하지 않음).** `shared-types` 빌드 → `pnpm exec supabase db push --linked` → `pnpm exec supabase functions deploy delete-account`. 새 비밀값은 카카오 로그인을 켤 때만 필요하다(`KAKAO_ADMIN_KEY`). `db push`는 `20261226000000`부터 `20261226000900`까지를 함께 올려야 한다: 모든 표를 지우는 최신 삭제 함수는 `000900`에 있다.

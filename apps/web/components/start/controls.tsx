@@ -1,6 +1,14 @@
 'use client';
 
-import { START_COPY, type StartIconName } from '@blueprint/client';
+import {
+  PROVIDER_LOOKS,
+  PROVIDER_MARKS,
+  PROVIDER_RADIUS,
+  START_COPY,
+  type SocialProvider,
+  type StartIconName,
+  type StartProvider,
+} from '@blueprint/client';
 import { useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { classes } from './hooks';
 import { Icon } from './icon';
@@ -245,13 +253,47 @@ export function CircleButtons({
   );
 }
 
-/** Another company's account. `letter` stands in for its logo. */
-export function ProviderButton({ letter, children, ...rest }: ButtonProps & { letter: ReactNode }) {
+const isSocial = (provider: StartProvider): provider is SocialProvider =>
+  provider in PROVIDER_MARKS;
+
+/** Another company's account, in its own colours. A letter stands in where there is no logo yet. */
+export function ProviderButton({
+  provider,
+  children,
+  ...rest
+}: ButtonProps & { provider: StartProvider }) {
+  if (!isSocial(provider)) {
+    return (
+      <button type="button" {...rest} className="st-provider">
+        <i className="st-letter" data-mark="" aria-hidden="true">
+          {START_COPY.join.providerLetter(provider)}
+        </i>
+        <span>{children}</span>
+      </button>
+    );
+  }
+  const { light, dark } = PROVIDER_LOOKS[provider];
+  // `color-scheme` follows the theme of the app, so this does too.
+  const both = (a: string, b: string) => (a === b ? a : `light-dark(${a}, ${b})`);
   return (
-    <button type="button" {...rest} className="st-provider">
-      <i className="st-letter" data-mark="" aria-hidden="true">
-        {letter}
-      </i>
+    <button
+      type="button"
+      {...rest}
+      className="st-provider"
+      style={{
+        borderRadius: PROVIDER_RADIUS,
+        background: both(light.background, dark.background),
+        color: both(light.text, dark.text),
+        boxShadow:
+          light.border && dark.border
+            ? `inset 0 0 0 1px ${both(light.border, dark.border)}`
+            : 'none',
+      }}
+    >
+      <span className="st-logo" aria-hidden="true">
+        {/* A file of the company as it is; the words beside it say what it is. */}
+        <img src={PROVIDER_MARKS[provider]} alt="" />
+      </span>
       <span>{children}</span>
     </button>
   );

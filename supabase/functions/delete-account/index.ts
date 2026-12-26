@@ -1,9 +1,10 @@
 // Supabase Edge Function (Deno): POST { confirm } -> { deleted: true, counts }.
 // Deletes the caller's export files, rows and Auth user (issue #12, REQ-33).
 // The service role key stays on the server; the user id comes from the
-// verified login token only. Optional secret: PRINT_EXPORTS_BUCKET.
+// verified login token only. Optional secrets: PRINT_EXPORTS_BUCKET, and
+// KAKAO_ADMIN_KEY, needed as soon as people can sign in with Kakao (issue #13).
 import { createClient } from '@supabase/supabase-js';
-import { handleDeleteAccount } from '../_shared/account.ts';
+import { handleDeleteAccount, kakaoUnlink } from '../_shared/account.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -47,6 +48,7 @@ Deno.serve(async (request: Request) => {
       if (deleted.error) throw new Error(deleted.error.message);
       return (deleted.data ?? {}) as Record<string, number>;
     },
+    unlink: kakaoUnlink(data.user?.identities, Deno.env.get('KAKAO_ADMIN_KEY')),
     deleteAuthUser: async (userId) => {
       const { error } = await admin.auth.admin.deleteUser(userId);
       // Already gone (an earlier attempt got this far): nothing left to do.

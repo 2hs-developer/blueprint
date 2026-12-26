@@ -9,14 +9,18 @@ import {
   picksOf,
   wayOf,
   type HandLines,
+  readSocialReturn,
+  type SocialProblem,
+  type SocialProvider,
   type StartDraftEdit,
-  type StartProvider,
   type StartWay,
 } from '@blueprint/client';
 import { checkPlanText, startChoice } from '@blueprint/core';
 import { useEffect, useRef, useState } from 'react';
 import { startDrafts } from '../../lib/start-flow';
-import { getSupabase } from '../../lib/supabase';
+import { safeNextPath } from '../../lib/paths';
+import { leaveFor } from '../../lib/social';
+import { endTrip, readTrip, type Trip } from '../../lib/social-trip';
 import { useAccount } from '../account';
 import {
   HAS_PROVIDERS,
@@ -63,6 +67,49 @@ export function GuestFlow({
   /** The address they were given to in this visit. */
   const owner = useRef<string | null>(null);
   const touched = useRef({ text: false, hand: false });
+  /** Why a simple login did not work. */
+  const [problem, setProblem] = useState<{
+    provider: SocialProvider;
+    what: SocialProblem;
+  } | null>(null);
+  /** What this page knew before it was left for a simple login that came to nothing. */
+  const trip = useRef<Trip | null | undefined>(undefined);
+  const leaving = useRef(false);
+
+  useEffect(() => {
+    if (trip.current !== undefined) return;
+    const from = readTrip();
+    trip.current = from;
+    if (!from) return;
+    endTrip();
+    mine.current = from.words.mine;
+    owner.current = from.words.givenTo;
+    // Supabase brings some errors to the first page. Without any word the person went back.
+    const said = readSocialReturn(window.location.href);
+    if (said) {
+      window.history.replaceState(window.history.state, '', window.location.pathname);
+      replace(from.step);
+    }
+    const what =
+      from.problem === undefined
+        ? said && 'problem' in said
+          ? said.problem
+          : 'stopped'
+        : from.problem;
+    if (what) setProblem({ provider: from.provider, what });
+  }, [replace]);
+  // The same page again, as it was left: the browser kept it.
+  useEffect(() => {
+    const seen = (event: PageTransitionEvent) => {
+      const from = event.persisted && leaving.current ? readTrip() : null;
+      leaving.current = false;
+      if (!from) return;
+      endTrip();
+      setProblem({ provider: from.provider, what: 'stopped' });
+    };
+    window.addEventListener('pageshow', seen);
+    return () => window.removeEventListener('pageshow', seen);
+  }, []);
 
   useEffect(() => {
     let gone = false;
@@ -72,7 +119,8 @@ export function GuestFlow({
       if (!touched.current.text) setText(draft.line);
       if (!touched.current.hand && draft.hand) setHand(draft.hand);
       if (draft.email) {
-        leftBy.current = draft.email;
+        // Given to that address in this visit is not left by an earlier one.
+        leftBy.current = trip.current ? trip.current.words.leftBy : draft.email;
         if (draft.pressed) setEmail((typed) => typed || draft.email!);
       }
       if (draft.pressed) setWay(wayOf(draft));
@@ -143,14 +191,28 @@ export function GuestFlow({
     await save({ email: email.trim(), ...(theirs ? {} : { pressed: false }) });
   };
 
-  async function onProvider(provider: StartProvider) {
-    const client = getSupabase();
-    if (!client) return;
-    const { error } = await client.auth.signInWithOAuth({
-      provider: provider as Parameters<typeof client.auth.signInWithOAuth>[0]['provider'],
-      options: { redirectTo: `${window.location.origin}/` },
+  /** Who signs in is only known on the way back: `/auth/return` gives the words out. */
+  async function onProvider(provider: SocialProvider, from: 'join' | 'login') {
+    if (leaving.current) return;
+    leaving.current = true;
+    setProblem(null);
+    const { pathname, search } = window.location;
+    const what = await leaveFor({
+      provider,
+      step: from,
+      from: `${pathname}${search}`,
+      next: safeNextPath(new URLSearchParams(search).get('next')),
+      words: {
+        any: text.trim() !== '' || hand.items.length > 0,
+        mine: mine.current,
+        leftBy: leftBy.current,
+        givenTo: owner.current,
+      },
     });
-    if (error) throw error;
+    if (!what) return;
+    leaving.current = false;
+    endTrip();
+    setProblem({ provider, what });
   }
 
   // The password is not kept: after a reload it is asked for once more.
@@ -178,7 +240,9 @@ export function GuestFlow({
         key={step}
         returning={step === 'login'}
         kept={kept}
-        onProvider={onProvider}
+        notice={notice}
+        problem={problem}
+        onProvider={(provider) => void onProvider(provider, step)}
         onMail={() => go(step === 'login' ? 'maillogin' : 'mailjoin')}
         onLogin={step === 'join' ? () => go('login') : undefined}
         onBack={() => back('line')}

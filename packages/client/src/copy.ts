@@ -210,6 +210,17 @@ export const COPY = {
     postponed: '다음에 다시 알려 드릴게요',
     kept: '적어 뒀어요. 인터넷에 연결되면 저장할게요.',
   },
+  /** Settings of an account with a simple login (issue #13). */
+  socialAccount: {
+    noEmail: '이메일 주소를 받지 않은 계정이에요.',
+    /** `names`: 카카오, Google. */
+    ways: (names: readonly string[], password: boolean) =>
+      password
+        ? `이메일과 ${names.join(', ')} 계정으로 로그인할 수 있어요.`
+        : `${names.join(', ')} 계정으로 로그인해요.`,
+    /** Google does not let us end it: we keep no key of theirs. */
+    deleteGoogle: 'Google 계정에 남는 연결 기록은 Google 계정 설정에서 지울 수 있어요.',
+  },
   deleteAccount: {
     link: '회원 탈퇴',
     title: '정말 탈퇴할까요?',

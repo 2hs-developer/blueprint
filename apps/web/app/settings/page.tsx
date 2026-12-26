@@ -7,6 +7,7 @@ import {
   describeScopes,
   formatRelativeTime,
   labelFor,
+  signInWays,
   toAppError,
   type CreatedMcpToken,
   type McpTokenSummary,
@@ -163,6 +164,7 @@ export default function SettingsPage() {
 
   const { profile, user } = account;
   const now = new Date();
+  const ways = signInWays(user);
 
   return (
     <main className="screen">
@@ -178,7 +180,13 @@ export default function SettingsPage() {
             <span className="grow">
               <strong>{user.name || '이름 없음'}</strong>
               <br />
-              <span className="small muted">{user.email}</span>
+              <span className="small muted">{user.email || COPY.socialAccount.noEmail}</span>
+              {ways ? (
+                <>
+                  <br />
+                  <span className="small muted">{ways}</span>
+                </>
+              ) : null}
             </span>
             <Button
               variant="secondary"

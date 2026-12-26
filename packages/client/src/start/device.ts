@@ -54,6 +54,11 @@ export interface StartDraft {
   /** The address given at sign-up or login; null while still a guest. */
   email: string | null;
   hand: HandDraft | null;
+  /**
+   * The account it belongs to, once someone signed in has it. Decides before
+   * `email`: a simple login may come without an address.
+   */
+  user_id?: string;
   /** Kept by someone signed in: not shown to a guest, also when the login ran out. */
   member?: true;
   /** When anything last changed; 7 days later it is gone. */
@@ -70,7 +75,7 @@ export type StartDraftEdit = Partial<
 };
 
 /** The signed-in person; null for a guest. */
-export type StartViewer = { email: string | null } | null;
+export type StartViewer = { id: string; email: string | null } | null;
 
 export type StartDraftRead =
   /** `own`: go on by itself when `pressed`. */
@@ -124,6 +129,7 @@ function parseDraft(text: string): StartDraft {
     january: typeof raw.january === 'string' ? raw.january : null,
     email: raw.email,
     hand: parseHand(raw.hand),
+    ...(typeof raw.user_id === 'string' ? { user_id: raw.user_id } : {}),
     ...(raw.member === true ? { member: true } : {}),
     saved_at: TimestampSchema.parse(raw.saved_at),
   };
@@ -180,8 +186,11 @@ export function createStartDraftStore(
   function sort(draft: StartDraft | null, viewer: StartViewer): StartDraftRead {
     if (!draft) return { state: 'none' };
     if (!viewer) return draft.member ? { state: 'other' } : { state: 'own', draft };
+    if (draft.user_id !== undefined) {
+      return draft.user_id === viewer.id ? { state: 'own', draft } : { state: 'other' };
+    }
     if (draft.email === null) return { state: 'unclaimed', draft };
-    return viewer.email !== null && sameAddress(viewer.email, draft.email)
+    return viewer.email && sameAddress(viewer.email, draft.email)
       ? { state: 'own', draft }
       : { state: 'other' };
   }
@@ -222,9 +231,9 @@ export function createStartDraftStore(
           pressed: edit.pressed ?? old.pressed,
           way: edit.way === undefined ? old.way : edit.way,
           january: edit.january === undefined ? old.january : edit.january,
-          email: viewer?.email ?? (edit.email === undefined ? old.email : edit.email),
+          email: viewer ? viewer.email || null : edit.email === undefined ? old.email : edit.email,
           hand: handAfter(old.hand, edit),
-          ...(viewer ? { member: true } : {}),
+          ...(viewer ? { user_id: viewer.id, member: true } : {}),
           saved_at: at,
         };
         await storage.setItem(START_DRAFT_KEY, JSON.stringify({ version: VERSION, ...next }));

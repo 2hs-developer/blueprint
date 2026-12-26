@@ -7,16 +7,24 @@ import {
   type ThemeMode,
 } from '@blueprint/shared-types';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { COPY } from '../copy.js';
 import type { ProfileAnswers } from '../flows/onboarding.js';
 import type { Consents } from '../flows/signup.js';
+import { PROVIDER_NAMES } from '../start/copy.js';
+import { socialProviders, type SocialProvider } from '../start/social.js';
 import { AppError, toAppError } from './errors.js';
 
 export const DELETE_ACCOUNT_FUNCTION = 'delete-account';
 
 export interface AccountUser {
   id: string;
+  /** Empty when a simple login came without one. */
   email: string;
   name: string;
+  /** The simple logins of this account; left out when it has only a password. */
+  socials?: readonly SocialProvider[];
+  /** There is a password as well. */
+  password?: boolean;
 }
 
 export interface McpTokenSummary {
@@ -53,14 +61,33 @@ interface SignUpInput {
   redirectTo?: string;
 }
 
-function toUser(user: {
+/** The signed-in person as the screens need them, from a Supabase user. */
+export function toAccountUser(user: {
   id: string;
   email?: string | null;
+  app_metadata?: { providers?: unknown; provider?: unknown } | null;
   user_metadata?: Record<string, unknown> | null;
 }): AccountUser {
   const name = user.user_metadata?.name;
-  return { id: user.id, email: user.email ?? '', name: typeof name === 'string' ? name : '' };
+  const { providers, provider } = user.app_metadata ?? {};
+  const ways = Array.isArray(providers) ? providers.map(String) : [String(provider ?? '')];
+  const socials = socialProviders(ways.join(','));
+  return {
+    id: user.id,
+    email: user.email ?? '',
+    name: typeof name === 'string' ? name : '',
+    ...(socials.length > 0 ? { socials, password: ways.includes('email') } : {}),
+  };
 }
+
+/** How this account signs in, for the settings. Null: with a password only, as always. */
+export const signInWays = ({ socials, password }: AccountUser): string | null =>
+  socials?.length
+    ? COPY.socialAccount.ways(
+        socials.map((provider) => PROVIDER_NAMES[provider]),
+        password === true,
+      )
+    : null;
 
 /**
  * Maps a failed Edge Function call to an `AppError`. supabase-js reports the
@@ -120,7 +147,7 @@ export function createAccountApi(client: SupabaseClient) {
     async getUser(): Promise<AccountUser | null> {
       const { data, error } = await client.auth.getSession();
       if (error) throw toAppError(error);
-      return data.session ? toUser(data.session.user) : null;
+      return data.session ? toAccountUser(data.session.user) : null;
     },
 
     async signIn(email: string, password: string): Promise<AccountUser> {
@@ -129,7 +156,7 @@ export function createAccountApi(client: SupabaseClient) {
         password,
       });
       if (error || !data.user) throw toAppError(error);
-      return toUser(data.user);
+      return toAccountUser(data.user);
     },
 
     async signUp(input: SignUpInput): Promise<SignUpResult> {
@@ -151,7 +178,7 @@ export function createAccountApi(client: SupabaseClient) {
       if (data.user && data.user.identities && data.user.identities.length === 0) {
         throw new AppError('already_registered');
       }
-      if (data.session && data.user) return { status: 'signed_in', user: toUser(data.user) };
+      if (data.session && data.user) return { status: 'signed_in', user: toAccountUser(data.user) };
       return { status: 'confirm_email' };
     },
 

@@ -1,7 +1,14 @@
 'use client';
 
 import type { AppError } from '@blueprint/client';
-import { createAccountApi, toAppError, type AccountApi, type AccountUser } from '@blueprint/client';
+import {
+  createAccountApi,
+  toAccountUser,
+  toAppError,
+  type AccountApi,
+  type AccountUser,
+  type StartViewer,
+} from '@blueprint/client';
 import type { Profile, ThemeMode } from '@blueprint/shared-types';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -177,13 +184,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       }
       if (event === 'PASSWORD_RECOVERY') setRecovery(true);
       if (event === 'USER_UPDATED') setRecovery(false);
-      const name = login.user.user_metadata?.name;
       session.setKnown(true);
-      signIn({
-        id: login.user.id,
-        email: login.user.email ?? '',
-        name: typeof name === 'string' ? name : '',
-      });
+      signIn(toAccountUser(login.user));
       setExpired(false);
       if (!signingOut.current) setLeaving(false);
       setDeleted(false);
@@ -307,6 +309,13 @@ export function useAccount(): AccountState {
   const value = useContext(AccountContext);
   if (!value) throw new Error('useAccount must be used inside AccountProvider');
   return value;
+}
+
+/** Who the words on this device are compared with; the same object while it is the same person. */
+export function useViewer(): StartViewer {
+  const { user } = useAccount();
+  const { id = null, email = null } = user ?? {};
+  return useMemo(() => (id ? { id, email } : null), [id, email]);
 }
 
 /**

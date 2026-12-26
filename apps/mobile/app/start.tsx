@@ -4,6 +4,8 @@ import { useState, useSyncExternalStore } from 'react';
 import { useAccount } from '../src/account';
 import {
   AgreeSheet,
+  JoinScreen,
+  LoginScreen,
   MailJoinScreen,
   MailLoginScreen,
   MailScreen,
@@ -51,6 +53,7 @@ function useVisit(userId: string | null): string {
 
 const SCREENS = {
   write: WriteScreen,
+  join: JoinScreen,
   mailJoin: MailJoinScreen,
   mail: MailScreen,
   making: MakingScreen,
@@ -68,10 +71,14 @@ function StartFlow({ again, expired }: { again: boolean; expired: boolean }) {
   const { step } = params;
   const flow = useFlow({
     first: expired
-      ? 'mailLogin'
-      : !again && (step === 'mailJoin' || step === 'mailLogin')
-        ? step
-        : undefined,
+      ? 'login'
+      : again
+        ? undefined
+        : step === 'mailJoin'
+          ? 'join'
+          : step === 'mailLogin'
+            ? 'login'
+            : undefined,
     next: safeNextPath(params.next),
   });
   const { screen, hasPlan, write } = flow;
@@ -90,12 +97,14 @@ function StartFlow({ again, expired }: { again: boolean; expired: boolean }) {
       </Screen>
     );
   }
-  if (screen === 'mailLogin') {
+  const notice = expired || params.reason === 'expired' ? ERROR_MESSAGES.session_expired : null;
+  if (screen === 'mailLogin') return <MailLoginScreen flow={flow} notice={notice} />;
+  if (screen === 'login') {
     return (
-      <MailLoginScreen
-        flow={flow}
-        notice={expired || params.reason === 'expired' ? ERROR_MESSAGES.session_expired : null}
-      />
+      <>
+        <LoginScreen flow={flow} notice={notice} />
+        <AgreeSheet flow={flow} />
+      </>
     );
   }
   const Shown = SCREENS[screen];

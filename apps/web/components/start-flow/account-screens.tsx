@@ -8,7 +8,8 @@ import {
   toAppError,
   TERMS_VERSION,
   type AccountApi,
-  type StartProvider,
+  type SocialProblem,
+  type SocialProvider,
 } from '@blueprint/client';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { isOnline } from '../../lib/offline';
@@ -56,10 +57,17 @@ function KeptBox({ kept }: { kept: Kept }) {
   return <WrittenBox>{kept.kind === 'text' ? kept.text : join.ownItems(kept.count)}</WrittenBox>;
 }
 
+const problemText = ({ provider, what }: { provider: SocialProvider; what: SocialProblem }) => {
+  if (what === 'offline') return common.offline;
+  return join[what === 'stopped' ? 'cancelled' : what](provider);
+};
+
 /** S-start-02 and 04: only where a simple login is set up. */
 export function WaysScreen({
   returning,
   kept,
+  notice,
+  problem,
   onProvider,
   onMail,
   onLogin,
@@ -67,12 +75,15 @@ export function WaysScreen({
 }: {
   returning: boolean;
   kept: Kept;
-  onProvider(provider: StartProvider): Promise<void>;
+  /** Why the login is asked again. */
+  notice?: string | null;
+  /** Why the last try did not work. */
+  problem: { provider: SocialProvider; what: SocialProblem } | null;
+  onProvider(provider: SocialProvider): void;
   onMail(): void;
   onLogin?(): void;
   onBack(): void;
 }) {
-  const [error, setError] = useState<string | null>(null);
   const c = returning ? login : join;
   return (
     <Screen
@@ -83,24 +94,16 @@ export function WaysScreen({
         />
       }
     >
-      <Title help={c.help(has(kept))}>{c.title}</Title>
+      <Title help={(returning && notice) || c.help(has(kept))}>{c.title}</Title>
       {returning ? null : <KeptBox kept={kept} />}
       <div style={{ marginTop: 24 }}>
         {PROVIDERS.map((provider) => (
-          <ProviderButton
-            key={provider}
-            letter={join.providerLetter(provider)}
-            onClick={() => {
-              setError(null);
-              if (!isOnline()) return setError(common.offline);
-              onProvider(provider).catch(() => setError(join.cancelled(provider)));
-            }}
-          >
+          <ProviderButton key={provider} provider={provider} onClick={() => onProvider(provider)}>
             {join.provider(provider)}
           </ProviderButton>
         ))}
       </div>
-      {error ? <ErrorText>{error}</ErrorText> : null}
+      {problem ? <ErrorText>{problemText(problem)}</ErrorText> : null}
       <OrLine>{join.or}</OrLine>
       <TextButton onClick={onMail}>{c.byMail}</TextButton>
     </Screen>
@@ -263,8 +266,8 @@ export function MailJoinScreen({
 
 /** Without a simple login, only the half that is about the mail is true. */
 const FORGOT = HAS_PROVIDERS
-  ? mailLogin.forgotSent('web')
-  : `${mailLogin.forgotSent('web').split('. ')[0]}.`;
+  ? mailLogin.forgotSent(PROVIDERS)
+  : `${mailLogin.forgotSent(PROVIDERS).split('. ')[0]}.`;
 
 /** S-start-05. Without a simple login it stands in for S-start-04 as well. */
 export function MailLoginScreen({
@@ -310,7 +313,7 @@ export function MailLoginScreen({
       else if (code === 'email_not_confirmed') setErrors({ password: mail.notConfirmed });
       else if (code === 'invalid_credentials') {
         setErrors({ password: mailLogin.noMatch });
-        if (HAS_PROVIDERS) setSaid(mailLogin.joinedElsewhere('web'));
+        if (HAS_PROVIDERS) setSaid(mailLogin.joinedElsewhere(PROVIDERS));
       } else setErrors({ other: message });
       setBusy(false);
       firstWrong();
@@ -519,7 +522,7 @@ export function MailScreen({
       </button>
       {sent > 1 && HAS_PROVIDERS ? (
         <Text small top={8}>
-          {mailLogin.joinedElsewhere('web')}
+          {mailLogin.joinedElsewhere(PROVIDERS)}
         </Text>
       ) : null}
     </Screen>

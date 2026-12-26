@@ -37,8 +37,11 @@ const said: string[] = [
   ]),
   // The document gives one company as the example for all four.
   C.join.cancelled('kakao'),
-  C.mailLogin.joinedElsewhere('ios'),
-  C.mailLogin.forgotSent('ios'),
+  C.join.failed('kakao'),
+  C.join.unconfirmed('kakao'),
+  C.join.blocked('kakao'),
+  C.mailLogin.joinedElsewhere(startProviders('ios')),
+  C.mailLogin.forgotSent(startProviders('ios')),
   C.agree.required(C.agree.terms),
   C.agree.required(C.agree.privacy),
   C.agree.viewName(C.agree.terms),
@@ -170,10 +173,10 @@ describe('the words of the first flow', () => {
   it('leaves Apple out on Android, in the buttons and in the sentences', () => {
     expect(startProviders('android')).not.toContain('apple');
     expect(startProviders('web')).toHaveLength(4);
-    expect(C.mailLogin.joinedElsewhere('android')).toBe(
+    expect(C.mailLogin.joinedElsewhere(startProviders('android'))).toBe(
       '카카오, 네이버, Google로 가입했다면 그 방법으로 로그인해 주세요.',
     );
-    expect(C.mailLogin.forgotSent('android')).not.toContain('Apple');
+    expect(C.mailLogin.forgotSent(startProviders('android'))).not.toContain('Apple');
   });
 
   it('is quiet about five items on the first day', () => {

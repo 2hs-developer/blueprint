@@ -38,7 +38,7 @@ import { afterSheets } from '../../lib/sheet-back';
 import { clearStartDraft, handSent, startDrafts } from '../../lib/start-flow';
 import { getSupabase } from '../../lib/supabase';
 import { loginPath } from '../../lib/paths';
-import { useAccount } from '../account';
+import { useAccount, useViewer } from '../account';
 import { AgreeSheet } from './agreement';
 import { LineScreen } from './line-screen';
 import { MakingScreen, type MakingState } from './making-screen';
@@ -84,11 +84,10 @@ export function MemberFlow({
   /** Shown until it is known where to go on. */
   waiting: React.ReactNode;
 }) {
-  const { user, profile, setProfile, api: account } = useAccount();
+  const { profile, setProfile, api: account } = useAccount();
   const router = useRouter();
   const { step: asked, go, replace, back } = useSteps<Step>(STEPS, 'line');
-  const email = user?.email ?? null;
-  const viewer = useMemo(() => ({ email }), [email]);
+  const viewer = useViewer();
   const api = useMemo(() => {
     const client = getSupabase();
     return client && createStartApi(client);

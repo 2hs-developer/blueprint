@@ -160,7 +160,7 @@ function Line({ text = '', state }: { text?: string; state?: 'over' | 'unclear' 
 }
 
 const providers = startProviders('ios').map((provider) => (
-  <ProviderButton key={provider} letter={C.join.providerLetter(provider)}>
+  <ProviderButton key={provider} provider={provider}>
     {C.join.provider(provider)}
   </ProviderButton>
 ));

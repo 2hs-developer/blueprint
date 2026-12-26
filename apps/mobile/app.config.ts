@@ -21,5 +21,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     webUrl: process.env.WEB_URL ?? '',
     // The first flow (docs/design/flows/1-start-build.md). Off until it is opened.
     startFlow: process.env.EXPO_PUBLIC_START_FLOW === 'on',
+    // Simple logins set up in Supabase, such as `kakao,google`. None: e-mail only.
+    loginProviders: process.env.EXPO_PUBLIC_LOGIN_PROVIDERS ?? '',
   },
 });

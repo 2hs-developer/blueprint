@@ -1,7 +1,7 @@
 import {
   createStartDraftStore,
+  socialProviders,
   type OfflineStorage,
-  type StartProvider,
   type StartViewer,
 } from '@blueprint/client';
 import { createHandSent } from './hand-sent';
@@ -9,11 +9,11 @@ import { createHandSent } from './hand-sent';
 /** The new first flow. Off until `make-plan` and `start_plan` are deployed. */
 export const START_FLOW = process.env.NEXT_PUBLIC_START_FLOW === '1';
 
-const KNOWN: readonly StartProvider[] = ['kakao', 'naver', 'google', 'apple'];
-/** Simple logins that are set up on the server ("kakao,google"); none today. */
-export const PROVIDERS: readonly StartProvider[] = KNOWN.filter((provider) =>
-  (process.env.NEXT_PUBLIC_LOGIN_PROVIDERS ?? '').split(',').includes(provider),
-);
+/**
+ * Simple logins that are set up on the server (`kakao,google`). Set up first:
+ * a button without it leads to an error page. docs/social-login-setup.md.
+ */
+export const PROVIDERS = socialProviders(process.env.NEXT_PUBLIC_LOGIN_PROVIDERS);
 
 const storage: OfflineStorage = {
   getItem: async (key) => window.localStorage.getItem(key),

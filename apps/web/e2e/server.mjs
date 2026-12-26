@@ -1,8 +1,8 @@
-/* global Buffer, URL, setTimeout */
+/* global Buffer, URL, URLSearchParams, setTimeout */
 // Stands in for Supabase on this computer: the real migrations in an
 // in-process PostgreSQL, behind as much of its web address as the app uses.
 // Nothing leaves this machine and no real account is involved.
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { checkPlanText } from '@blueprint/core';
 import { createDatabase } from '../../../supabase/tests/helpers.ts';
@@ -39,17 +39,25 @@ export async function startServer() {
     unconfirmed: new Set(),
     mails: [],
     calls: [],
+    /**
+     * Who is signed in at the company, for its page here: `id`, `email` (null:
+     * not given) and `verified`. `broken`: its login fails after the button.
+     */
+    person: { id: 'k-1', email: 'new@example.test', verified: true, broken: false },
+    /** What was asked of the company, and the codes that nobody has used yet. */
+    asked: [],
+    codes: new Map(),
   };
 
   const userOf = (id) => [...state.users.values()].find((user) => user.id === id) ?? null;
-  const publicUser = ({ id, email, name, data }) => ({
+  const publicUser = ({ id, email, name, data, providers = ['email'] }) => ({
     id,
-    email,
+    email: email ?? '',
     aud: 'authenticated',
     role: 'authenticated',
-    app_metadata: { provider: 'email' },
+    app_metadata: { provider: providers[0], providers },
     user_metadata: { name, ...data },
-    identities: [{ id, provider: 'email' }],
+    identities: providers.map((provider) => ({ id, provider })),
     created_at: '2026-01-01T00:00:00Z',
     email_confirmed_at: '2026-01-01T00:00:00Z',
   });
@@ -68,7 +76,7 @@ export async function startServer() {
 
   async function addUser(email, { agreed = true, name = '', data = {} } = {}) {
     const user = { id: randomUUID(), email, name, data, password: PASSWORD };
-    state.users.set(email, user);
+    state.users.set(email ?? user.id, user);
     await db
       .query('insert into auth.users (id, email, email_confirmed_at) values ($1, $2, now())', [
         user.id,
@@ -79,6 +87,57 @@ export async function startServer() {
       );
     if (agreed) await as(user.id, (tx) => tx.query(`select public.agree_to_terms('2026-12-26')`));
     return user;
+  }
+
+  /**
+   * The account for someone the company sends back, with the rules of Supabase
+   * (auth/internal/models/linking.go, v2.200.0). A text: why there is none.
+   */
+  async function socialUser(provider, { id, email, verified }) {
+    const known = [...state.users.values()].find((user) => user.links?.[provider] === id);
+    if (known) return known;
+    const other = email ? state.users.get(email) : null;
+    if (other && verified) {
+      if (state.unconfirmed.delete(email)) {
+        // Somebody signed up with this address and never proved it: that way in is closed.
+        Object.assign(other, { password: null, data: {}, providers: [] });
+      }
+      other.providers = [...(other.providers ?? ['email']), provider];
+      other.links = { ...other.links, [provider]: id };
+      return other;
+    }
+    if (email && !other && !verified) {
+      state.mails.push(email);
+      return 'provider_email_needs_verification';
+    }
+    const user = await addUser(other ? null : email, { agreed: false });
+    Object.assign(user, { password: null, providers: [provider], links: { [provider]: id } });
+    return user;
+  }
+
+  /** The page of the company: who it is, and two buttons. */
+  const companyPage = (provider, url) => {
+    const link = (answer) => `/auth/v1/callback?${url.searchParams}&answer=${answer}`;
+    return `<!doctype html><meta charset="utf-8"><title>${provider}</title><h1>가짜 ${provider}</h1>
+      <a href="${link('yes').replaceAll('&', '&amp;')}">동의하고 계속하기</a><br>
+      <a href="${link('no').replaceAll('&', '&amp;')}">취소</a>`;
+  };
+  async function companyAnswer(url) {
+    const back = new URL(url.searchParams.get('redirect_to'));
+    const fail = (error, code) => {
+      const said = new URLSearchParams({ error, ...(code ? { error_code: code } : {}) });
+      said.forEach((value, name) => back.searchParams.set(name, value));
+      back.hash = `${said}&sb=`;
+      return back.href;
+    };
+    if (url.searchParams.get('answer') === 'no') return fail('access_denied');
+    if (state.person.broken) return fail('server_error', 'unexpected_failure');
+    const user = await socialUser(url.searchParams.get('provider'), state.person);
+    if (typeof user === 'string') return fail('access_denied', user);
+    const code = randomUUID();
+    state.codes.set(code, { user, challenge: url.searchParams.get('code_challenge') });
+    back.searchParams.set('code', code);
+    return back.href;
   }
 
   /** Runs as the signed-in person, like the API does. Row level security applies. */
@@ -239,6 +298,14 @@ export async function startServer() {
   async function auth(path, url, body, userId) {
     if (path === 'token') {
       const grant = url.searchParams.get('grant_type');
+      if (grant === 'pkce') {
+        const found = state.codes.get(body.auth_code);
+        state.codes.delete(body.auth_code);
+        const proof = createHash('sha256').update(body.code_verifier).digest('base64url');
+        return found?.challenge === proof
+          ? [200, session(found.user)]
+          : [400, { code: 400, error_code: 'bad_code_verifier', msg: 'no' }];
+      }
       const user =
         grant === 'refresh_token' ? userOf(body.refresh_token) : state.users.get(body.email);
       const right = grant === 'refresh_token' || user?.password === body.password;
@@ -318,9 +385,23 @@ export async function startServer() {
       } catch {
         // The public key: nobody is signed in.
       }
+      if (area === 'auth' && path === 'authorize') {
+        const asked = Object.fromEntries(url.searchParams);
+        state.asked.push(asked);
+        if (new URL(asked.redirect_to).pathname !== '/auth/return') throw new Error('not allowed');
+        response.writeHead(200, { 'content-type': 'text/html' });
+        return response.end(companyPage(asked.provider, url));
+      }
+      if (area === 'auth' && path === 'callback') {
+        const location = await companyAnswer(url);
+        // For a test that stands in for the browser window of the app.
+        if (url.searchParams.has('say')) return send(200, { location });
+        response.writeHead(302, { location });
+        return response.end();
+      }
       if (area === 'auth') return send(...(await auth(path, url, body, userId)));
       if (area === 'functions') {
-        if (path === 'delete-account') return send(200, { deleted: true });
+        if (path === 'delete-account') return send(200, { deleted: true, counts: {} });
         return send(200, { result: await makePlan(userOf(userId), body) });
       }
       if (path.startsWith('rpc/')) {

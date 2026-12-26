@@ -8,7 +8,7 @@ import { usePlanApis } from '../../lib/boards';
 import { isOnline } from '../../lib/offline';
 import { safeNextPath } from '../../lib/paths';
 import { wantsPlan } from '../../lib/start-flow';
-import { useAccount, useRequireUser } from '../account';
+import { useAccount, useRequireUser, useViewer } from '../account';
 import { Waiting } from '../plan/main';
 import { ButtonArea, MainButton, RoundPicture, Screen, Text, Title, TopRow } from '../start';
 import { SetupNeeded } from '../ui';
@@ -61,10 +61,10 @@ export function NewPlanFlow() {
 
 /** `/login` and `/signup`: the same screens, opened in the middle. */
 export function AccountPage({ start }: { start: 'join' | 'login' }) {
-  const { status, user } = useAccount();
+  const { status } = useAccount();
+  const viewer = useViewer();
   const router = useRouter();
   const [expired, setExpired] = useState(false);
-  const email = user?.email ?? null;
 
   useEffect(() => {
     setExpired(new URLSearchParams(window.location.search).get('reason') === 'expired');
@@ -72,8 +72,8 @@ export function AccountPage({ start }: { start: 'join' | 'login' }) {
   useEffect(() => {
     if (status !== 'signed_in') return;
     const next = safeNextPath(new URLSearchParams(window.location.search).get('next'));
-    void wantsPlan({ email }).then((wants) => router.replace(wants && isOnline() ? '/new' : next));
-  }, [status, email, router]);
+    void wantsPlan(viewer).then((wants) => router.replace(wants && isOnline() ? '/new' : next));
+  }, [status, viewer, router]);
 
   if (status === 'unconfigured') return <SetupNeeded />;
   if (status !== 'guest') return <Waiting />;
