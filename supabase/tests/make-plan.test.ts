@@ -604,7 +604,11 @@ describe('with the database', () => {
 
   it('keeps nothing for someone who agreed to an old text only', async () => {
     await asRole(db, 'service_role', null, async (tx) => {
-      await agree(tx, '2026-01-01');
+      await tx.query(
+        `insert into public.profiles (user_id, agreed_at, agreed_version)
+         values ($1, now(), '2026-01-01')`,
+        [OTHER_USER],
+      );
       const { deps, calls } = setup(store(tx));
       expect((await handleMakePlan(INPUT, deps)).body).toEqual({ result: 'no_consent' });
       expect(calls.ai).toBe(0);

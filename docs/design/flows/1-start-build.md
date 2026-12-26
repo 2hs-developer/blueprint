@@ -37,7 +37,7 @@
 | 이름 | 넣는 것 | 받는 것 | 오류 |
 | --- | --- | --- | --- |
 | `agree_to_terms(p_version)` | 동의한 약관의 판 | `profiles` 한 줄. `onboarded_at`도 채워서 세 가지 질문으로 가지 않는다 | `invalid_version` |
-| `start_plan(p_plan, p_change_id)` | `StartPlanInput`. `startPlanInput()`으로 만든다. 번호는 보관함의 `change_id`, 보관함이 없으면(직접 적기) 기기에서 만들어 저장해 둔 번호 | `{ board_id, repeated }` | `invalid_plan` · `invalid_date` · `nothing_picked` · 제목과 한도 오류는 `create_board`와 같다 |
+| `start_plan(p_plan, p_change_id)` | `StartPlanInput`. `startPlanInput()`으로 만든다. 번호는 보관함의 `change_id`, 보관함이 없으면(직접 적기) 기기에서 만들어 저장해 둔 번호 | `{ board_id, repeated }` | `no_consent`(지금 약관에 동의한 기록이 없음, 화면에는 `NoConsentError`) · `invalid_plan` · `invalid_date` · `nothing_picked` · 제목과 한도 오류는 `create_board`와 같다 |
 | `update_item(p_goal_id, p_fields)` | `{ stage?, from?, time_of_day? }`. 반복하는 일을 시작하거나 그만할 때는 `from`(본인의 오늘)이 꼭 있어야 한다 | 고친 `goal_nodes` 한 줄 | `invalid_item` · `invalid_date` · `goal_not_found` |
 | `update_item_progress(p_goal_id, …)` **(조각 8 뒤)** | `update_progress`와 같다. 칸 번호 대신 할 일 번호를 넣는다. 아홉 칸 아래의 할 일에만 쓴다 | 고친 `goal_nodes` 한 줄 | `goal_not_found`, 나머지는 `update_progress`와 같다 |
 | `set_habit_check(...)` | 그대로. 시작 전날도 받는다(새 계획만) | 그대로 | `invalid_date`: 계획을 만들기 전 날, 그만둔 뒤의 날 |
@@ -72,7 +72,7 @@
 
 401 로그인이 풀림 · 400 글이 4 ~ 200자가 아님.
 
-**함수 안의 순서** (AI 담당): `checkPlanText` → `care`와 길이는 여기서 끝낸다 → `plan_make_begin`. `p_agreed`에는 확인된 계정의 `terms_agreed_at`이 있는지를 넣는다(옛 가입자용) → `go`일 때만 AI → 답을 `PlanDraftAnswer`로 읽는다. 반복이 없으면 `readPlanLine`으로 이름에서 읽는다 → 할 일이 3개보다 적으면 `failed` → `pickStarters(draft, start_day, line)` → `plan_make_end`. `last_ask`가 참이면 `unclear`로 답하지 않는다. 화면이 닫혀도 끝나게 `EdgeRuntime.waitUntil`에 넣는다. `plan_make_*`는 서버 열쇠로만 부른다.
+**함수 안의 순서** (AI 담당): `checkPlanText` → `care`와 길이는 여기서 끝낸다 → `plan_make_begin`. 동의는 `agree_to_terms`가 남긴 판이 `TERMS_VERSION`과 같은지로만 본다. `p_agreed`는 이제 쓰지 않는다 → `go`일 때만 AI → 답을 `PlanDraftAnswer`로 읽는다. 반복이 없으면 `readPlanLine`으로 이름에서 읽는다 → 할 일이 3개보다 적으면 `failed` → `pickStarters(draft, start_day, line)` → `plan_make_end`. `last_ask`가 참이면 `unclear`로 답하지 않는다. 화면이 닫혀도 끝나게 `EdgeRuntime.waitUntil`에 넣는다. `plan_make_*`는 서버 열쇠로만 부른다.
 
 ### `packages/core`에 있는 것 (다시 만들지 않는다)
 

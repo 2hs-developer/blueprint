@@ -313,6 +313,7 @@ export const ProfileSchema = z.object({
   onboarded_at: TimestampSchema.nullable(),
   /** Written by `agree_to_terms` only. Missing before migration 20261226001000. */
   agreed_at: TimestampSchema.nullable().optional(),
+  /** Only `TERMS_VERSION` counts (`isCurrentTerms`); an `agreed_at` alone does not. */
   agreed_version: z.string().nullable().optional(),
   created_at: TimestampSchema,
   updated_at: TimestampSchema,

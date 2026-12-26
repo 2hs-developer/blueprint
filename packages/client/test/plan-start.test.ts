@@ -3,6 +3,7 @@ import type { PlanStart, StartPlanInput } from '@blueprint/shared-types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
 import {
+  NoConsentError,
   START_DRAFT_KEY,
   clearOfflineData,
   createMemoryStorage,
@@ -237,5 +238,8 @@ describe('start api', () => {
     await expect(
       fake({ error: { message: 'nothing_picked: pick one' } }).api.startPlan(plan, ID),
     ).rejects.toMatchObject({ code: 'invalid_input' });
+    await expect(
+      fake({ error: { message: 'no_consent: agree first' } }).api.startPlan(plan, ID),
+    ).rejects.toBeInstanceOf(NoConsentError);
   });
 });

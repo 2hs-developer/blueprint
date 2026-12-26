@@ -55,7 +55,7 @@ Deno.serve(async (request: Request) => {
         p_user_id: userId,
         p_line: input.line,
         p_year: input.year,
-        // Checked before this call, with the version (plan-handler.ts).
+        // Decides nothing: the database reads the recorded version itself.
         p_agreed: true,
         p_limit: limit,
         p_global_limit: globalLimit,

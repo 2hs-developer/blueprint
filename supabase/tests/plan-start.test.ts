@@ -9,6 +9,7 @@ import {
 } from '@blueprint/core';
 import {
   PlanStartSchema,
+  TERMS_VERSION,
   type Board,
   type GoalNode,
   type GoalRepeatRule,
@@ -45,6 +46,10 @@ const day = (n: number) => addDays(today, n);
 beforeAll(async () => {
   db = await createDatabase({ seed: false });
   await db.query('insert into auth.users (id, email) values ($1, $2)', [DEMO_USER, 'demo@x.local']);
+  await db.query(
+    'insert into public.profiles (user_id, agreed_at, agreed_version) values ($1, now(), $2)',
+    [DEMO_USER, TERMS_VERSION],
+  );
   today = (await one<{ d: string }>(db, `select (now() at time zone 'utc')::date::text as d`)).d;
 });
 
@@ -264,12 +269,19 @@ describe('making a plan', () => {
 
   it('refuses without agreement and keeps nothing', async () => {
     await service(async (tx) => {
-      expect(await begin(tx, LINE, false)).toEqual({ result: 'no_consent' });
+      // The caller's word (p_agreed) and an agreement to another text do not count.
+      for (const version of [null, '2026-01-01', '9999-12-31']) {
+        await tx.query('update public.profiles set agreed_version = $1', [version]);
+        for (const said of [false, true]) {
+          expect(await begin(tx, LINE, said)).toEqual({ result: 'no_consent' });
+        }
+      }
+      await tx.exec('delete from public.profiles');
+      expect(await begin(tx)).toEqual({ result: 'no_consent' });
       expect(await countOf(tx, 'plan_starts')).toBe(0);
       expect(await countOf(tx, 'ai_draft_requests')).toBe(0);
-      await tx.query('insert into public.profiles (user_id, agreed_at) values ($1, now())', [
-        DEMO_USER,
-      ]);
+      await tx.query(`select set_config('request.jwt.claim.sub', $1, true)`, [DEMO_USER]);
+      await tx.query('select public.agree_to_terms($1)', [TERMS_VERSION]);
       expect((await begin(tx, LINE, false)).result).toBe('go');
     });
   });
@@ -349,6 +361,7 @@ describe('who can see and change the store', () => {
       await fill(tx, '8 days');
       expect(await countOf(tx, 'plan_starts')).toBe(0);
       await tx.query(`select set_config('request.jwt.claim.sub', $1, true)`, [OTHER_USER]);
+      await tx.query('select public.agree_to_terms($1)', [TERMS_VERSION]);
       await start(tx);
       await tx.exec('reset role');
       expect(await countOf(tx, 'plan_starts')).toBe(0);
@@ -361,8 +374,17 @@ describe('who can see and change the store', () => {
 });
 
 describe('agreement', () => {
-  it('is written by the server only, once per version', async () => {
+  it('knows the same current version in the database and in the code', async () => {
+    const { v } = await one<{ v: string }>(db, 'select app.current_terms_version() as v');
+    expect(v).toBe(TERMS_VERSION);
+  });
+
+  it('is written by the server only, for the current text, once', async () => {
     await asUser(db, DEMO_USER, async (tx) => {
+      await tx.exec('reset role');
+      await tx.exec(`update public.profiles set agreed_version = '2026-01-01',
+        agreed_at = '2026-01-01', onboarded_at = null`);
+      await tx.exec('set local role authenticated');
       const agree = async (version: string) =>
         (
           await one<{ p: { agreed_at: string; onboarded_at: string } }>(
@@ -371,11 +393,13 @@ describe('agreement', () => {
             [version],
           )
         ).p;
-      const first = await agree('2026-12');
-      expect(first.agreed_at).not.toBeNull();
+      const first = await agree(TERMS_VERSION);
+      expect(first.agreed_at > '2026-01-02').toBe(true);
       expect(first.onboarded_at).not.toBeNull();
-      expect(await agree('2026-12')).toMatchObject({ agreed_at: first.agreed_at });
-      expect(await refused(tx, () => agree(' '))).toMatch(/invalid_version/);
+      expect(await agree(TERMS_VERSION)).toMatchObject({ agreed_at: first.agreed_at });
+      for (const other of [' ', '2026-01-01', '9999-12-31', `${TERMS_VERSION}x`]) {
+        expect(await refused(tx, () => agree(other)), other).toMatch(/invalid_version/);
+      }
       const act = () => tx.query('update public.profiles set agreed_at = now()');
       expect(await refused(tx, act)).toMatch(/permission denied/);
     });
@@ -418,6 +442,39 @@ describe('start_plan', () => {
       const views = await rowsOf(tx, 'board_views', 'is_default');
       expect(views).toMatchObject([{ view_type: 'task_list' }]);
       await sameAsCore(tx);
+    });
+  });
+
+  it('needs the current terms; older plans and create_board do not', async () => {
+    await asUser(db, OTHER_USER, async (tx) => {
+      const make = () =>
+        tx.query(`select public.create_board('옛 계획', 2027, '핵심', '[{"title":"영역"}]')`);
+      expect(await refused(tx, () => start(tx))).toMatch(/^no_consent/);
+      await make();
+      for (const version of ['2026-01-01', '9999-12-31']) {
+        await tx.exec('reset role');
+        await tx.query(
+          `insert into public.profiles (user_id, agreed_at, agreed_version) values ($1, now(), $2)
+           on conflict (user_id) do update set agreed_version = $2`,
+          [OTHER_USER, version],
+        );
+        await tx.exec('set local role authenticated');
+        expect(await refused(tx, () => start(tx)), version).toMatch(/^no_consent/);
+      }
+      await make();
+      expect(await countOf(tx, 'boards')).toBe(2);
+      await tx.exec('set local role service_role');
+      await tx.query(`select public.mcp_create_board($1, '에이전트', 2027, '핵심', '[]')`, [
+        OTHER_USER,
+      ]);
+      await tx.exec('set local role authenticated');
+      await tx.query('select public.agree_to_terms($1)', [TERMS_VERSION]);
+      const made = await start(tx);
+      // The text changed since: a lost answer still finds its plan.
+      await tx.exec('reset role');
+      await tx.exec(`update public.profiles set agreed_version = '2026-01-01'`);
+      await tx.exec('set local role authenticated');
+      expect(await start(tx)).toEqual({ ...made, repeated: true });
     });
   });
 

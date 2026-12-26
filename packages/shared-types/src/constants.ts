@@ -51,8 +51,9 @@ export const BELOW_BOARD_POSITION = 100;
 
 /**
  * The version of the text agreed to in the new sign-up (`NEW_LEGAL` in
- * packages/client). Change the two together, and deploy `make-plan` with the
- * screens: whoever agreed to another version is asked again.
+ * packages/client). Change the two together with `app.current_terms_version()`
+ * in a new migration, and deploy `make-plan` with the screens: whoever agreed to
+ * another version is asked again.
  */
 export const TERMS_VERSION = '2026-12-26';
 

@@ -103,7 +103,8 @@ export async function handleMakePlan(body: unknown, deps: MakePlanDeps): Promise
   const make = async (): Promise<MakePlanResponse> => {
     try {
       // The database first. Sign-up data counts by the same rule: editing it says
-      // no more than pressing "agree" does. `plan_make_begin` takes any version.
+      // no more than pressing "agree" does. `plan_make_begin`
+      // still wants the current version recorded by `agree_to_terms`.
       const agreed =
         isCurrentTerms(await deps.agreedVersion(userId)) || isCurrentTerms(deps.signUpVersion);
       if (!agreed) return answer('no_consent');

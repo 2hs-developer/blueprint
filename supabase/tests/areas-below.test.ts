@@ -11,6 +11,7 @@ import {
 import {
   BELOW_BOARD_POSITION,
   PLAN_AREA_MAX,
+  TERMS_VERSION,
   type Board,
   type GoalNode,
   type PlanDraft,
@@ -33,6 +34,10 @@ let today: string;
 beforeAll(async () => {
   db = await createDatabase({ seed: false });
   await db.query('insert into auth.users (id, email) values ($1, $2)', [DEMO_USER, 'demo@x.local']);
+  await db.query(
+    'insert into public.profiles (user_id, agreed_at, agreed_version) values ($1, now(), $2)',
+    [DEMO_USER, TERMS_VERSION],
+  );
   today = (await one<{ d: string }>(db, `select (now() at time zone 'utc')::date::text as d`)).d;
 });
 

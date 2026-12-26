@@ -24,6 +24,18 @@ import { AppError, toAppError } from '../account/errors.js';
 
 export const MAKE_PLAN_FUNCTION = 'make-plan';
 
+/**
+ * `startPlan` was refused: this account has not agreed to the current terms.
+ * Ask with `agreeToTerms(TERMS_VERSION)`, then start again with the same change
+ * id. Nothing was made and nothing is lost.
+ */
+export class NoConsentError extends AppError {
+  constructor() {
+    super('invalid_input', '약관에 동의하면 시작할 수 있어요.');
+    this.name = 'NoConsentError';
+  }
+}
+
 interface Checks<T> {
   safeParse(value: unknown): { success: true; data: T } | { success: false };
 }
@@ -43,12 +55,17 @@ export function createStartApi(client: SupabaseClient) {
 
   async function rpc(fn: string, args: Record<string, unknown>): Promise<unknown> {
     const { data, error } = await client.rpc(fn, args);
-    if (error) throw toAppError(error);
+    if (error) {
+      throw /^no_consent\b/.test(error.message) ? new NoConsentError() : toAppError(error);
+    }
     return data;
   }
 
   return {
-    /** Records the agreement; the profile is made with its defaults. */
+    /**
+     * Records the agreement; the profile is made with its defaults. Only
+     * `TERMS_VERSION` is taken: `invalid_input` means this app has an older text.
+     */
     async agreeToTerms(version: string): Promise<Profile> {
       return ProfileSchema.parse(await rpc('agree_to_terms', { p_version: version }));
     },
@@ -106,7 +123,8 @@ export function createStartApi(client: SupabaseClient) {
     /**
      * Makes the board. Build `plan` with `startPlanInput`. `changeId` is the
      * one of the row in `plan_starts`, or the device's own for a plan written
-     * by hand. Safe to send again: it never makes two boards.
+     * by hand. Safe to send again: it never makes two boards. Throws
+     * `NoConsentError` without an agreement to the current terms.
      */
     async startPlan(plan: StartPlanInput, changeId: string): Promise<StartPlanResult> {
       return StartPlanResultSchema.parse(
