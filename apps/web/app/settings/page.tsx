@@ -3,6 +3,7 @@
 import {
   COPY,
   connectionGuide,
+  describeLogoutLoss,
   describeScopes,
   formatRelativeTime,
   labelFor,
@@ -14,6 +15,7 @@ import type { ThemeMode } from '@blueprint/shared-types';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { syncNow, useOfflineStatus } from '../../lib/offline';
 import { useAccount, useRequireUser } from '../../components/account';
 import { RightIcon } from '../../components/icons';
 import {
@@ -76,6 +78,9 @@ export default function SettingsPage() {
   useEffect(() => {
     if (ready && online) void loadTokens();
   }, [ready, online, loadTokens]);
+
+  /** Changes that signing out would lose. */
+  const loss = describeLogoutLoss(useOfflineStatus()?.waiting ?? 0);
 
   if (!ready || !account.user) return <LoadingScreen />;
 
@@ -175,7 +180,14 @@ export default function SettingsPage() {
               <br />
               <span className="small muted">{user.email}</span>
             </span>
-            <Button variant="secondary" block={false} onClick={() => setConfirm('signout')}>
+            <Button
+              variant="secondary"
+              block={false}
+              onClick={() => {
+                void syncNow();
+                setConfirm('signout');
+              }}
+            >
               로그아웃
             </Button>
           </div>
@@ -368,8 +380,10 @@ export default function SettingsPage() {
       <ConfirmDialog
         open={confirm === 'signout'}
         title="로그아웃할까요?"
-        message="이 기기에서 로그아웃해요. 계획은 계정에 그대로 남아 있어요."
+        message={loss ?? '이 기기에서 로그아웃해요. 계획은 계정에 그대로 남아 있어요.'}
         confirmLabel="로그아웃"
+        cancelLabel={loss ? COPY.offline.keepSignedIn : undefined}
+        keep={loss !== null}
         busy={busy}
         error={actionError}
         onConfirm={() => void signOut()}

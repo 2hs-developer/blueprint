@@ -8,7 +8,7 @@ import {
   withShown,
   type BoardDetail,
   type BoardSquare,
-  type HabitWeek,
+  type HomeHabits,
 } from '@blueprint/client';
 import { summarizeHabits } from '@blueprint/core';
 import type { GoalNode } from '@blueprint/shared-types';
@@ -22,28 +22,35 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useRequireUser } from '../../../components/account';
+import { useAccount, useRequireUser } from '../../../components/account';
 import { BoardMenu } from '../../../components/board-menu';
 import { AreaScreen, SummaryCard } from '../../../components/board-parts';
 import { useCompletion } from '../../../components/completion';
 import { GoalSheet, type SheetTarget } from '../../../components/goal-sheet';
 import { DotsIcon, LeftIcon } from '../../../components/icons';
+import { OfflineLine } from '../../../components/offline-line';
 import { FormatSwitch, useBoardFormat, withDefaultView } from '../../../components/plan-formats';
 import {
   Button,
   ButtonLink,
   Header,
   LoadingScreen,
-  LoadNotice,
   Message,
   useToast,
 } from '../../../components/ui';
 import { usePlanApis, viewRegistry } from '../../../lib/boards';
+import {
+  boardChanges,
+  goOffline,
+  isOnline,
+  openOffline,
+  useOfflineStatus,
+} from '../../../lib/offline';
 import { useLatestLoad } from '../../../lib/use-latest-load';
 
 interface Loaded {
   detail: BoardDetail;
-  week: HabitWeek;
+  week: HomeHabits;
   /** The local date the week was read for. */
   today: string;
 }
@@ -56,6 +63,8 @@ function areaParam(value: string | null): number | null {
 /** S-03: one board through its view, the hub for editing goals. */
 function BoardScreen() {
   const ready = useRequireUser();
+  const userId = useAccount().user?.id;
+  const connected = useOfflineStatus()?.online ?? true;
   const apis = usePlanApis();
   const router = useRouter();
   const { boardId } = useParams<{ boardId: string }>();
@@ -75,12 +84,11 @@ function BoardScreen() {
   const overviewScroll = useRef(0);
 
   const readBoard = useCallback(async () => {
-    const { today } = deviceClock();
-    const detail = apis && boardId ? await apis.boards.getBoard(boardId) : null;
-    return detail && apis
-      ? { detail, week: await apis.habits.listWeek(boardId, today), today }
-      : null;
-  }, [apis, boardId]);
+    if (!userId) throw new Error('not signed in');
+    const clock = deviceClock();
+    const plan = await (await openOffline(userId)).readPlan(boardId, clock);
+    return plan && { detail: plan.data.detail, week: plan.data.habits, today: clock.today };
+  }, [userId, boardId]);
   const load = useLatestLoad(ready && apis ? readBoard : null, {
     loaded(value) {
       if (value) setLoaded(value);
@@ -129,7 +137,8 @@ function BoardScreen() {
         : new Map(),
     [loaded],
   );
-  const { pending, shown, toggle } = useCompletion(apis?.today ?? null, load, show, loaded?.today);
+  const changes = useMemo(() => boardChanges(loaded?.detail), [loaded]);
+  const { pending, shown, toggle } = useCompletion(changes, load, show, loaded?.today);
   const open = useMemo(() => {
     if (!loaded) return null;
     const goals = loaded.detail.goals.map((goal) => withShown(goal, shown.get(goal.id)));
@@ -162,9 +171,14 @@ function BoardScreen() {
     return failed ? (
       <main className="screen is-plain">
         <div className="nav">
-          <ButtonBack onClick={() => router.push('/')} />
+          <ButtonBack
+            onClick={() => (navigator.onLine || !goOffline('/') ? router.push('/') : undefined)}
+          />
         </div>
-        <Message title={COPY.board.loadFailed} help={COPY.common.loadFailedHelp} />
+        <Message
+          title={connected ? COPY.board.loadFailed : COPY.offline.nothingSaved}
+          help={connected ? COPY.common.loadFailedHelp : COPY.offline.nothingSavedHelp}
+        />
         <div className="bottom">
           <Button onClick={() => void load()}>{COPY.common.retry}</Button>
         </div>
@@ -172,7 +186,9 @@ function BoardScreen() {
     ) : (
       <main className="screen is-plain" aria-busy="true" aria-label={COPY.common.loading}>
         <div className="nav">
-          <ButtonBack onClick={() => router.push('/')} />
+          <ButtonBack
+            onClick={() => (navigator.onLine || !goOffline('/') ? router.push('/') : undefined)}
+          />
         </div>
         <div className="is-late">
           <div className="lead">
@@ -213,6 +229,7 @@ function BoardScreen() {
     if (!open) return;
     const next = targetOfSquare(detail, open.projection, square);
     if (next.kind === 'blocked') show(next.reason);
+    else if (next.kind !== 'edit' && !isOnline()) show(COPY.common.offline);
     else setTarget(next.kind === 'edit' ? { kind: 'goal', goalId: next.goal.id } : next);
   }
 
@@ -232,6 +249,12 @@ function BoardScreen() {
   function onGoal(goal: GoalNode) {
     const square = open?.projection.cells.find((item) => item.goal?.id === goal.id);
     if (square) onSquare(square);
+  }
+
+  function goHome() {
+    const href = board.is_archived ? '/' : `/?board=${board.id}`;
+    if (navigator.onLine) router.push(href);
+    else if (!goOffline(href)) show(COPY.common.offline);
   }
 
   const shared = {
@@ -254,8 +277,7 @@ function BoardScreen() {
         <ButtonBack
           onClick={() => {
             if (areaGoal) onFocus(null);
-            else if (!navigator.onLine) show(COPY.common.offline);
-            else router.push(board.is_archived ? '/' : `/?board=${board.id}`);
+            else goHome();
           }}
         />
         {areaGoal ? null : (
@@ -279,7 +301,7 @@ function BoardScreen() {
           <DotsIcon />
         </button>
       </div>
-      <LoadNotice failed={failed} onRetry={load} />
+      <OfflineLine failed={failed} onRetry={load} />
       {board.is_archived ? <p className="caption">{COPY.board.archived}</p> : null}
 
       {area && areaGoal ? (
@@ -307,6 +329,7 @@ function BoardScreen() {
         week={week}
         habitDays={habits}
         apis={apis}
+        changes={changes}
         onSaved={load}
         onToggle={(item, done) => onToggle(item.goal_id, item.cell_id, done)}
         onAdded={(place) => {

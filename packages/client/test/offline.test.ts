@@ -739,6 +739,77 @@ describe('replay', () => {
     expect(server.goal(RUN).progress_pct).toBe(80);
   });
 
+  it('takes a completion back to what it was before, sent or not', async () => {
+    const { api, server, goOffline, goOnline } = await setup();
+    const pick = {
+      kind: 'goal' as const,
+      goal_id: uuid(RUN),
+      cell_id: cellId(RUN),
+      title: '달리기',
+    };
+    await set(api, RUN, 30);
+    goOffline();
+    await api.completeGoal(BOARD, { ...pick, progress_pct: 30 }, CLOCK);
+    expect((await shown(api, RUN)).progress_pct).toBe(100);
+    await api.uncompleteGoal(BOARD, pick, CLOCK);
+    // Neither was sent, so there is nothing to send.
+    expect(api.getStatus().waiting).toBe(0);
+    expect((await shown(api, RUN)).progress_pct).toBe(30);
+
+    await goOnline();
+    await api.completeGoal(BOARD, { ...pick, progress_pct: 30 }, CLOCK);
+    goOffline();
+    await api.uncompleteGoal(BOARD, pick, CLOCK);
+    expect((await shown(api, RUN)).progress_pct).toBe(30);
+    await goOnline();
+    expect(server.goal(RUN)).toMatchObject({ progress_pct: 30, status: 'in_progress' });
+    expect(server.state.writes.at(-1)).toBe('update_progress:30');
+    expect(server.db.progress_logs[0]).toMatchObject({ is_undo: true });
+  });
+
+  it('takes a habit check back for the day it was made', async () => {
+    const { api, server } = await setup();
+    const pick = { kind: 'habit' as const, goal_id: uuid(HABIT), cell_id: null, title: '스트레칭' };
+    await api.setHabitCheck(BOARD, pick, '2027-03-14', true);
+    await api.uncompleteGoal(BOARD, pick, { today: '2027-03-14' });
+    expect(server.db.habit_checks).toEqual([]);
+  });
+
+  it('takes a progress value back as an undo', async () => {
+    const { api, server, goOffline, goOnline } = await setup();
+    const before = await shown(api, RUN);
+    await set(api, RUN, 40);
+    goOffline();
+    await api.setProgress(
+      { ...before, progress_pct: 40 },
+      cellId(RUN),
+      { progress_pct: 0, status: 'todo' },
+      { undo: true },
+    );
+    await goOnline();
+    expect(server.goal(RUN)).toMatchObject({ progress_pct: 0, status: 'todo' });
+    expect(server.db.progress_logs[0]).toMatchObject({ is_undo: true });
+  });
+
+  it('keeps the saved plans when the login is gone', async () => {
+    const { api, server, goOffline } = await setup();
+    server.state.user = null;
+    await expect(api.listBoards()).rejects.toMatchObject({ code: 'session_expired' });
+    await expect(api.readPlan(BOARD, CLOCK)).rejects.toMatchObject({ code: 'session_expired' });
+    goOffline();
+    expect((await api.listBoards()).data).toHaveLength(1);
+    expect(await api.readPlan(BOARD, CLOCK)).not.toBeNull();
+  });
+
+  it('reads only the saved plan when asked to, without a request', async () => {
+    const { api, server } = await setup();
+    const saved = (await api.readPlan(BOARD, CLOCK))!;
+    server.elsewhere(RUN, 80);
+    const read = (await api.readPlan(BOARD, CLOCK, undefined, { saved_only: true }))!;
+    expect(read.saved_at).not.toBeNull();
+    expect(read.data).toEqual(saved.data);
+  });
+
   it('never undoes over a value set elsewhere', async () => {
     const { api, server, time, goOffline, goOnline } = await setup();
     await set(api, RUN, 30);

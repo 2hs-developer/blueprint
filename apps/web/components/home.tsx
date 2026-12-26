@@ -10,25 +10,29 @@ import {
   shownProgress,
   type BoardSummary,
   type HomePick,
-  type OpenedHome,
+  type HomeHabits,
+  type HomeModel,
+  type BoardDetail,
 } from '@blueprint/client';
 import { summarizeHabits, type HabitDay } from '@blueprint/core';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useCallback, useMemo, useState } from 'react';
 import { usePlanApis } from '../lib/boards';
+import { boardChanges, lastWork, openOffline, useOfflineStatus } from '../lib/offline';
 import { useLatestLoad } from '../lib/use-latest-load';
+import { useAccount } from './account';
 import { CheckButton } from './check-button';
 import { useCompletion } from './completion';
 import { GoalSheet } from './goal-sheet';
 import { CheckIcon, DownIcon, GearIcon, Mascot, PlusIcon, RightIcon } from './icons';
 import { NewPlan } from './new-plan';
+import { OfflineLine } from './offline-line';
 import {
   Brand,
   Button,
   ButtonLink,
   LoadingScreen,
-  LoadNotice,
   Message,
   ProgressBar,
   Sheet,
@@ -146,14 +150,15 @@ interface Loaded {
   wanted: string | null;
   boards: BoardSummary[];
   /** Null when there is no board to show: the home is then the new-plan input. */
-  home: OpenedHome | null;
+  home: { model: HomeModel; detail: BoardDetail; week: HomeHabits } | null;
   today: string;
 }
 
 /** S-01: what to do today on one board, and the way to the whole plan. */
 export function Home() {
   const apis = usePlanApis();
-  const router = useRouter();
+  const userId = useAccount().user?.id;
+  const connected = useOfflineStatus()?.online ?? true;
   const wanted = useSearchParams().get('board');
   const { toast, show, visible: toastVisible } = useToast();
   const [read, setRead] = useState<Loaded | null>(null);
@@ -162,17 +167,27 @@ export function Home() {
   const [goalId, setGoalId] = useState<string | null>(null);
 
   const readHome = useCallback(async (): Promise<Loaded> => {
-    if (!apis) throw new Error('not configured');
+    if (!apis || !userId) throw new Error('not signed in');
+    const offline = await openOffline(userId);
     const clock = deviceClock();
-    const [boards, last] = await Promise.all([
-      apis.boards.listBoards(),
+    const [{ data: boards, saved_at }, last] = await Promise.all([
+      offline.listBoards(),
       // Only decides which board opens first; not worth failing the home for.
-      wanted ? null : apis.today.lastWorkedOnBoard().catch(() => null),
+      wanted ? null : lastWork(userId, apis.today),
     ]);
     const chosen = chooseHomeBoard(boards, wanted, last);
-    const home = chosen ? await apis.today.openHome(chosen.board.id, clock, HOME_PICK_LIMIT) : null;
+    const plan = chosen
+      ? await offline.readPlan(chosen.board.id, clock, HOME_PICK_LIMIT, {
+          saved_only: saved_at !== null,
+        })
+      : null;
+    const home = plan && {
+      model: plan.data.home,
+      detail: plan.data.detail,
+      week: plan.data.habits,
+    };
     return { wanted, boards, home, today: clock.today };
-  }, [apis, wanted]);
+  }, [apis, userId, wanted]);
   const load = useLatestLoad(apis ? readHome : null, {
     loaded(value) {
       setRead(value);
@@ -184,8 +199,9 @@ export function Home() {
   // The board before stays until the chosen one is here, but not in its place.
   const loaded = failed && read?.wanted !== wanted ? null : read;
 
-  const { toggle, pending, shown } = useCompletion(apis?.today ?? null, load, show, loaded?.today);
   const home = loaded?.home ?? null;
+  const changes = useMemo(() => boardChanges(home?.detail), [home]);
+  const { toggle, pending, shown } = useCompletion(changes, load, show, loaded?.today);
   const today = loaded?.today ?? '';
   const habitDays = useMemo<ReadonlyMap<string, HabitDay>>(
     () =>
@@ -204,7 +220,10 @@ export function Home() {
           <Brand />
           <Gear />
         </div>
-        <Message title={COPY.common.loadFailed} help={COPY.common.loadFailedHelp} />
+        <Message
+          title={connected ? COPY.common.loadFailed : COPY.offline.nothingSaved}
+          help={connected ? COPY.common.loadFailedHelp : COPY.offline.nothingSavedHelp}
+        />
         <div className="bottom">
           <Button onClick={() => void load()}>{COPY.common.retry}</Button>
         </div>
@@ -238,8 +257,8 @@ export function Home() {
       currentPct={home?.model.progress_pct ?? 0}
       onChoose={(id) => {
         setSwitcher(false);
-        if (!navigator.onLine) return show(COPY.common.offline);
-        router.replace(`/?board=${id}`);
+        // In place: asking the server for the same page needs a connection.
+        window.history.replaceState(null, '', `/?board=${id}`);
       }}
       onClose={() => setSwitcher(false)}
     />
@@ -294,7 +313,7 @@ export function Home() {
         </button>
         <Gear />
       </div>
-      <LoadNotice failed={failed} onRetry={load} />
+      <OfflineLine failed={failed} onRetry={load} />
 
       {listed ? (
         <>
@@ -346,6 +365,7 @@ export function Home() {
         week={week}
         habitDays={habitDays}
         apis={apis}
+        changes={changes}
         onSaved={load}
         onToggle={toggle}
         onClose={() => setGoalId(null)}

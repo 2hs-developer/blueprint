@@ -14,11 +14,24 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import {
+  closeOffline,
+  openOffline,
+  readOfflineAccount,
+  readSavedAccount,
+  registerShell,
+  saveAccount,
+  wipeOffline,
+} from '../lib/offline';
+import { holdsLogin } from '../lib/offline-rules';
 import { loginPath } from '../lib/paths';
 import { getSupabase } from '../lib/supabase';
 import { applyTheme, readStoredTheme, storeTheme } from '../lib/theme';
 
 type Status = 'loading' | 'guest' | 'signed_in' | 'unconfigured';
+
+/** How long a start waits for the login before it uses what is on this device. */
+const LOGIN_WAIT_MS = 3000;
 
 interface AccountState {
   status: Status;
@@ -58,6 +71,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const [themeMode, setThemeModeState] = useState<ThemeMode>('system');
   const [leaving, setLeaving] = useState(false);
   const [deleted, setDeleted] = useState(false);
+  const userId = user?.id;
   const signingOut = useRef(false);
   /** The newest profile read wins; signing out ends them all. */
   const profileRun = useRef(0);
@@ -80,6 +94,13 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     profileRun.current += 1;
     const mine = profileRun.current;
     setProfileError(null);
+    // What is on this device first: the plans must not wait for an answer.
+    const saved = userId ? await readSavedAccount(userId) : null;
+    if (mine !== profileRun.current) return;
+    if (saved) {
+      setProfileState((current) => (current?.user_id === userId ? current : saved.profile));
+      setProfileLoaded(true);
+    }
     try {
       const loaded = await api.getProfile();
       if (mine !== profileRun.current) return;
@@ -88,9 +109,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       // The saved choice wins over this device's, so the theme follows the account.
       if (loaded) adoptTheme(loaded.theme_mode);
     } catch (error) {
-      if (mine === profileRun.current) setProfileError(toAppError(error));
+      if (mine === profileRun.current && !saved) setProfileError(toAppError(error));
     }
-  }, [api, adoptTheme]);
+  }, [api, userId, adoptTheme]);
 
   useEffect(() => {
     setThemeModeState(readStoredTheme(window.localStorage));
@@ -100,18 +121,45 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       return;
     }
     let active = true;
+    let known = false;
+    const signIn = (current: AccountUser) => {
+      known = true;
+      setUser(current);
+      setStatus('signed_in');
+    };
+    /**
+     * Without a connection an expired login cannot be renewed, so nobody says
+     * who is signed in. The plans of the user this browser still holds a
+     * login for can be shown; writing waits for the real login.
+     */
+    const signInOffline = async () => {
+      const saved = await readOfflineAccount();
+      if (!active || known) return;
+      if (!saved) return setStatus('guest');
+      setProfileState(saved.profile);
+      setProfileLoaded(true);
+      signIn(saved.user);
+    };
+    if (!navigator.onLine) void signInOffline();
+    const slow = window.setTimeout(() => {
+      if (!known && holdsLogin(document.cookie)) void signInOffline();
+    }, LOGIN_WAIT_MS);
     void api
       .getUser()
       .then((current) => {
         if (!active) return;
-        setUser(current);
-        setStatus(current ? 'signed_in' : 'guest');
+        window.clearTimeout(slow);
+        if (current) signIn(current);
+        else return signInOffline();
       })
-      .catch(() => active && setStatus('guest'));
+      .catch(signInOffline);
 
     const { data } = client.auth.onAuthStateChange((event, session) => {
       // Keep this callback synchronous: Supabase holds a lock while it runs.
+      if (!session && event !== 'SIGNED_OUT') return void signInOffline();
       if (event === 'SIGNED_OUT' || !session) {
+        known = false;
+        void closeOffline();
         if (event === 'SIGNED_OUT' && !signingOut.current) setExpired(true);
         signingOut.current = false;
         profileRun.current += 1;
@@ -124,7 +172,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       if (event === 'PASSWORD_RECOVERY') setRecovery(true);
       if (event === 'USER_UPDATED') setRecovery(false);
       const name = session.user.user_metadata?.name;
-      setUser({
+      signIn({
         id: session.user.id,
         email: session.user.email ?? '',
         name: typeof name === 'string' ? name : '',
@@ -132,18 +180,30 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       setExpired(false);
       if (!signingOut.current) setLeaving(false);
       setDeleted(false);
-      setStatus('signed_in');
     });
     return () => {
       active = false;
+      window.clearTimeout(slow);
       data.subscription.unsubscribe();
     };
   }, [api]);
 
-  const userId = user?.id;
   useEffect(() => {
-    if (userId) void reloadProfile();
+    if (!userId) return;
+    void registerShell();
+    const read = () => void reloadProfile();
+    void openOffline(userId).catch(() => undefined);
+    read();
+    window.addEventListener('online', read);
+    return () => window.removeEventListener('online', read);
   }, [userId, reloadProfile]);
+
+  // For the next start without a connection.
+  useEffect(() => {
+    if (user && profile?.user_id === user.id && profile.onboarded_at) {
+      void saveAccount({ user, profile });
+    }
+  }, [user, profile]);
 
   const leave = useCallback(async (action: () => Promise<void>) => {
     signingOut.current = true;
@@ -184,10 +244,18 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       reloadProfile,
       leaving,
       deleted,
-      signOut: () => leave(async () => api?.signOut()),
+      signOut: () =>
+        leave(async () => {
+          await api?.signOut().catch((error: unknown) => {
+            // Without a connection the login is still gone from this device.
+            if (holdsLogin(document.cookie)) throw error;
+          });
+          await wipeOffline().catch(() => undefined);
+        }),
       deleteAccount: () =>
         leave(async () => {
           await api?.deleteAccount(true);
+          await wipeOffline().catch(() => undefined);
           setDeleted(true);
         }),
     }),

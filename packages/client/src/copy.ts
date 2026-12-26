@@ -16,6 +16,12 @@ export const COPY = {
     loadFailed: '불러오지 못했어요',
     loadFailedHelp: '인터넷 연결을 확인하고 다시 시도해 주세요.',
   },
+  offline: {
+    nothingSaved: '이 기기에 담아 둔 계획이 없어요',
+    nothingSavedHelp: '인터넷에 연결하면 볼 수 있어요.',
+    gotIt: '확인',
+    keepSignedIn: '로그인 유지하기',
+  },
   toast: {
     completed: '완료했어요',
     uncompleted: '완료를 취소했어요',

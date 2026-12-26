@@ -1,5 +1,11 @@
 import { applyProgressInput, clampPct } from '@blueprint/core';
-import { GoalNodeSchema, IdSchema, type GoalNode, type GoalStatus } from '@blueprint/shared-types';
+import {
+  GoalNodeSchema,
+  IdSchema,
+  type GoalNode,
+  type GoalStatus,
+  type ProgressLog,
+} from '@blueprint/shared-types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError, toAppError } from '../account/errors.js';
 import { newChangeId } from '../change-id.js';
@@ -11,6 +17,7 @@ import type {
   ProgressChangeInput,
 } from '../boards/api.js';
 import type { HabitsApi } from '../boards/habits.js';
+import { progressBeforeDone } from '../goals/history.js';
 import { startOfLocalDay, type TodayApi } from '../today/api.js';
 import {
   PROGRESS_STEP,
@@ -90,6 +97,8 @@ export interface PlanRead {
   home: HomeModel;
   /** This week's habit rules and checks. */
   habits: HomeHabits;
+  /** Today's changes and each goal's last one before today (see `OpenedHome`). */
+  logs: ProgressLog[];
 }
 
 /**
@@ -252,7 +261,11 @@ export function createOfflineApi(options: OfflineApiOptions) {
       const settledBefore = settled;
       let value: T;
       try {
+        // Without a login the server answers, but as if there were no plans:
+        // that must not take the place of what is saved here.
+        await assertSameUser(at);
         value = await withTimeout(load(), readTimeoutMs);
+        await assertSameUser(at);
       } catch (error) {
         const failure = toAppError(error);
         if (failure.code !== 'offline') throw failure;
@@ -322,31 +335,32 @@ export function createOfflineApi(options: OfflineApiOptions) {
     boardId: string,
     clock: TodayClock,
     limit?: number,
+    /** `saved_only`: the list of boards got no answer either, so do not wait again. */
+    options: { saved_only?: boolean } = {},
   ): Promise<OfflineRead<PlanRead> | null> {
     if (!IdSchema.safeParse(boardId).success) return null;
     const at = current();
     const dayStart = startOfLocalDay(clock);
-    const fresh = await fetchFresh(
-      at,
-      async (): Promise<SavedPlan | null> => {
-        const [detail, todayLogs, lastLogs, week] = await Promise.all([
-          boards.getBoard(boardId),
-          today.listTodayLogs(boardId, dayStart),
-          today.listLastLogs(boardId, dayStart),
-          habits.listWeek(boardId, clock.today),
-        ]);
-        if (!detail) return null;
-        const { rules, checks } = week;
-        return { detail, logs: [...todayLogs, ...lastLogs], rules, checks };
-      },
-      async (plan) => {
-        if (!plan) return at.store.removeCache(planRecord(boardId));
-        if (plan.detail.board.user_id !== at.userId) throw new AppError('session_expired');
-        await at.store.writeCache(planRecord(boardId), plan, now().toISOString());
-        // The screen gets the server's values now, own saves included.
-        for (const goal of plan.detail.goals) ownSaves.delete(goal.id);
-      },
-    );
+    const load = async (): Promise<SavedPlan | null> => {
+      const [detail, todayLogs, lastLogs, week] = await Promise.all([
+        boards.getBoard(boardId),
+        today.listTodayLogs(boardId, dayStart),
+        today.listLastLogs(boardId, dayStart),
+        habits.listWeek(boardId, clock.today),
+      ]);
+      if (!detail) return null;
+      const { rules, checks } = week;
+      return { detail, logs: [...todayLogs, ...lastLogs], rules, checks };
+    };
+    const fresh = options.saved_only
+      ? null
+      : await fetchFresh(at, load, async (plan) => {
+          if (!plan) return at.store.removeCache(planRecord(boardId));
+          if (plan.detail.board.user_id !== at.userId) throw new AppError('session_expired');
+          await at.store.writeCache(planRecord(boardId), plan, now().toISOString());
+          // The screen gets the server's values now, own saves included.
+          for (const goal of plan.detail.goals) ownSaves.delete(goal.id);
+        });
     let plan: SavedPlan;
     let saved_at: string | null = null;
     if (fresh) {
@@ -367,6 +381,7 @@ export function createOfflineApi(options: OfflineApiOptions) {
         detail: shown.detail,
         home: buildHomeModel(shown.detail, shown.logs, clock, limit, week),
         habits: week,
+        logs: shown.logs,
       },
       saved_at,
     };
@@ -800,6 +815,32 @@ export function createOfflineApi(options: OfflineApiOptions) {
         : changeProgress(boardId, pick, { pct: 100, status: 'done' });
     },
 
+    /**
+     * Takes a completion back: a goal returns to the progress it had before,
+     * a habit loses the check of the date in `clock`. Without a connection
+     * the history is the saved one, which holds each goal's last change.
+     */
+    async uncompleteGoal(
+      boardId: string,
+      pick: Pick<HomePick, 'kind' | 'goal_id' | 'cell_id' | 'title'>,
+      clock: Pick<TodayClock, 'today'>,
+    ): Promise<ChangeResult> {
+      if (pick.kind === 'habit') return setHabitCheck(boardId, pick, clock.today, false);
+      const at = current();
+      const saved = await readSavedPlan(at, boardId);
+      const logs = saved
+        ? (await withWaiting(at, saved.data, boardId)).logs
+            .filter((log) => log.goal_node_id === pick.goal_id)
+            .sort((a, b) => Date.parse(b.logged_at) - Date.parse(a.logged_at))
+        : await boards.listLogs(pick.goal_id);
+      const pct = progressBeforeDone(logs);
+      return changeProgress(
+        boardId,
+        { ...pick, progress_pct: 100 },
+        { pct, status: statusOf(pct), undo: true },
+      );
+    },
+
     /** Adds one step to a goal's progress. Quick taps add up. */
     async addProgress(
       boardId: string,
@@ -824,6 +865,8 @@ export function createOfflineApi(options: OfflineApiOptions) {
       goal: Pick<GoalNode, 'id' | 'board_id' | 'title' | 'progress_pct' | 'status'>,
       cellId: string,
       input: ProgressChangeInput,
+      /** `undo`: takes a change back; `goal.progress_pct` is the value that one set. */
+      options: { undo?: boolean } = {},
     ): Promise<ChangeResult> {
       const note = input.note?.trim() || null;
       if (input.progress_pct === undefined && input.status === undefined) {
@@ -834,7 +877,7 @@ export function createOfflineApi(options: OfflineApiOptions) {
       return changeProgress(
         goal.board_id,
         { goal_id: goal.id, cell_id: cellId, title: goal.title, progress_pct: goal.progress_pct },
-        { pct: target.progress_pct, status: target.status, note },
+        { pct: target.progress_pct, status: target.status, note, undo: options.undo },
       );
     },
 
