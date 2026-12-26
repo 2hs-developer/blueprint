@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blueprint 확정 시안 v2 — 덜어내고 띄운 오늘 중심</title>
+<style>
+/* ============================================================
+   Page chrome (not product UI)
+   ============================================================ */
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#F3F4F6;color:#14161A;font:400 16px/1.6 -apple-system,BlinkMacSystemFont,"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;word-break:keep-all}
+.doc{max-width:1720px;margin:0 auto;padding:48px 40px 96px}
+.doc > h1{font-size:32px;line-height:1.3;margin:0 0 8px}
+.doc > p.lead{margin:0 0 24px;color:#5B6270;max-width:720px}
+.doc h2{font-size:24px;line-height:1.35;margin:72px 0 24px}
+.doc h3{font-size:16px;margin:40px 0 8px}
+.doc code{font:inherit;background:#E6E9EE;border-radius:4px;padding:0 4px}
+.seg-doc{display:inline-flex;gap:4px;padding:4px;border-radius:12px;background:#E6E9EE}
+.seg-doc button{border:0;background:none;font:inherit;font-size:13px;padding:8px 16px;border-radius:8px;cursor:pointer;color:#5B6270}
+.seg-doc button[aria-pressed="true"]{background:#fff;color:#14161A;font-weight:700}
+.frames{display:flex;flex-wrap:wrap;gap:48px 40px}
+figure{margin:0}
+figcaption{font-size:13px;color:#5B6270;margin:0 0 16px 8px}
+table.ux{width:100%;border-collapse:collapse;background:#fff;border-radius:16px;overflow:hidden;font-size:14px;line-height:1.6;margin:8px 0 16px}
+table.ux th,table.ux td{text-align:left;vertical-align:top;padding:12px 16px;border-bottom:1px solid #E3E6EB}
+table.ux th{background:#EEF0F4;font-size:13px;white-space:nowrap}
+table.ux tr:last-child td{border-bottom:0}
+table.ux td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+table.ux .sw i{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:6px;border:1px solid rgba(0,0,0,.1)}
+ul.plain,ol.plain{margin:8px 0 16px;padding-left:20px;max-width:1100px}
+ul.plain li,ol.plain li{margin:4px 0}
+q{quotes:"“" "”"}
+.good{color:#157F3B;font-weight:700}
+.warn{color:#A86200;font-weight:700}
+
+/* ============================================================
+   Product UI. Everything below .phone follows the v2 rules:
+   spacing 8/16/24/32/40 only · type 13/16/24/40 · weights 500/700
+   ============================================================ */
+.t-light{--canvas:#F6F7F9;--surface:#FFFFFF;--surface-alt:#EEF0F4;--border:#E3E6EB;--text:#14161A;--muted:#5B6270;--accent:#2B59FF;--on-accent:#FFFFFF;--accent-soft:#E9EEFF;--danger:#B42318;--outline:#808999;--overlay:rgba(15,17,21,.45);--wall:#DDE3EE;--bezel:#14161A}
+.t-dark{--canvas:#0F1115;--surface:#171A21;--surface-alt:#1F232C;--border:#2A303B;--text:#F2F4F8;--muted:#9AA3B2;--accent:#6E8FFF;--on-accent:#0F1115;--accent-soft:#1D2542;--danger:#FF6B5E;--outline:#737D8F;--overlay:rgba(0,0,0,.6);--wall:#1A1F2B;--bezel:#000000}
+
+.phone{width:375px;height:812px;position:relative;overflow:hidden;border-radius:40px;margin:8px;background:var(--canvas);color:var(--text);box-shadow:0 0 0 8px var(--bezel);font-size:16px;font-weight:500;line-height:1.5;word-break:normal}
+.phone *{margin:0;padding:0}
+:where(.phone) button,:where(.phone) textarea{font:inherit;color:inherit;background:none;border:0;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.phone button:focus-visible,.phone textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.phone ul{list-style:none}
+.phone h1,.phone h2{font-weight:700;margin:0}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column}
+.sb{height:48px;flex:none;padding:0 32px;display:flex;align-items:center;font-size:16px;font-weight:700}
+.homebar{position:absolute;left:50%;bottom:8px;width:136px;height:4px;margin-left:-68px;border-radius:2px;background:var(--text);opacity:.8;z-index:9}
+.i{width:24px;height:24px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.grow{flex:1}
+
+/* Navigation row: 56 tall, 24 side padding, at most two icon buttons */
+.nav{height:56px;flex:none;padding:0 24px;display:flex;align-items:center;justify-content:space-between}
+.icon-btn{width:48px;height:48px;display:flex;align-items:center;justify-content:flex-start;flex:none}
+.icon-btn.end{justify-content:flex-end}
+.board-btn{min-height:48px;min-width:0;display:flex;align-items:center;gap:8px;color:var(--muted)}
+.board-btn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.logo{width:32px;height:32px;border-radius:8px;background:#fff;display:block;flex:none}
+
+/* Hero: the one large thing on each screen */
+.hero{flex:none;padding:24px 24px 16px;word-break:keep-all}
+.hero h1{font-size:24px;line-height:1.35}
+.hero p{margin-top:8px;color:var(--muted)}
+.hero .num{font-size:40px;line-height:1.3}
+.cap{font-size:13px;color:var(--muted);display:block}
+.hero .cap + .num{margin-top:8px}
+.hero .mascot{margin-bottom:16px;display:block}
+
+/* Today rows: 72 tall, two targets (circle = complete, row = open) */
+.rows{flex:none}
+.row{display:flex;min-height:72px}
+.chk{width:64px;flex:none;display:flex;align-items:center;padding:0 16px 0 24px}
+.ring{width:24px;height:24px;border-radius:50%;border:2px solid var(--outline);display:flex;align-items:center;justify-content:center;flex:none;color:transparent}
+.ring .i{width:16px;height:16px;stroke-width:3}
+.on > .ring{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.row-main{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;padding:8px 24px 8px 0}
+.row-main .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row-main .s{font-size:13px;color:var(--muted)}
+.row-main .s.due{color:var(--danger)}
+.row.done .t{color:var(--muted)}
+
+/* Progress door: overall progress, and the way into the board */
+.door{flex:none;display:block;width:calc(100% - 48px);margin:40px 24px 0;padding:24px;border-radius:24px;background:var(--surface)}
+.door-top{display:flex;align-items:center;justify-content:space-between}
+.door-top .pct{display:flex;align-items:center;gap:8px;color:var(--muted)}
+.door-top b{color:var(--text);font-weight:700}
+.bar{display:block;height:8px;border-radius:4px;background:var(--surface-alt);overflow:hidden}
+.bar > i{display:block;height:100%;border-radius:4px;background:var(--accent)}
+.door .bar{margin-top:16px}
+
+/* Bottom action area: one primary button, at most one quiet secondary */
+.cta{position:absolute;left:0;right:0;bottom:0;padding:16px 24px 40px;display:flex;flex-direction:column;gap:8px}
+.btn{height:56px;width:100%;border-radius:16px;display:flex;align-items:center;justify-content:center;font-weight:700}
+.phone .btn{text-align:center}
+.btn-1{background:var(--accent)}
+.phone .btn-1{color:var(--on-accent)}
+.btn-2{background:var(--surface-alt)}
+.btn-off{background:var(--surface-alt)}
+.phone .btn-off{color:var(--muted);cursor:default}
+.btn-q{height:48px}
+
+/* Toast with undo */
+.toast{position:absolute;left:24px;right:24px;bottom:40px;z-index:5;min-height:56px;padding:0 8px 0 24px;border-radius:16px;background:var(--text);display:flex;align-items:center;justify-content:space-between;gap:16px}
+.phone .toast{color:var(--canvas)}
+.phone .toast button{min-height:48px;padding:0 16px;font-weight:700;color:var(--canvas);text-decoration:underline;text-underline-offset:4px}
+
+/* Plan input */
+.ta{flex:none;display:block;width:calc(100% - 48px);margin:8px 24px 0;height:160px;padding:16px;border-radius:16px;background:var(--surface);resize:none;line-height:1.5}
+.phone .ta{cursor:text}
+.ta::placeholder{color:var(--muted);opacity:1}
+.eg{flex:none;padding:24px 24px 0}
+.chips{display:flex;gap:8px;margin-top:8px}
+.chip{height:48px;padding:0 16px;border-radius:999px;background:var(--surface-alt);display:flex;align-items:center}
+
+/* 3x3 grids: board overview, area, draft preview */
+.grid{flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:16px 24px 0}
+.tile{aspect-ratio:1;min-width:0;border-radius:16px;background:var(--surface);padding:16px;display:flex;flex-direction:column;justify-content:space-between;position:relative}
+.tile .tn{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tile .tp{font-size:13px;color:var(--muted)}
+.tile.core{background:var(--accent-soft);justify-content:center}
+.tile.core .tn{font-size:13px;font-weight:700;-webkit-line-clamp:3;word-break:keep-all;overflow-wrap:anywhere}
+.tile.core .mid{font-size:24px;font-weight:700;line-height:1.35;text-align:center}
+.tile.blank{align-items:center;justify-content:center;color:var(--muted)}
+.tile.sk{background:var(--surface-alt)}
+.cell{aspect-ratio:1;min-width:0;border-radius:16px;background:var(--surface);position:relative}
+.cell-main{position:absolute;inset:0;border-radius:16px;padding:16px 8px 16px 16px;display:flex;flex-direction:column;justify-content:space-between}
+.cell-main .ct{font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cell-main .cp{font-size:13px;color:var(--muted)}
+.cell-chk{position:absolute;right:0;bottom:0;width:48px;height:48px;border-radius:16px;display:flex;align-items:flex-end;justify-content:flex-end;padding:16px}
+.cell-chk .ring{margin:0}
+.cell.done .ct{color:var(--muted)}
+.hint{flex:none;padding:16px 24px 0;font-size:13px;color:var(--muted)}
+
+/* Sheets */
+.scrim{position:absolute;inset:0;background:var(--overlay);z-index:3}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:4;background:var(--surface);border-radius:24px 24px 0 0;padding:8px 24px 40px}
+.grab{display:block;width:40px;height:4px;border-radius:2px;background:var(--outline);margin:0 auto 8px}
+.sh-top{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;min-height:48px}
+.sh-top h2{font-size:16px;line-height:1.5;padding:8px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sh-top h2.lg{font-size:24px;line-height:1.35}
+.step{display:flex;align-items:center;justify-content:space-between;margin-top:16px}
+.step .num{font-size:40px;font-weight:700;line-height:1.3}
+.step-btns{display:flex;gap:8px}
+.round{width:48px;height:48px;border-radius:50%;background:var(--surface-alt);display:flex;align-items:center;justify-content:center}
+.sheet > .bar{margin-top:16px}
+.frows{margin-top:24px}
+.frow{width:100%;min-height:64px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.frow .v{display:flex;align-items:center;gap:8px;color:var(--muted);min-width:0}
+.frow .v span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheet > .btn{margin-top:16px}
+.brow{width:100%;min-height:72px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brow .bt{display:flex;flex-direction:column;min-width:0}
+.brow .s{font-size:13px;color:var(--muted)}
+.brow .i.sel{color:var(--accent)}
+.brow.add{min-height:64px;justify-content:flex-start}
+.plist li{min-height:48px;display:flex;align-items:center}
+.plist{margin-top:8px}
+
+/* Skeleton */
+.sk{background:var(--surface-alt);border-radius:8px;display:block}
+@media (prefers-reduced-motion:no-preference){.pulse .sk{animation:pulse 1.6s ease-in-out infinite}.pulse .sk:nth-child(3n+2){animation-delay:.2s}.pulse .sk:nth-child(3n){animation-delay:.4s}}
+@keyframes pulse{50%{opacity:.45}}
+
+/* Widgets (on a wallpaper) */
+.wall{position:absolute;inset:0;background:var(--wall);padding:40px 16px 0;display:flex;flex-wrap:wrap;align-content:flex-start;gap:24px}
+.widget{border-radius:24px;background:var(--surface);padding:16px;display:flex;flex-direction:column}
+.w-s{width:160px;height:160px;justify-content:space-between}
+.w-s .num{font-size:40px;font-weight:700;line-height:1.3}
+.w-s .bar{margin-bottom:8px}
+.w-m{width:343px;height:160px}
+.wrow{width:100%;min-height:48px;display:flex;align-items:center;gap:16px}
+.wrow span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.w-m .wlist{margin-top:8px}
+</style>
+</head>
+<body>
+<div class="doc">
+  <h1>확정 시안 v2 — 오늘 중심, 덜어내고 띄웠습니다</h1>
+  <p class="lead">방향(오늘 할 것 + 전체 진행)은 그대로입니다. 화면마다 한 가지만 말하도록 버튼과 글자를 빼고, 간격을 8px 단위로 다시 잡았습니다. 근거와 수치는 맨 아래에 모았습니다.</p>
+  <div class="seg-doc" id="modeSeg" role="group" aria-label="보기 모드">
+    <button type="button" data-mode="both" aria-pressed="true">라이트 + 다크</button>
+    <button type="button" data-mode="light" aria-pressed="false">라이트</button>
+    <button type="button" data-mode="dark" aria-pressed="false">다크</button>
+  </div>
+
+  <div id="app"></div>
+
+  <h2>덜어낸 것</h2>
+  <table class="ux">
+    <thead><tr><th style="width:14%">화면</th><th style="width:40%">뺀 것</th><th>그 기능이 간 곳</th></tr></thead>
+    <tbody>
+      <tr><td>홈</td><td>줄마다 있던 <code>+10%</code> 알약 · 동그라미 아래 "완료" 글자 · 영역 색 점과 영역 이름 · 아이콘 붙은 색 글씨 이유</td><td><code>+10%</code>는 <b>목표 시트 한 곳</b>(줄을 누르면 열림, 2번). 줄에는 제목과 보조 정보 1개만 남김(기한 · 진행률 · 며칠째 중 하나)</td></tr>
+      <tr><td>홈</td><td>날짜 줄 · "n개 중 n개 완료" 막대 · 목록 아래 고른 규칙 설명 · 9칸 영역 지도 · "최근 바뀐 것" 카드 · 돋보기(목표 찾기) · 다섯 번째 줄</td><td>전체 진행은 <b>카드 하나</b>(전체 계획 n% + 막대)이고 그 카드가 보드로 가는 문. 영역은 보드에서 봄. 되돌리기는 5초 알림과 같은 동그라미 다시 누르기, 지난 기록은 목표 시트의 <code>더 보기</code>. 찾기는 뺌(64개는 9칸 → 3×3으로 두 번에 찾음). 오늘 할 것은 최대 4개</td></tr>
+      <tr><td>계획 입력</td><td>글자 수 줄 · 긴 예시 문장 카드 2개 · "채우기" 글자 · <code>세부 설정(선택)</code> · 큰 마스코트와 설명 두 줄</td><td>예시는 짧은 이름의 알약 2개(누르면 문장이 채워짐). 연도는 자동. 10자 미만일 때만 버튼이 꺼져 있고, 눌렀을 때 한 줄 안내</td></tr>
+      <tr><td>초안 대기</td><td>적은 내용 다시 보여 주기 · 안내 카드 · 늘 보이던 취소 버튼</td><td>화면에는 문장 하나와 채워지는 9칸뿐. 취소는 왼쪽 위 ✕. 5초가 지나면 아래에 버튼 하나가 나타남</td></tr>
+      <tr><td>초안 확인</td><td>추천 포맷 카드 · 영역 칸 안의 실행 목표 2줄씩(16줄) · "먼저 시작할 것 3개" 목록과 설명 · <code>다른 포맷 보기</code></td><td>칸에는 영역 이름만. 칸을 누르면 그 영역의 8개가 시트로 열림. 먼저 시작할 3개는 시작한 뒤 첫날 홈이 보여 줌. 포맷은 지금 만다라트 하나라 고를 것이 없음</td></tr>
+      <tr><td>초안 실패</td><td>빈 보드 위에 얹은 안내 카드 · 이미 만든 보드에서의 <code>초안 다시 만들기</code></td><td>실패 화면에서 <code>다시 만들기</code>(아직 보드를 만들기 전) 또는 <code>직접 채울게요</code>. 직접 채우면 적은 문장이 가운데 목표가 되고 8칸은 비어 있음</td></tr>
+      <tr><td>보드 개요</td><td>칸마다 있던 작은 9칸 그림 · 막대 · <code>오늘 n</code> 꼬리표 · 색 점 · 완료/진행 중/할 일 집계 줄 · "오늘 할 것 보기" 버튼 · 안내 문장</td><td>칸에는 영역 이름과 %만. 집계는 큰 숫자 아래 한 줄("64개 중 n개 완료"). 오늘 할 것은 뒤로 가면 홈</td></tr>
+      <tr><td>영역 3×3</td><td>칸마다의 <code>+10%</code> · 막대 · "할 일/완료" 글자 · <code>오늘</code> 꼬리표 · 세 번째 제목 줄 · 아래 "다른 영역" 9칸 지도 · 가운데 칸의 설명 글</td><td>칸은 제목(2줄까지) + % + 완료 동그라미 하나. <code>+10%</code>와 긴 제목 전체는 칸을 눌러 여는 목표 시트. 다른 영역은 뒤로 한 번 또는 좌우로 밀기</td></tr>
+      <tr><td>목표 시트</td><td>꼬리표(핵심/세부/실행) · "저장됨" 표시 · 슬라이더 · 상태 3칸(할 일 · 진행 중 · 완료) · 늘 펼쳐진 메모 · 기간 · 오늘 줄 · 색상 · ⋯ 메뉴</td><td>맨 위에 큰 %와 <code>−</code> <code>+</code>(10%씩), 맨 아래 <code>완료하기</code> 하나. 상태는 진행률에서 정해짐(0 = 할 일, 1~99 = 진행 중, 100 = 완료). 기한 · 메모는 한 줄씩, 제목 고치기 · 주기 · 기록 · 삭제는 <code>더 보기</code>. 저장은 실패했을 때만 알림</td></tr>
+      <tr><td>보드 바꾸기</td><td>설명 문장 · "만다라트 · 연도 · 오늘 할 것 n개" 줄 · 보관된 보드 줄</td><td>줄은 보드 이름 + % 하나. 보관된 보드는 설정으로</td></tr>
+      <tr><td>위젯</td><td>고리 그림 · 로고 · 보드 이름 · 줄마다의 이유 · "외 n개" · 업데이트 시각</td><td>작은 것: 남은 개수 하나 + 전체 막대. 중간 것: 제목 줄 2개. 지연될 때만 "업데이트 지연" 한 줄</td></tr>
+      <tr><td>시안 페이지</td><td>화면 옆 긴 설명 목록</td><td>화면마다 한 줄 이름. 설명은 이 아래 절에 모음</td></tr>
+    </tbody>
+  </table>
+
+  <h2>잰 수치 — v1과 v2</h2>
+  <p>두 파일의 라이트 화면에 같은 스크립트를 돌린 값입니다. <b>누를 것</b> = 버튼 · 입력창 수, <b>글 덩어리</b> = 글자를 직접 담은 요소 수, <b>글자</b> = 공백을 뺀 글자 수. 상태 표시줄(9:41)은 뺐고, 시트가 있는 화면은 시트 안만 셌습니다. v2 값은 이 페이지가 열릴 때 다시 잽니다.</p>
+  <table class="ux" id="measure">
+    <thead><tr><th>화면</th><th>v1 누를 것</th><th>v2 누를 것</th><th>v1 글 덩어리</th><th>v2 글 덩어리</th><th>v1 글자</th><th>v2 글자</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <ul class="plain">
+    <li>v1 글자 크기는 일곱 가지(12 · 13 · 14 · 15 · 16 · 22 · 28)였고 홈 글 덩어리 55개 중 29개가 12px였습니다. v2는 네 가지(13 · 16 · 24 · 40)이고 13px는 보조 정보에만 씁니다.</li>
+    <li>홈에서 누를 것은 평소 11개(머리 2 + 줄 4 × 2 + 전체 계획 1), 완료 직후 알림의 <code>되돌리기</code>가 떠 있는 5초 동안만 12개입니다.</li>
+  </ul>
+
+  <h2>누르는 횟수</h2>
+  <table class="ux">
+    <thead><tr><th style="width:26%">재는 것</th><th style="width:44%">v2</th><th>기준(launch-plan §1)</th></tr></thead>
+    <tbody>
+      <tr><td>첫 보드까지 — 입력</td><td>한두 줄. 예시를 누르면 <b>0자</b></td><td><span class="good">통과</span> · 한두 줄</td></tr>
+      <tr><td>첫 보드까지 — 누름</td><td>직접 쓰면 <b>2번</b>(<code>초안 만들기</code> → <code>이걸로 시작하기</code>), 예시를 쓰면 <b>3번</b>. 화면 3장(입력 → 대기 → 확인)</td><td><span class="good">통과</span> · 3번 이내</td></tr>
+      <tr><td>오늘 할 것 · 전체 진행 보기</td><td><b>0번</b>. 스크롤 없이 첫 화면</td><td><span class="good">통과</span></td></tr>
+      <tr><td>완료 — 오늘 목록에 있는 것</td><td><b>1번</b>(줄의 동그라미)</td><td><span class="good">통과</span> · 2번 이내</td></tr>
+      <tr><td>완료 — 오늘 목록에 없는 것</td><td><b>3번</b>(전체 계획 → 영역 → 칸의 동그라미)</td><td><span class="warn">기준보다 1번 많음</span> — I-18에 따라 홈의 영역 지도를 빼고 받아들임</td></tr>
+      <tr><td>조금만 진행(+10%)</td><td>목록에 있으면 <b>2번</b>(줄 → <code>+</code>), 없으면 <b>4번</b>(전체 계획 → 영역 → 칸 → <code>+</code>)</td><td>— (v1은 1번 / 2번)</td></tr>
+      <tr><td>잘못 누른 것 되돌리기</td><td>5초 안이면 알림의 <code>되돌리기</code> <b>1번</b>. 지나면 같은 동그라미를 다시 눌러 <b>1번</b></td><td>—</td></tr>
+      <tr><td>두 번째 보드 만들기</td><td><b>4번</b>(보드 이름 → <code>새 계획 만들기</code> → <code>초안 만들기</code> → <code>이걸로 시작하기</code>)</td><td>기준 없음</td></tr>
+      <tr><td>위젯에서 완료</td><td><b>2번</b>(위젯 줄 → 시트의 <code>완료하기</code>)</td><td>—</td></tr>
+    </tbody>
+  </table>
+
+  <h2>왜 이렇게 그렸나</h2>
+  <ul class="plain">
+    <li><b>한 화면에 한 가지</b>: 화면마다 위쪽에 문장 하나(24px) 또는 숫자 하나(40px)만 큽니다. 홈은 "오늘 할 것이 n개 남았어요", 보드는 "n%", 입력은 "어떤 계획을 세우고 싶으세요?".</li>
+    <li><b>주된 버튼은 맨 아래 하나</b>: 높이 56, 화면 폭 전체. 조용한 두 번째 버튼은 많아야 하나. 키보드가 올라오면 키보드 바로 위에 붙습니다. 홈과 보드는 줄 · 칸 자체가 할 일이라 아래 버튼이 없습니다.</li>
+    <li><b>줄이 곧 누르는 곳</b>: 카드 안에 버튼을 여러 개 넣지 않고 72px 높이의 줄을 구분선 없이 놓았습니다. 줄 안의 조작은 왼쪽 동그라미 하나입니다.</li>
+    <li><b>필요할 때만 보여 주기</b>: 기한 · 메모 · 기록은 시트의 줄 뒤에, 영역의 8개 목표는 칸 뒤에, 5초 뒤의 "직접 채우기"는 5초 뒤에만 있습니다.</li>
+    <li><b>짧은 선택은 시트로</b>: 목표 · 보드 바꾸기 · 초안의 영역 미리보기는 새 화면이 아니라 아래에서 올라오는 시트입니다.</li>
+    <li><b>문구</b>: 모두 해요체, 한 문장에 한 가지. "달성률" 대신 "전체 계획 n%", "64개 중 n개 완료"처럼 일상 말을 씁니다. 버튼은 누르면 일어나는 일을 적습니다(<q>이걸로 시작하기</q>, <q>다시 만들기</q>). 오류는 탓하지 않고 다음에 할 일을 말합니다.</li>
+    <li><b>색</b>: 화면은 회색 바탕과 흰 카드, 강조색은 주된 버튼 · 채운 동그라미 · 진행 막대 · 가운데 칸에만. 빨강은 기한이 오늘이거나 지났을 때의 글자에만. 영역 색은 쓰지 않습니다.</li>
+    <li><b>마스코트</b>는 빈 홈(첫 계획)과 계획을 모두 해냈을 때 두 곳에만 작게 나옵니다.</li>
+    <li><b>3×3 칸에 들어가는 것</b>: 칸 폭은 약 104px, 안쪽 여백을 빼면 글자 폭 80px입니다. 13px 한글로 한 줄에 6자쯤, 두 줄에 12자쯤 들어가고 넘치면 말줄임표로 끝냅니다. 시안의 커리어 영역은 8개 중 4개가 잘립니다. 전체 제목은 칸을 누르면 시트 맨 위에 나옵니다.</li>
+  </ul>
+
+  <h2>구현 명세</h2>
+  <p>웹(<code>apps/web</code>)과 앱(<code>apps/mobile</code>)이 이 절을 보고 만듭니다. 색 · 문구 · 규칙은 <code>packages/client</code>와 <code>packages/core</code>에 한 번만 둡니다. 시안 그림과 이 절이 다르면 이 절이 맞습니다.</p>
+
+  <h3>A. 디자인 토큰 — <code>tokens.ts</code>에서 바뀌는 것</h3>
+  <table class="ux">
+    <thead><tr><th style="width:22%">이름</th><th style="width:26%">값</th><th>쓰는 곳</th></tr></thead>
+    <tbody>
+      <tr><td><code>spacing</code></td><td><code>8 · 16 · 24 · 32 · 40</code> (지금의 4 · 12 · 20 · 28을 없앰)</td><td>모든 여백 · 간격. 화면 좌우 24. 묶음 안 8, 묶음 사이 16~24, 큰 구역 사이 40</td></tr>
+      <tr><td><code>fontSize</code></td><td><code>caption 13 · body 16 · title 24 · hero 40</code> (12 · 15 · 22 · 28을 없앰)</td><td>13: 줄의 보조 정보 · 칸 제목 · 작은 이름표. 16: 본문 · 줄 제목 · 버튼 · 입력. 24: 화면의 문장. 40: 화면의 숫자</td></tr>
+      <tr><td><code>fontWeight</code></td><td><code>500 · 700</code></td><td>700: 화면 문장 · 숫자 · 버튼 · 시트 제목 · 가운데 칸. 나머지 500</td></tr>
+      <tr><td><code>lineHeight</code></td><td>본문 1.5 · 24px 문장 1.35 · 40px 숫자 1.3</td><td>—</td></tr>
+      <tr><td><code>radius</code></td><td><code>8 · 16 · 24 · 999</code> (14 → 16, 20 → 24)</td><td>8: 자리 표시 회색. 16: 버튼 · 입력 · 칸 · 알림. 24: 카드 · 시트 위쪽 · 위젯. 999: 알약 · 동그라미</td></tr>
+      <tr><td><code>button</code></td><td>높이 56 · 폭 전체 · 모서리 16 · 16/700</td><td>화면 아래 고정, 좌우 24 · 아래 40(홈 표시줄 포함). 두 번째 버튼은 높이 48, 배경 없음, 16/700</td></tr>
+      <tr><td><code>touchTarget</code></td><td>48 (최소 44)</td><td>아이콘 버튼 48×48, 줄 72, 시트의 줄 64</td></tr>
+      <tr><td><code>colors.outline</code> (새로)</td><td class="sw"><i style="background:#808999"></i>#808999 · <i style="background:#737D8F"></i>#737D8F(다크)</td><td>빈 동그라미 테두리 · 시트 손잡이. 배경과 3:1 이상</td></tr>
+      <tr><td>그 밖의 색</td><td><code>tokens.ts</code> 그대로</td><td>화면 바탕 <code>canvas</code>, 카드 · 칸 · 시트 <code>surface</code>, 꺼진 버튼 · 알약 · 막대 바탕 <code>surfaceAlt</code>, 보조 글자 <code>textMuted</code>, 강조 <code>accent</code>, 가운데 칸 <code>accentSoft</code>, 기한 글자 <code>danger</code>, 시트 뒤 <code>overlay</code>. <code>areaColors</code>는 만들지 않음</td></tr>
+    </tbody>
+  </table>
+
+  <h3>B. 컴포넌트와 상태</h3>
+  <table class="ux">
+    <thead><tr><th style="width:16%">컴포넌트</th><th style="width:40%">구성 · 크기</th><th>상태</th></tr></thead>
+    <tbody>
+      <tr><td><code>ScreenTitle</code></td><td>화면 위 문장(24/700, 두 줄까지) 또는 숫자(40/700) 하나. 아래 보조 한 줄(16 또는 13, <code>textMuted</code>)까지. 여백 24 · 24 · 16.</td><td>화면마다 하나만.</td></tr>
+      <tr><td><code>TodayRow</code></td><td>높이 72, 구분선 없음. 왼쪽 <code>CheckCircle</code>(누르는 영역 64×72, 동그라미 24) + 본문(제목 16/500 한 줄 말줄임, 보조 13 한 줄). 본문을 누르면 <code>GoalSheet</code>.</td><td><b>할 일</b>: 빈 동그라미. <b>완료</b>: 채운 동그라미 + 체크, 제목이 <code>textMuted</code>, 보조 정보는 없음. 자리는 바뀌지 않음(하루 동안 순서 고정). <b>급함</b>(기한이 오늘 · 지남): 보조 글자만 <code>danger</code>. <b>저장 실패</b>: 원래대로 돌리고 알림.</td></tr>
+      <tr><td><code>CheckCircle</code></td><td>24px 동그라미, 테두리 2px <code>outline</code>. 읽어 주는 이름 <q>{제목} 완료로 표시</q> / <q>{제목} 완료 취소</q>, <code>aria-pressed</code>.</td><td><b>꺼짐 → 누름</b>: 진행률 100, 알림 <q>완료했어요</q> + <code>되돌리기</code>. <b>켜짐 → 누름</b>: 완료 직전 값으로 돌아감, 알림 <q>완료를 취소했어요</q>.</td></tr>
+      <tr><td><code>ProgressDoor</code></td><td>홈의 카드 하나(모서리 24, 안쪽 24). <q>전체 계획</q> 16/500 · 오른쪽 <q>{n}%</q> 16/700 + › · 아래 8px 막대. 카드 전체가 버튼. 읽어 주는 이름 <q>전체 계획 {n}%, 보드 열기</q>.</td><td>누르면 보드 개요. <b>불러오는 중</b>: 같은 크기 회색 자리. 0%면 빈 막대.</td></tr>
+      <tr><td><code>BottomAction</code></td><td>주된 버튼 하나(56) + 조용한 버튼 하나까지(48). 키보드가 열리면 키보드 위.</td><td><b>켜짐</b> <code>accent</code> / <b>꺼짐</b> <code>surfaceAlt</code> + <code>textMuted</code>, <code>aria-disabled</code> / <b>처리 중</b>: 글자 대신 도는 표시, 다시 눌리지 않음.</td></tr>
+      <tr><td><code>UndoToast</code></td><td>아래 40 · 좌우 24, 높이 56, 배경 <code>text</code> · 글자 <code>canvas</code>, 오른쪽 <code>되돌리기</code>(높이 48). <code>role="status"</code>.</td><td>5초 뒤 사라짐. 새 알림이 앞의 것을 대신함. 아래 버튼이 있는 화면에서는 버튼 위에 뜸.</td></tr>
+      <tr><td><code>GoalSheet</code></td><td>아래에서 올라오는 시트(<code>role="dialog"</code> · <code>aria-modal="true"</code> · 이름은 목표 제목 · 초점 가둠). 위에서부터: 제목 16/700(두 줄까지) + 닫기 · 진행률 40/700 + <code>−</code> <code>+</code>(48 원, 10%씩) · 8px 막대 · 줄 3개(64): <q>기한</q> · <q>메모</q> · <q>더 보기</q> · 맨 아래 <code>완료하기</code>.</td><td><b>완료된 목표</b>: 버튼이 <code>완료 취소</code>(회색). <b>하위 목표가 있는 목표(핵심 · 세부)</b>: <code>−</code> <code>+</code>와 아래 버튼이 없고 숫자 아래 <q>아래 8칸의 평균이에요</q>. <b>새 목표(빈 칸)</b>: 제목 입력이 먼저 열리고 아래 버튼은 <code>저장하기</code>. <b>더 보기</b>: 제목 고치기 · 주기 · 기록 · 삭제가 같은 시트 안에서 열림. 자동 저장, 실패하면 <q>저장하지 못했어요. 다시 시도해 주세요.</q></td></tr>
+      <tr><td><code>AreaTile</code></td><td>보드 개요의 칸. 정사각형(약 104), 모서리 16, 안쪽 16. 위 이름 16/500(두 줄까지), 아래 <q>{n}%</q> 13.</td><td><b>가운데(핵심 목표)</b>: <code>accentSoft</code>, 제목 13/700 세 줄까지. <b>빈 칸</b>: 같은 칸에 ＋ 아이콘만(<code>textMuted</code>), 읽어 주는 이름 <q>영역 {n} 적기</q>.</td></tr>
+      <tr><td><code>ActionCell</code></td><td>영역 3×3의 칸. 정사각형(약 104). 제목 13/500 두 줄까지(말줄임), 왼쪽 아래 <q>{n}%</q> 13(0% · 100%면 비움), 오른쪽 아래 <code>CheckCircle</code>(누르는 영역 48×48). 칸의 나머지를 누르면 <code>GoalSheet</code>.</td><td><b>완료</b>: 채운 동그라미, 제목 <code>textMuted</code>, %는 비움. <b>가운데(세부 목표)</b>: <code>accentSoft</code> + <q>{n}%</q> 24/700. <b>빈 칸</b>: ＋ 아이콘만, 읽어 주는 이름 <q>목표 적기</q>.</td></tr>
+      <tr><td><code>PlanInput</code></td><td>빈 홈과 "새 계획" 화면이 같은 것. 문장 + 보조 한 줄 · 입력창(높이 160, 16px) · <q>예시로 채우기</q> 알약 2개(48) · 아래 <code>초안 만들기</code>.</td><td><b>10자 미만</b>: 버튼 꺼짐. 눌렀다면 입력창 아래 <q>조금만 더 적어 주세요.</q> <b>10자 이상</b>: 버튼 켜짐. 최대 500자, 넘으면 <q>500자까지 적을 수 있어요.</q> 예시를 누르면 입력창을 채우기만 함(쓴 글이 있었으면 <code>되돌리기</code> 알림).</td></tr>
+      <tr><td><code>DraftPreview</code></td><td>실제 보드와 같은 3×3. 칸에는 영역 이름만. 가운데는 핵심 목표.</td><td>칸을 누르면 시트에 그 영역의 8개 제목(읽기만). <b>만드는 중</b>: 같은 자리의 회색 칸 9개.</td></tr>
+      <tr><td><code>BoardSwitcher</code></td><td>시트. 제목 <q>내 보드</q> 24/700 + 닫기 · 줄(72): 이름 16/500 + <q>{n}%</q> 13, 지금 보드는 오른쪽 체크 · 마지막 줄 <q>＋ 새 계획 만들기</q>(64).</td><td>고르면 홈 전체가 그 보드 것으로 바뀜. 보드가 하나여도 열림.</td></tr>
+      <tr><td><code>Skeleton</code></td><td><code>surfaceAlt</code>, 모서리 8. <code>prefers-reduced-motion</code>이면 움직이지 않음. 감싼 영역에 <code>aria-busy</code>와 이름 <q>불러오는 중</q>.</td><td>홈: 문장 자리 + 줄 3개 + 카드 자리. 보드: 숫자 자리 + 칸 9개.</td></tr>
+      <tr><td>위젯 소 · 중</td><td>모서리 24 · 안쪽 16. <b>소</b>: <q>오늘 할 것</q> 13 · <q>{n}개</q> 40/700 · 8px 막대 · <q>전체 {n}%</q> 13. <b>중</b>: <q>오늘 할 것 {n}개</q> 13 · 줄 2개(48, 동그라미 + 제목 16).</td><td><b>다 함</b>: 숫자 자리에 <q>다 했어요</q>(24/700). <b>보드 없음</b> <q>계획을 시작해 보세요</q>. <b>로그인 전</b> <q>로그인하고 내 계획 보기</q>. <b>지연</b>: 맨 아래 줄이 <q>업데이트 지연 · 오전 8:12</q>. 소는 누르면 홈, 중의 줄은 그 목표의 시트.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>C. 오늘 할 것을 고르는 규칙 — <code>packages/core</code>의 순수 함수 하나</h3>
+  <p>웹 · 앱 · 위젯 · MCP(<code>get_stale_or_focus_goals</code>)가 같은 함수를 부릅니다. 기기에 따로 저장하는 값은 없습니다. 같은 서버 데이터와 같은 날짜면 어느 기기에서나 목록이 같습니다. v1의 규칙에서 바뀐 곳은 굵게 적었습니다.</p>
+  <ol class="plain">
+    <li><b>입력</b>(보드 하나): 실행 목표 64개의 상태 · 진행률 · 기한 · 주기 · 자리(영역 0~7, 칸 0~7)와 진행 기록. "오늘"은 기기의 현지 날짜(자정 기준)입니다.</li>
+    <li><b>오늘 아침 값으로 계산</b>: <code>아침 진행률</code> = 오늘 첫 진행 기록의 이전 값(오늘 기록이 없으면 지금 값). <code>마지막으로 손댄 날</code> = 오늘 이전의 마지막 <b>진행률이 실제로 바뀐</b> 기록의 날짜(없으면 목표를 만든 날). <b>메모만 남긴 기록과, 되돌린 기록 · 되돌려진 기록은 세지 않습니다.</b> 순위는 이 값으로만 매기므로 오늘 누른 완료 · +10%는 목록의 구성과 순서를 바꾸지 않습니다.</li>
+    <li><b>후보</b>: 아침 진행률이 100 미만이고 제목이 있는 실행 목표.</li>
+    <li><b>묶음과 묶음 안 순서</b>
+      <ul>
+        <li><b>① 기한</b>: 기한이 오늘부터 7일 이내이거나, <b>지난 지 14일 이내</b>. 기한이 이른 순 → 아침 진행률이 높은 순 → 자리 순. <b>14일 넘게 지난 목표는 이 묶음에서 빠져 진행률에 따라 ②③④로 갑니다</b>(끝없이 맨 위에 남지 않게).</li>
+        <li><b>② 오래 안 본 것</b>: ①이 아니고 아침 진행률 1~99, 마지막으로 손댄 지 21일 이상. 오래된 순 → 자리 순.</li>
+        <li><b>③ 진행 중</b>: ①②가 아니고 아침 진행률 1~99. 최근에 손댄 순 → 아침 진행률이 높은 순 → 자리 순.</li>
+        <li><b>④ 아직 시작 전</b>: ①이 아니고 아침 진행률 0. (주기가 있으면 짧은 순 →) 영역 진행률이 낮은 순 → 자리 순.</li>
+      </ul></li>
+    <li><b>채우는 순서 — 최대 4개</b>(v1은 5개):
+      <ul>
+        <li>①에서 2개까지.</li>
+        <li><b>돌아보는 자리 1개</b>: 날짜(일)가 홀수면 ②의 첫 번째, 짝수면 ④의 첫 번째. 그 묶음이 비었으면 다른 쪽. 그래서 <b>0%인 목표도 이틀에 한 번은 올라오고</b>, 오래 안 본 것이 그 자리를 계속 막지 않습니다.</li>
+        <li>③으로 4개까지.</li>
+        <li>아직 4개가 안 되면 ① 나머지 → ② 나머지. 그래도 3개가 안 되면 ④로 <b>3개까지만</b>(새 보드가 부담스럽지 않게).</li>
+      </ul></li>
+    <li><b>영역 고르게</b>: 한 영역에서 최대 2개, ④는 한 영역에서 1개. 넘치는 후보는 건너뜁니다.</li>
+    <li><b>자리 순</b>(마지막 동점 규칙): 영역 번호 × 8 + 칸 번호가 작은 순. 결과는 항상 하나로 정해집니다.</li>
+    <li><b>보여 주는 순서</b>: ① → ③ → ② → ④, 묶음 안에서는 위 순서. <b>오늘 끝낸 줄도 제자리에 둡니다</b>(v1은 아래로 내림).</li>
+    <li><b>남은 개수</b>: 목록 중 지금 진행률이 100 미만인 것의 수. 0이면 <q>오늘 할 것을 다 했어요</q>.</li>
+    <li><b>첫날</b>: 새 보드는 모두 0% · 기한 없음이라 ④에서 영역 0 · 1 · 2의 첫 칸이 뽑힙니다. <b>초안이 주기를 붙이지 않아도 됩니다.</b> 초안이 실행 목표에 주기를 붙이게 되면(서버 변경 필요, 나중) 짧은 주기가 먼저 뽑힙니다.</li>
+    <li><b>어느 보드인가</b>: 홈은 보드 하나를 봅니다. 기본은 보관되지 않은 보드 중 마지막 진행 기록이 가장 최근인 보드(없으면 가장 최근에 만든 보드). 보드 바꾸기로 고른 것은 그 화면을 보는 동안만 유지합니다.</li>
+    <li><b>목록에 없는 목표를 오늘 끝내도</b> 목록에는 들어오지 않습니다.</li>
+  </ol>
+
+  <h3>D. 화면별 상태</h3>
+  <table class="ux">
+    <thead><tr><th style="width:12%">화면</th><th style="width:18%">불러오는 중</th><th style="width:30%">비어 있음 · 특별한 때</th><th>오류 · 오프라인</th></tr></thead>
+    <tbody>
+      <tr><td><b>홈</b> S-01</td><td>문장 자리 + 회색 줄 3개 + 카드 자리. 0.3초 안에 끝나면 보여 주지 않음</td><td><b>보드 없음</b>: 홈이 곧 계획 입력.<br><b>첫날</b>: <q>오늘은 3개만 시작해 봐요</q> + 줄 3개(보조는 영역 이름).<br><b>오늘 다 함</b>: <q>오늘 할 것을 다 했어요</q> + <q>내일 아침에 새로 골라 드려요.</q> 줄은 그대로.<br><b>실행 목표가 하나도 없음</b>: <q>아직 할 것이 없어요</q> + <code>목표 적기</code>(보드 개요로).<br><b>보드 100%</b>: 마스코트 + <q>계획을 모두 해냈어요</q> + 카드 100% + <code>새 계획 만들기</code></td><td><q>불러오지 못했어요</q> + <q>인터넷 연결을 확인하고 다시 시도해 주세요.</q> + <code>다시 시도</code>.<br>완료 저장 실패: 값을 되돌리고 알림 <q>저장하지 못했어요. 다시 시도해 주세요.</q><br>Phase 2(#9): 마지막 목록을 보여 주고 문장 아래 <q>오프라인이에요. 연결되면 다시 맞출게요.</q>, 동그라미는 꺼짐</td></tr>
+      <tr><td><b>계획 입력</b> S-02</td><td>—</td><td>0자: 버튼 꺼짐, 예시 알약 2개</td><td><code>초안 만들기</code>를 눌렀는데 연결이 없으면 알림 <q>인터넷에 연결한 뒤 다시 눌러 주세요.</q>(적은 내용 유지)</td></tr>
+      <tr><td><b>초안 대기</b></td><td><q>초안을 만들고 있어요</q> + <q>10초쯤 걸려요.</q> + 채워지는 9칸. ✕는 취소(입력 화면으로, 적은 내용 유지)</td><td><b>5초 넘음</b>: 보조 줄이 <q>조금 더 걸리고 있어요.</q>로 바뀌고 아래에 <code>기다리지 않고 직접 채우기</code>가 나타남</td><td><b>실패 · 30초 넘김</b>: 초안 실패 화면. 아직 보드를 만들지 않은 상태</td></tr>
+      <tr><td><b>초안 실패</b></td><td>—</td><td><q>초안을 만들지 못했어요</q> + <q>다시 만들어 볼까요? 적은 내용은 그대로 있어요.</q> · <code>다시 만들기</code> · <code>직접 채울게요</code>.<br><b>하루 한도</b>: <q>오늘 만들 수 있는 초안을 다 썼어요</q> + <q>내일 다시 만들 수 있어요. 지금은 직접 채우며 시작해 보세요.</q> · 버튼은 <code>직접 채우기</code> 하나</td><td><code>직접 채울게요</code>는 적은 문장을 <b>핵심 목표</b>로 넣은 보드를 만들고 보드 개요로 감(핵심 목표 없는 보드는 만들 수 없음). 만든 뒤에는 초안을 다시 만드는 길이 없음. 보드 만들기까지 실패하면 이 화면에 남아 알림 <q>보드를 만들지 못했어요. 다시 시도해 주세요.</q></td></tr>
+      <tr><td><b>초안 확인</b></td><td>—</td><td>—</td><td><code>이걸로 시작하기</code> 실패: 알림 <q>보드를 만들지 못했어요. 다시 시도해 주세요.</q>(초안 유지)</td></tr>
+      <tr><td><b>보드 개요</b> S-03</td><td>숫자 자리 + 회색 칸 9개</td><td><b>실행 목표 없음(직접 채우기로 시작)</b>: 숫자 대신 <q>칸을 눌러 영역을 적어 보세요</q>, 가운데는 핵심 목표, 8칸은 ＋.<br><b>100%</b>: <q>100%</q> + <q>64개를 모두 완료했어요</q></td><td><q>보드를 불러오지 못했어요</q> + <code>다시 시도</code>. 지워진 보드: <q>보드를 찾을 수 없어요</q> + <code>홈으로 가기</code></td></tr>
+      <tr><td><b>영역 3×3</b> S-03</td><td>회색 칸 9개</td><td>빈 칸: ＋(누르면 시트, 제목 입력부터)</td><td>홈과 같음</td></tr>
+      <tr><td><b>목표 시트</b> S-04</td><td>시트가 먼저 열리고 회색 줄</td><td>새 목표: 제목 자리 <q>무엇을 할까요?</q></td><td>알림 <q>저장하지 못했어요. 다시 시도해 주세요.</q>(쓴 내용 유지)</td></tr>
+      <tr><td><b>위젯</b> W-01</td><td>마지막 요약</td><td><q>계획을 시작해 보세요</q> / <q>로그인하고 내 계획 보기</q> / <q>다 했어요</q></td><td>마지막 요약 + <q>업데이트 지연 · 오전 8:12</q></td></tr>
+    </tbody>
+  </table>
+
+  <h3>E. 화면 문구(그대로 씁니다) — <code>packages/client</code>에 한 번만</h3>
+  <table class="ux">
+    <thead><tr><th style="width:16%">어디</th><th>문구</th></tr></thead>
+    <tbody>
+      <tr><td>홈 문장</td><td><q>오늘 할 것이 {n}개 남았어요</q> · <q>오늘 할 것을 다 했어요</q> / <q>내일 아침에 새로 골라 드려요.</q> · <q>오늘은 {n}개만 시작해 봐요</q> · <q>아직 할 것이 없어요</q> / <q>보드에 목표를 적으면 오늘 할 것을 골라 드려요.</q> / <q>목표 적기</q> · <q>계획을 모두 해냈어요</q> / <q>73칸을 전부 채웠어요. 정말 수고했어요.</q> / <q>새 계획 만들기</q></td></tr>
+      <tr><td>줄의 보조 정보(하나만)</td><td><q>오늘까지</q> · <q>{n}일 남음</q> · <q>{n}일 지남</q> · <q>{n}일째 그대로</q> · <q>{p}%</q> · 시작 전이면 영역 이름. 위에서부터 먼저 맞는 것 하나. 완료한 줄에는 없음</td></tr>
+      <tr><td>홈의 그 밖</td><td><q>전체 계획</q> · 읽어 주는 이름 <q>보드 바꾸기, 지금 {보드 이름}</q> · <q>설정</q> · <q>{제목} 완료로 표시</q> · <q>{제목} 완료 취소</q> · <q>{제목} 자세히 보기</q> · <q>전체 계획 {n}%, 보드 열기</q></td></tr>
+      <tr><td>알림(5초)</td><td><q>완료했어요</q> + <q>되돌리기</q> · <q>완료를 취소했어요</q> · <q>{p}%가 됐어요</q> + <q>되돌리기</q> · <q>되돌렸어요</q> · <q>저장하지 못했어요. 다시 시도해 주세요.</q></td></tr>
+      <tr><td>계획 입력</td><td><q>어떤 계획을 세우고 싶으세요?</q> / <q>한두 줄이면 충분해요.</q> · 입력 자리 <q>편하게 적어 주세요</q> · <q>예시로 채우기</q> · <q>건강과 이직</q> <q>자격증과 운동</q> · <q>초안 만들기</q> · <q>조금만 더 적어 주세요.</q> · <q>500자까지 적을 수 있어요.</q></td></tr>
+      <tr><td>예시 문장</td><td><q>올해는 건강 챙기면서 이직 준비를 하고 싶어. 돈도 좀 모으고, 책 읽고 쉬는 것도 잘하고 싶어.</q> · <q>퇴근 후 시간을 잘 써서 자격증을 따고 운동 습관도 만들고 싶어.</q></td></tr>
+      <tr><td>초안 대기</td><td><q>초안을 만들고 있어요</q> / <q>10초쯤 걸려요.</q> · 5초 뒤 <q>조금 더 걸리고 있어요.</q> + <q>기다리지 않고 직접 채우기</q> · 읽어 주는 이름 <q>취소</q></td></tr>
+      <tr><td>초안 확인</td><td><q>이렇게 시작해 볼까요?</q> / <q>영역을 누르면 할 것 8개가 보여요.</q> · <q>이걸로 시작하기</q> · 읽어 주는 이름 <q>뒤로</q>, <q>{영역} 할 것 8개 보기</q>, <q>닫기</q></td></tr>
+      <tr><td>초안 실패</td><td><q>초안을 만들지 못했어요</q> / <q>다시 만들어 볼까요? 적은 내용은 그대로 있어요.</q> / <q>다시 만들기</q> / <q>직접 채울게요</q> · 한도 <q>오늘 만들 수 있는 초안을 다 썼어요</q> / <q>내일 다시 만들 수 있어요. 지금은 직접 채우며 시작해 보세요.</q> / <q>직접 채우기</q></td></tr>
+      <tr><td>보드</td><td><q>{n}%</q> / <q>64개 중 {n}개 완료</q> · <q>64개를 모두 완료했어요</q> · <q>칸을 눌러 영역을 적어 보세요</q> · 읽어 주는 이름 <q>뒤로</q>, <q>보드 메뉴</q>, <q>{영역} {n}%, 열기</q>, <q>핵심 목표 {제목}, 자세히 보기</q>, <q>영역 {n} 적기</q>, <q>목표 적기</q></td></tr>
+      <tr><td>목표 시트</td><td><q>기한</q> · <q>메모</q> · <q>더 보기</q> · <q>완료하기</q> · <q>완료 취소</q> · <q>저장하기</q> · <q>아래 8칸의 평균이에요</q> · <q>무엇을 할까요?</q> · 더 보기 안: <q>제목 고치기</q> · <q>주기</q>(<q>연간 · 반기 · 분기 · 월간 · 주간 · 매일 · 정하지 않음</q> — <code>boards/model.ts</code>의 <code>PERIOD_OPTIONS</code>와 같음) · <q>기록</q> · <q>삭제하기</q> · 삭제 확인 <q>이 목표를 삭제할까요?</q> / <q>삭제하면 되돌릴 수 없어요.</q> / <q>삭제하기</q> / <q>그만두기</q> · 읽어 주는 이름 <q>10% 내리기</q>, <q>10% 올리기</q>, <q>닫기</q></td></tr>
+      <tr><td>보드 바꾸기</td><td><q>내 보드</q> · <q>새 계획 만들기</q></td></tr>
+      <tr><td>불러오기 실패</td><td><q>불러오지 못했어요</q> / <q>인터넷 연결을 확인하고 다시 시도해 주세요.</q> / <q>다시 시도</q> · <q>보드를 찾을 수 없어요</q> / <q>홈으로 가기</q></td></tr>
+      <tr><td>위젯</td><td><q>오늘 할 것</q> · <q>{n}개</q> · <q>전체 {n}%</q> · <q>오늘 할 것 {n}개</q> · <q>다 했어요</q> · <q>계획을 시작해 보세요</q> · <q>로그인하고 내 계획 보기</q> · <q>업데이트 지연 · {시각}</q></td></tr>
+      <tr><td>날짜 · 시각(한 가지 형식)</td><td>날짜 <q>3월 31일</q>(다른 해면 <q>2028년 3월 31일</q>) · 시각 <q>오전 8:12</q> · 기록 줄 <q>3월 9일 오전 8:12</q>. "방금" · "어제" 같은 말은 쓰지 않음</td></tr>
+    </tbody>
+  </table>
+
+  <h3>F. 이동과 동작</h3>
+  <ul class="plain">
+    <li><b>홈</b>: 동그라미 → 완료. 줄 → 목표 시트. 전체 계획 카드 → 보드 개요. 보드 이름 → 보드 바꾸기 시트. 톱니 → 설정(보관된 보드 포함). 하단 탭 없음.</li>
+    <li><b>보드 개요</b>: 영역 칸 → 영역 3×3. 가운데 → 핵심 목표 시트. ‹ → 홈. ⋯ → 보드 메뉴 시트(이름 고치기 · 보드 바꾸기 · 보관하기).</li>
+    <li><b>영역 3×3</b>: 동그라미 → 완료. 칸 → 목표 시트. 가운데 → 세부 목표 시트. ‹ → 보드 개요. 좌우로 밀면 옆 영역.</li>
+    <li><b>새 계획을 시작하면</b> 홈으로 갑니다(첫날 화면). <code>직접 채우기</code>는 보드 개요로 갑니다.</li>
+    <li><b>되돌리기</b>: 이전 값으로 진행 기록을 하나 더 쓰되 되돌린 기록임을 표시합니다. 목표 시트의 <q>기록</q>에서는 되돌린 기록과 되돌려진 기록을 <b>둘 다 숨겨</b> 그 줄이 목록에서 사라집니다. 기록 줄의 <code>되돌리기</code>는 그 목표의 마지막 기록에만 있습니다.</li>
+    <li><b>습관형 목표</b>(반복)는 #10에서 반복 체크를 만들 때까지 시트의 <code>+</code>와 완료만 있습니다.</li>
+    <li><b>접근성</b>: 누르는 것은 모두 44×44 이상이고 읽어 주는 이름이 있습니다(아이콘 버튼 · 동그라미 · 빈 칸 · 회색 자리 포함). 시트는 <code>role="dialog"</code> + <code>aria-modal="true"</code>, 열리면 초점을 가두고 닫히면 연 곳으로 돌려줍니다. 알림은 <code>role="status"</code>. 상태는 색만으로 구분하지 않습니다(완료 = 채운 동그라미 + 체크 + 글자). 글자 대비 4.5:1 이상.</li>
+  </ul>
+
+  <h3>G. 서버 · 공용 로직에서 바뀌어야 하는 것</h3>
+  <ul class="plain">
+    <li><b>표 구조 변경 없음.</b></li>
+    <li><b><code>packages/core</code></b>: <code>pickTodayGoals(실행 목표들, 진행 기록, 오늘 날짜)</code> — 위 C. 단위 테스트로 고정(최대 4개, 첫날 3개, 영역 제한, 홀짝 자리, 14일 넘게 지난 기한, 메모만 남긴 기록 · 되돌린 기록 무시, 오늘 누른 뒤에도 목록이 같은지). MCP <code>get_stale_or_focus_goals</code>와 위젯 요약도 이 함수를 씁니다(도구 이름 · 입력은 그대로).</li>
+    <li><b>읽기</b>(<code>packages/client</code>): 보드의 실행 목표와 함께 목표마다 마지막 진행 기록, 오늘의 진행 기록을 가져옵니다. 되돌린 기록을 구분할 표시는 지금 있는 열(<code>source</code> 값 등)로 남기고, 없으면 "이전 값과 새 값이 바로 앞 기록의 반대"인 것으로 판단합니다.</li>
+    <li><b>초안이 실행 목표에 주기를 붙이는 것</b>은 서버 변경이 필요해 나중으로 미룹니다. 지금 규칙은 주기 없이 동작합니다.</li>
+    <li><b>직접 채우기</b>: 지금의 보드 만들기 함수에 적은 문장을 핵심 목표로 넘깁니다. 길면 핵심 목표 시트에서 줄이게 합니다.</li>
+    <li><b><code>tokens.ts</code></b>: A의 값으로 바꾸고 대비 테스트를 다시 돌립니다.</li>
+    <li><b>문서</b>: <code>screen-spec.md</code>의 <code>S-01</code> · <code>S-02</code> · <code>S-03</code> · <code>S-04</code> · <code>W-01</code>을 이 시안에 맞게 고쳐야 합니다.</li>
+  </ul>
+
+  <h3>H. 풀지 못한 것</h3>
+  <ul class="plain">
+    <li>목록에 없는 목표의 완료는 3번입니다(기준은 2번). 사장 결정 I-18에 따라 덜어내는 쪽을 골랐습니다.</li>
+    <li>3×3 칸에서 긴 제목은 잘립니다. 칸을 눌러야 전체가 보입니다.</li>
+    <li>목표 찾기를 뺐습니다. 목표가 어느 영역에 있는지 모르면 영역을 하나씩 열어 봐야 합니다.</li>
+    <li>"오늘"이 기기의 현지 날짜라 시간대가 다른 두 기기는 자정 무렵 목록이 다를 수 있습니다.</li>
+    <li>위젯 안에서 바로 완료하기는 그리지 않았습니다(OS 지원 미확정, 이슈 #5).</li>
+  </ul>
+</div>
+
+<script>
+/* ============================================================
+   Mock data: one board, 1 core + 8 sub + 64 action goals.
+   Every percentage on screen is computed from here (PRD 4.4).
+   idle = days since the last progress change before today; p0 = progress at the start of today.
+   ============================================================ */
+const TODAY = new Date(2027, 2, 9);
+const CORE = '나답게 성장하는 2027';
+const BOARD = '2027 나의 청사진';
+const G = (id, t, p, o) => Object.assign({ id, t, p, idle: 0 }, o || {});
+const AREAS = [
+  { id: 'h', name: '건강', actions: [
+    G('h1', '주 3회 30분 달리기', 60, { idle: 2 }), G('h2', '매일 물 1.5L 마시기', 30, { idle: 1 }),
+    G('h3', '건강검진 예약하고 받기', 0, { due: '2027-03-12', idle: 40 }), G('h4', '밤 12시 전에 자기', 40, { idle: 5 }),
+    G('h5', '주말 아침 스트레칭 20분', 100), G('h6', '점심 샐러드 주 2회', 50, { idle: 8 }),
+    G('h7', '체지방률 18% 만들기', 20, { idle: 12 }), G('h8', '10km 대회 완주하기', 0, { due: '2027-05-16' }) ] },
+  { id: 'c', name: '커리어', actions: [
+    G('c1', '포트폴리오 사이트 새로 만들기', 70, { idle: 0.4, due: '2027-03-31' }), G('c2', '이력서 최신 내용으로 고치기', 100, { idle: 0.5, p0: 80 }),
+    G('c3', '사이드 프로젝트 1개 출시', 30, { idle: 6 }), G('c4', '기술 블로그 월 2편 쓰기', 25, { idle: 12 }),
+    G('c5', '영어 인터뷰 모의 연습 5회', 20, { idle: 9 }), G('c6', '관심 회사 10곳 정리하기', 100),
+    G('c7', '정보처리기사 실기 합격', 0, { due: '2027-04-24' }), G('c8', '사내 발표 1회 하기', 0) ] },
+  { id: 'm', name: '재테크', actions: [
+    G('m1', '월급의 30% 자동이체 저축', 100), G('m2', '가계부 매주 일요일 정리', 40, { idle: 3 }),
+    G('m3', '비상금 500만 원 모으기', 55, { idle: 10 }), G('m4', '연말정산 서류 미리 챙기기', 100),
+    G('m5', 'ETF 적립식 투자 시작', 50, { idle: 14 }), G('m6', '구독 서비스 정리하기', 0, { due: '2027-04-10', idle: 30 }),
+    G('m7', '경제 뉴스레터 주 1회 읽기', 20, { idle: 18 }), G('m8', '연간 지출 한도 정하기', 0) ] },
+  { id: 'r', name: '독서', actions: [
+    G('r1', '한 달에 2권 읽기', 25, { idle: 4 }), G('r2', '읽은 책 한 줄 기록 남기기', 20, { idle: 4 }),
+    G('r3', '출퇴근길 전자책 20분', 60, { idle: 1 }), G('r4', '고전 3권 완독', 0),
+    G('r5', '독서 모임 가입하기', 100), G('r6', '업무 분야 책 4권', 25, { idle: 20 }),
+    G('r7', '서평 블로그 6편', 0), G('r8', '도서관 격주 방문', 40, { idle: 9 }) ] },
+  { id: 'b', name: '습관', actions: [
+    G('b1', '아침 6시 30분 기상', 35, { idle: 1 }), G('b2', '하루 계획 5분 쓰기', 50, { idle: 1 }),
+    G('b3', '자기 전 휴대폰 30분 멀리하기', 10, { idle: 19 }), G('b4', '주 1회 방 정리', 60, { idle: 6 }),
+    G('b5', '감사 일기 주 3회', 20, { idle: 11 }), G('b6', '커피 하루 1잔으로 줄이기', 40, { idle: 7 }),
+    G('b7', '명상 10분', 0), G('b8', '주간 회고 일요일 저녁', 45, { idle: 2 }) ] },
+  { id: 'f', name: '관계', actions: [
+    G('f1', '부모님께 주 1회 전화', 70, { idle: 3 }), G('f2', '분기마다 가족 식사', 25, { idle: 18 }),
+    G('f3', '친구 생일 미리 챙기기', 40, { idle: 15 }), G('f4', '고마운 사람에게 편지 4통', 25, { idle: 23 }),
+    G('f5', '동네 러닝 모임 나가기', 100), G('f6', '연락 끊긴 친구 3명에게 안부', 0),
+    G('f7', '동료와 점심 월 2회', 50, { idle: 8 }), G('f8', '결혼기념일 여행 준비', 0, { due: '2027-06-12' }) ] },
+  { id: 'e', name: '경험', actions: [
+    G('e1', '제주 올레길 3코스 걷기', 0, { due: '2027-05-01' }), G('e2', '새로운 요리 12가지 해 보기', 25, { idle: 9 }),
+    G('e3', '혼자 전시회 4번 가기', 50, { idle: 16 }), G('e4', '일본어 기초 회화 배우기', 15, { idle: 12 }),
+    G('e5', '첫 캠핑 다녀오기', 0), G('e6', '사진 100장 인화해 앨범 만들기', 10, { idle: 17 }),
+    G('e7', '봉사활동 2회', 0), G('e8', '수영 25m 완주', 40, { idle: 5 }) ] },
+  { id: 's', name: '휴식', actions: [
+    G('s1', '한 달에 하루 아무것도 안 하는 날', 50, { idle: 10 }), G('s2', '주말 반나절 휴대폰 끄기', 25, { idle: 13 }),
+    G('s3', '분기마다 1박 여행', 25, { idle: 20 }), G('s4', '좋아하는 카페 목록 만들기', 100),
+    G('s5', '퇴근 후 산책 주 2회', 60, { idle: 2 }), G('s6', '연차 미리 계획해 다 쓰기', 20, { idle: 20 }),
+    G('s7', '낮잠 죄책감 없이 자기', 100), G('s8', '취미 그림 수업 등록', 0, { due: '2027-03-20' }) ] },
+];
+const BY_ID = {}, AREA_OF = {}, POS = {};
+AREAS.forEach((ar, ai) => ar.actions.forEach((a, i) => { BY_ID[a.id] = a; AREA_OF[a.id] = ar; POS[a.id] = ai * 8 + i; }));
+const ALL = Object.values(BY_ID);
+const SLOTS = [0, 1, 2, 3, -1, 4, 5, 6, 7]; // 3x3 layout: 8 children around the centre
+
+const mk = fn => { const o = {}; ALL.forEach(a => o[a.id] = fn(a)); return o; };
+const state = { p: mk(a => a.p), p0: mk(a => a.p0 !== undefined ? a.p0 : a.p), prev: { c2: 80 }, fresh: false, toast: null };
+const DAY1 = { p: mk(() => 0), p0: mk(() => 0), prev: {}, fresh: true, toast: null };
+const FULL = { p: mk(() => 100), p0: mk(() => 100), prev: {}, fresh: false, toast: null };
+let mode = 'both';
+const PLAN_TEXT = '올해는 건강 챙기면서 이직 준비를 하고 싶어. 돈도 좀 모으고, 책 읽고 쉬는 것도 잘하고 싶어.';
+
+/* ---------- PRD 4.4: parent = average of 8 children, unrounded; round only for display ---------- */
+const rnd = x => Math.floor(x + 0.5);
+const areaRaw = (S, ar, key) => ar.actions.reduce((s, a) => s + S[key || 'p'][a.id], 0) / 8;
+const overallRaw = S => AREAS.reduce((s, ar) => s + areaRaw(S, ar), 0) / 8;
+const doneCount = S => ALL.filter(a => S.p[a.id] >= 100).length;
+const daysTo = iso => { const [y, m, d] = iso.split('-').map(Number); return Math.round((new Date(y, m - 1, d) - TODAY) / 864e5); };
+const dueOf = (S, a) => S.fresh ? null : (a.due || null);
+const idleOf = (S, a) => S.fresh ? 0 : a.idle;
+const fmtDate = iso => { const [, m, d] = iso.split('-').map(Number); return `${m}월 ${d}일`; };
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+
+/* ---------- Pick rule (구현 명세 C). Ranks with start-of-day values, max 4, display order by bucket. ---------- */
+function pickToday(S) {
+  const c = ALL.filter(a => S.p0[a.id] < 100).map(a => ({ a, p0: S.p0[a.id], due: dueOf(S, a), idle: idleOf(S, a), pos: POS[a.id], ar: AREA_OF[a.id] }));
+  const soon = x => x.due !== null && daysTo(x.due) <= 7 && daysTo(x.due) >= -14;
+  const t1 = c.filter(soon).sort((x, y) => daysTo(x.due) - daysTo(y.due) || y.p0 - x.p0 || x.pos - y.pos);
+  const t2 = c.filter(x => !soon(x) && x.p0 > 0 && x.idle >= 21).sort((x, y) => y.idle - x.idle || x.pos - y.pos);
+  const t3 = c.filter(x => !soon(x) && x.p0 > 0 && x.idle < 21).sort((x, y) => x.idle - y.idle || y.p0 - x.p0 || x.pos - y.pos);
+  const t4 = c.filter(x => !soon(x) && x.p0 === 0).sort((x, y) => areaRaw(S, x.ar, 'p0') - areaRaw(S, y.ar, 'p0') || x.pos - y.pos);
+  const MAX = 4, out = [], per = {};
+  const take = (cands, bucket, n, cap) => { let k = 0; for (const x of cands) { if (k >= n || out.length >= MAX) break; if (out.some(o => o.id === x.a.id)) continue;
+    if ((per[x.ar.id] || 0) >= cap) continue; out.push({ id: x.a.id, bucket, rank: cands.indexOf(x) }); per[x.ar.id] = (per[x.ar.id] || 0) + 1; k++; } return k; };
+  take(t1, 1, 2, 2);
+  const odd = TODAY.getDate() % 2 === 1;
+  if (!(odd ? take(t2, 3, 1, 2) : take(t4, 4, 1, 1))) { if (odd) take(t4, 4, 1, 1); else take(t2, 3, 1, 2); }
+  take(t3, 2, MAX, 2); take(t1, 1, MAX, 2); take(t2, 3, MAX, 2);
+  if (out.length < 3) take(t4, 4, 3 - out.length, 1);
+  return out.sort((x, y) => x.bucket - y.bucket || x.rank - y.rank).map(o => o.id);
+}
+const PICKS = pickToday(state), PICKS1 = pickToday(DAY1);
+const picksOf = S => S.fresh ? PICKS1 : PICKS;
+
+/* The one quiet secondary piece of a row */
+function meta(S, a) {
+  const p = S.p[a.id], due = dueOf(S, a), idle = idleOf(S, a);
+    if (due !== null && daysTo(due) <= 7 && daysTo(due) >= -14) { const d = daysTo(due);
+    return d < 0 ? { text: `${-d}일 지남`, due: true } : d === 0 ? { text: '오늘까지', due: true } : { text: `${d}일 남음` }; }
+  if (p > 0 && idle >= 21) return { text: `${Math.floor(idle)}일째 그대로` };
+  if (p > 0) return { text: `${p}%` };
+  return { text: AREA_OF[a.id].name };
+}
+
+/* ---------- Icons (inline SVG, currentColor) ---------- */
+const ic = d => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const I = {
+  gear: ic('<circle cx="12" cy="12" r="3"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.5-2-3.4-2.3 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.5 2.6A7.6 7.6 0 0 0 6.9 6.6l-2.3-1-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3l-2 1.5 2 3.4 2.3-1a7.6 7.6 0 0 0 2.6 1.5l.5 2.6h4l.5-2.6a7.6 7.6 0 0 0 2.6-1.5l2.3 1 2-3.4z"/>'),
+  right: ic('<path d="M9 5l7 7-7 7"/>'), left: ic('<path d="M15 5l-7 7 7 7"/>'), down: ic('<path d="M6 9l6 6 6-6"/>'),
+  check: ic('<path d="M5 12.5l4.5 4.5L19 7.5"/>'), plus: ic('<path d="M12 5v14M5 12h14"/>'), minus: ic('<path d="M5 12h14"/>'),
+  close: ic('<path d="M6 6l12 12M18 6L6 18"/>'),
+  dots: ic('<circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="19" cy="12" r="1" fill="currentColor"/>'),
+};
+/* Simplified redraws of docs/assets/blueprint-logo-mark.png and blueprint-mascot.png */
+const LOGO = `<svg class="logo" viewBox="0 0 32 32" role="img" aria-label="Blueprint"><rect x="4.5" y="12" width="6" height="9" rx="1.6" fill="#14161A"/><rect x="7.5" y="9" width="7" height="15" rx="1.8" fill="#2B59FF"/><path d="M11 5h8.5a6 6 0 0 1 0 12H11z" fill="#14161A"/><path d="M11 15h9.5a6 6 0 0 1 0 12H11z" fill="#2B59FF"/><path d="M15.5 9.5v13M11 16h14" stroke="#2B59FF" stroke-width=".7" opacity=".7"/><path d="M15.5 10.2l1.3 4.5 4.5 1.3-4.5 1.3-1.3 4.5-1.3-4.5L9.7 16l4.5-1.3z" fill="#fff"/></svg>`;
+const MASCOT = `<svg class="mascot" width="48" height="56" viewBox="0 0 120 138" role="img" aria-label="Blueprint 종이 마스코트"><rect x="34" y="12" width="64" height="96" rx="11" fill="#DADFE7"/><ellipse cx="22" cy="88" rx="8" ry="13" fill="#F4F5F8" stroke="#C9CED8" stroke-width="1.5"/><ellipse cx="98" cy="88" rx="8" ry="13" fill="#F4F5F8" stroke="#C9CED8" stroke-width="1.5"/><rect x="38" y="106" width="18" height="24" rx="8" fill="#F4F5F8" stroke="#C9CED8" stroke-width="1.5"/><rect x="64" y="106" width="18" height="24" rx="8" fill="#F4F5F8" stroke="#C9CED8" stroke-width="1.5"/><path d="M90 6l12 9-9 5 2 9-12-9z" fill="#2B59FF"/><path d="M34 18h44l16 16v70a10 10 0 0 1-10 10H34a10 10 0 0 1-10-10V28a10 10 0 0 1 10-10z" fill="#FFFFFF" stroke="#C9CED8" stroke-width="1.5"/><path d="M78 18v10a6 6 0 0 0 6 6h10z" fill="#E6E9EF" stroke="#C9CED8" stroke-width="1.5" stroke-linejoin="round"/><ellipse cx="50" cy="66" rx="3" ry="4" fill="#14161A"/><ellipse cx="68" cy="66" rx="3" ry="4" fill="#14161A"/></svg>`;
+
+/* ---------- Shared pieces ---------- */
+const SB = `<div class="sb" aria-hidden="true">9:41</div>`;
+const HB = `<span class="homebar" aria-hidden="true"></span>`;
+const screen = (inner, attrs) => `<div class="screen" ${attrs || ''}>${SB}${inner}</div>${HB}`;
+const navHome = () => `<header class="nav"><button type="button" class="board-btn" aria-label="보드 바꾸기, 지금 ${BOARD}"><span>${BOARD}</span>${I.down}</button><button type="button" class="icon-btn end" aria-label="설정">${I.gear}</button></header>`;
+const navBack = more => `<header class="nav"><button type="button" class="icon-btn" aria-label="뒤로">${I.left}</button>${more ? `<button type="button" class="icon-btn end" aria-label="보드 메뉴">${I.dots}</button>` : ''}</header>`;
+const hero = (h, p, pre) => `<div class="hero">${pre || ''}<h1>${h}</h1>${p ? `<p>${p}</p>` : ''}</div>`;
+const cta = (...btns) => `<div class="cta">${btns.join('')}</div>`;
+const btn = (label, cls) => `<button type="button" class="btn ${cls || 'btn-1'}" ${cls === 'btn-off' ? 'aria-disabled="true"' : ''}>${label}</button>`;
+const ring = () => `<span class="ring">${I.check}</span>`;
+const door = S => { const all = rnd(overallRaw(S)); return `<button type="button" class="door" aria-label="전체 계획 ${all}%, 보드 열기"><span class="door-top"><span>전체 계획</span><span class="pct"><b>${all}%</b>${I.right}</span></span><span class="bar"><i style="width:${all}%"></i></span></button>`; };
+const toast = (S, where) => S.toast && S.toast.where === where ? `<div class="toast" role="status"><span>${S.toast.text}</span>${S.toast.id ? `<button type="button" data-act="undo" data-id="${S.toast.id}" data-where="${where}">되돌리기</button>` : ''}</div>` : '';
+
+/* ---------- Home (S-01) ---------- */
+function todayRows(S, live) {
+  return `<ul class="rows">${picksOf(S).map(id => { const a = BY_ID[id], on = S.p[id] >= 100, m = meta(S, a);
+    return `<li class="row ${on ? 'done' : ''}"><button type="button" class="chk ${on ? 'on' : ''}" ${live ? `data-act="check" data-id="${id}" data-where="home"` : ''} aria-pressed="${on}" aria-label="${esc(a.t)} ${on ? '완료 취소' : '완료로 표시'}">${ring()}</button><button type="button" class="row-main" aria-label="${esc(a.t)} 자세히 보기"><span class="t">${esc(a.t)}</span>${on ? '' : `<span class="s ${m.due ? 'due' : ''}">${m.text}</span>`}</button></li>`; }).join('')}</ul>`;
+}
+function homeBody(S, live) {
+  const picks = picksOf(S), left = picks.filter(id => S.p[id] < 100).length;
+  const h = S.fresh ? hero(`오늘은 ${picks.length}개만 시작해 봐요`) : left ? hero(`오늘 할 것이 ${left}개 남았어요`) : hero('오늘 할 것을 다 했어요', '내일 아침에 새로 골라 드려요.');
+  return `${navHome()}${h}${todayRows(S, live)}${door(S)}${live ? toast(S, 'home') : ''}`;
+}
+const scrHome = (S, live) => screen(homeBody(S, live));
+const allDoneToday = () => { const S = Object.assign({}, state, { p: Object.assign({}, state.p), toast: null }); PICKS.forEach(id => { S.p[id] = 100; }); return S; };
+const scrHomeNoActions = () => screen(`${navHome()}${hero('아직 할 것이 없어요', '보드에 목표를 적으면 오늘 할 것을 골라 드려요.')}${cta(btn('목표 적기'))}`);
+const scrHomeFull = () => screen(`${navHome()}${hero('계획을 모두 해냈어요', '73칸을 전부 채웠어요. 정말 수고했어요.', MASCOT)}${door(FULL)}${cta(btn('새 계획 만들기'))}`);
+const scrHomeLoading = () => screen(`<div class="nav"><span class="sk" style="width:144px;height:24px"></span></div><div class="hero"><span class="sk" style="width:240px;height:32px"></span></div><div class="rows pulse">${[200, 168, 216].map(w => `<div class="row"><span class="chk"><span class="sk" style="width:24px;height:24px;border-radius:50%"></span></span><span class="row-main"><span class="sk" style="width:${w}px;height:24px"></span></span></div>`).join('')}</div><span class="door sk" style="height:96px;border-radius:24px"></span>`, 'aria-busy="true" aria-label="불러오는 중"');
+const scrHomeError = () => screen(`<header class="nav">${LOGO}<button type="button" class="icon-btn end" aria-label="설정">${I.gear}</button></header>${hero('불러오지 못했어요', '인터넷 연결을 확인하고 다시 시도해 주세요.')}${cta(btn('다시 시도'))}`);
+
+/* ---------- Goal sheet (S-04) ---------- */
+function goalSheet(S, id) {
+  const a = BY_ID[id], p = S.p[id];
+  return `<div class="scrim"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(a.t)}"><span class="grab" aria-hidden="true"></span>
+    <div class="sh-top"><h2>${esc(a.t)}</h2><button type="button" class="icon-btn end" aria-label="닫기">${I.close}</button></div>
+    <div class="step"><span class="num">${p}%</span><span class="step-btns"><button type="button" class="round" aria-label="10% 내리기">${I.minus}</button><button type="button" class="round" aria-label="10% 올리기">${I.plus}</button></span></div>
+    <span class="bar"><i style="width:${p}%"></i></span>
+    <ul class="frows"><li><button type="button" class="frow"><span>기한</span><span class="v"><span>${a.due ? fmtDate(a.due) : ''}</span>${I.right}</span></button></li><li><button type="button" class="frow"><span>메모</span><span class="v">${I.right}</span></button></li><li><button type="button" class="frow"><span>더 보기</span><span class="v">${I.right}</span></button></li></ul>
+    ${btn('완료하기')}</div>`;
+}
+const under = html => `<div class="screen" inert aria-hidden="true">${SB}${html}</div>`;
+const scrSheet = S => `${under(homeBody(S))}${goalSheet(S, 'c1')}${HB}`;
+
+/* ---------- Board switcher ---------- */
+function scrSwitcher(S) {
+  const all = rnd(overallRaw(S));
+  const row = (name, pct, sel) => `<li><button type="button" class="brow" ${sel ? 'aria-current="true"' : ''}><span class="bt"><span>${name}</span><span class="s">${pct}%</span></span>${sel ? I.check.replace('class="i"', 'class="i sel"') : ''}</button></li>`;
+  return `${under(homeBody(S))}<div class="scrim"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="내 보드"><span class="grab" aria-hidden="true"></span>
+    <div class="sh-top"><h2 class="lg">내 보드</h2><button type="button" class="icon-btn end" aria-label="닫기">${I.close}</button></div>
+    <ul>${row(BOARD, all, true)}${row('이직 준비 90일', 62, false)}<li><button type="button" class="brow add">${I.plus}<span>새 계획 만들기</span></button></li></ul></div>${HB}`;
+}
+
+/* ---------- New plan (S-02) ---------- */
+function scrInput(filled) {
+  return screen(`<header class="nav">${LOGO}<button type="button" class="icon-btn end" aria-label="설정">${I.gear}</button></header>
+    ${hero('어떤 계획을 세우고 싶으세요?', '한두 줄이면 충분해요.', filled ? '' : MASCOT)}
+    <textarea class="ta" aria-label="계획" placeholder="편하게 적어 주세요">${filled ? PLAN_TEXT : ''}</textarea>
+    <div class="eg"><span class="cap">예시로 채우기</span><div class="chips"><button type="button" class="chip">건강과 이직</button><button type="button" class="chip">자격증과 운동</button></div></div>
+    ${cta(btn('초안 만들기', filled ? 'btn-1' : 'btn-off'))}`);
+}
+const skGrid = () => `<div class="grid pulse" aria-hidden="true">${SLOTS.map(() => `<span class="tile sk"></span>`).join('')}</div>`;
+const scrWait = () => screen(`<header class="nav"><button type="button" class="icon-btn" aria-label="취소">${I.close}</button></header>${hero('초안을 만들고 있어요', '조금 더 걸리고 있어요.')}${skGrid()}${cta(btn('기다리지 않고 직접 채우기', 'btn-2'))}`);
+const scrFailed = () => screen(`${navBack()}${hero('초안을 만들지 못했어요', '다시 만들어 볼까요? 적은 내용은 그대로 있어요.')}${cta(btn('다시 만들기'), btn('직접 채울게요', 'btn-q'))}`);
+const draftGrid = () => `<div class="grid">${SLOTS.map(s => s < 0 ? `<div class="tile core"><span class="tn">${CORE}</span></div>` : `<button type="button" class="tile" aria-label="${AREAS[s].name} 할 것 8개 보기"><span class="tn">${AREAS[s].name}</span></button>`).join('')}</div>`;
+const draftBody = () => `${navBack()}${hero('이렇게 시작해 볼까요?')}${draftGrid()}<p class="hint">영역을 누르면 할 것 8개가 보여요.</p>${cta(btn('이걸로 시작하기'))}`;
+const scrDraft = () => screen(draftBody());
+const scrDraftArea = () => `${under(draftBody())}<div class="scrim"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="${AREAS[0].name}"><span class="grab" aria-hidden="true"></span>
+  <div class="sh-top"><h2 class="lg">${AREAS[0].name}</h2><button type="button" class="icon-btn end" aria-label="닫기">${I.close}</button></div>
+  <ul class="plist">${AREAS[0].actions.map(a => `<li>${esc(a.t)}</li>`).join('')}</ul></div>${HB}`;
+
+/* ---------- Board (S-03) ---------- */
+function scrBoard(S) {
+  const all = rnd(overallRaw(S)), dn = doneCount(S);
+  const tiles = SLOTS.map(s => { if (s < 0) return `<button type="button" class="tile core" aria-label="핵심 목표 ${CORE}, 자세히 보기"><span class="tn">${CORE}</span></button>`;
+    const ar = AREAS[s], p = rnd(areaRaw(S, ar)); return `<button type="button" class="tile" aria-label="${ar.name} ${p}%, 열기"><span class="tn">${ar.name}</span><span class="tp">${p}%</span></button>`; }).join('');
+  return screen(`${navBack(true)}<div class="hero"><span class="cap">${BOARD}</span><h1 class="num">${all}%</h1><p class="cap">${dn === 64 ? '64개를 모두 완료했어요' : `64개 중 ${dn}개 완료`}</p></div><div class="grid">${tiles}</div>`);
+}
+function scrBoardEmpty() {
+  const tiles = SLOTS.map((s, i) => s < 0 ? `<button type="button" class="tile core" aria-label="핵심 목표 ${PLAN_TEXT}, 자세히 보기"><span class="tn">${PLAN_TEXT}</span></button>`
+    : `<button type="button" class="tile blank" aria-label="영역 ${s + 1} 적기">${I.plus}</button>`).join('');
+  return screen(`${navBack(true)}${hero('칸을 눌러 영역을 적어 보세요')}<div class="grid">${tiles}</div>`);
+}
+function scrArea(S, live) {
+  const ar = AREAS[1], p = rnd(areaRaw(S, ar));
+  const cells = SLOTS.map(s => { if (s < 0) return `<button type="button" class="tile core" aria-label="${ar.name} ${p}%, 세부 목표 자세히 보기"><span class="mid">${p}%</span></button>`;
+    const a = ar.actions[s], v = S.p[a.id], on = v >= 100;
+    return `<div class="cell ${on ? 'done' : ''}"><button type="button" class="cell-main" aria-label="${esc(a.t)}, ${v}%, 자세히 보기"><span class="ct">${esc(a.t)}</span><span class="cp">${!on && v > 0 ? v + '%' : ''}</span></button><button type="button" class="cell-chk ${on ? 'on' : ''}" ${live ? `data-act="check" data-id="${a.id}" data-where="area"` : ''} aria-pressed="${on}" aria-label="${esc(a.t)} ${on ? '완료 취소' : '완료로 표시'}">${ring()}</button></div>`; }).join('');
+  return screen(`${navBack()}${hero(ar.name)}<div class="grid">${cells}</div>${live ? toast(S, 'area') : ''}`);
+}
+
+/* ---------- Widgets (W-01) ---------- */
+function scrWidgets(S) {
+  const picks = picksOf(S).filter(id => S.p[id] < 100), all = rnd(overallRaw(S));
+  return `<div class="wall">
+    <button type="button" class="widget w-s" aria-label="오늘 할 것 ${picks.length}개, 전체 ${all}%. 앱 열기"><span class="cap">오늘 할 것</span><span class="num">${picks.length}개</span><span><span class="bar"><i style="width:${all}%"></i></span><span class="cap">전체 ${all}%</span></span></button>
+    <div class="widget w-m"><span class="cap">오늘 할 것 ${picks.length}개</span><div class="wlist">${picks.slice(0, 2).map(id => `<button type="button" class="wrow" aria-label="${esc(BY_ID[id].t)} 열기"><span class="ring"></span><span>${esc(BY_ID[id].t)}</span></button>`).join('')}</div></div>
+  </div>${HB}`;
+}
+
+/* ---------- Frames: one short caption each ---------- */
+const SECTIONS = [
+  { h: '홈', frames: [
+    ['home', '홈 — 동그라미를 눌러 볼 수 있어요', () => scrHome(state, true)],
+    ['sheet', '줄을 누르면 — 목표 시트', () => scrSheet(state)],
+    ['switch', '보드 이름을 누르면 — 내 보드', () => scrSwitcher(state)],
+    ['done', '오늘 할 것을 다 했을 때', () => scrHome(allDoneToday())],
+    ['day1', '첫날', () => scrHome(DAY1)] ] },
+  { h: '홈의 다른 상태', frames: [
+    ['noact', '실행 목표가 아직 없을 때', scrHomeNoActions],
+    ['full', '보드를 100% 채웠을 때', scrHomeFull],
+    ['load', '불러오는 중', scrHomeLoading],
+    ['err', '불러오지 못했을 때', scrHomeError] ] },
+  { h: '새 계획', frames: [
+    ['input', '보드가 없을 때의 홈 = 입력', () => scrInput(false)],
+    ['filled', '적었거나 예시를 누른 뒤', () => scrInput(true)],
+    ['wait', '초안 대기 (5초가 지난 모습)', scrWait],
+    ['draft', '초안 확인', scrDraft],
+    ['darea', '영역을 누르면 — 할 것 8개', scrDraftArea],
+    ['fail', '초안을 만들지 못했을 때', scrFailed] ] },
+  { h: '보드', frames: [
+    ['board', '보드 — 9개 영역', () => scrBoard(state)],
+    ['area', '영역 3×3 — 동그라미를 눌러 볼 수 있어요', () => scrArea(state, true)],
+    ['bempty', '직접 채우기로 시작한 보드', scrBoardEmpty],
+    ['bfull', '100% 보드', () => scrBoard(FULL)] ] },
+  { h: '위젯', frames: [
+    ['widget', '작은 것 + 중간 것', () => scrWidgets(state)] ] },
+];
+
+/* v1 numbers: measured from docs/design/final.html (light frames) with the same counting script */
+const V1 = [
+  ['home', '홈', 27, 55, 238], ['done', '홈 · 오늘 다 함', 23, 50, 208], ['day1', '홈 · 첫날', 22, 46, 225], ['err', '홈 · 불러오기 실패', 2, 4, 45],
+  ['sheet', '목표 시트', 10, 20, 120], ['switch', '보드 바꾸기 시트', 6, 13, 112],
+  ['input', '계획 입력(빈 홈)', 5, 13, 185], ['wait', '초안 대기', 11, 8, 117], ['draft', '초안 확인', 12, 31, 330], ['fail', '초안 실패', 13, 16, 117],
+  ['board', '보드 개요', 15, 33, 131], ['area', '영역 3×3', 34, 48, 216], ['widget', '위젯', 5, 21, 92],
+];
+function measure(phone) {
+  const root = phone.querySelector('.sheet') || phone;
+  const taps = root.querySelectorAll('button, a[href], input, textarea, select, [role=button], [role=slider], summary').length;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); const els = new Set(); let chars = 0;
+  while (w.nextNode()) { const t = w.currentNode.textContent.replace(/\s+/g, ''); if (!t) continue; const p = w.currentNode.parentElement;
+    if (p.closest('svg,.sb,[inert]')) continue; if (!p.getBoundingClientRect().width) continue; els.add(p); chars += t.length; }
+  return { taps, texts: els.size, chars };
+}
+function render() {
+  const themes = mode === 'both' ? ['light', 'dark'] : [mode];
+  document.getElementById('app').innerHTML = SECTIONS.map(sec => `<section><h2>${sec.h}</h2><div class="frames">${
+    sec.frames.map(([key, cap, fn]) => themes.map(t => `<figure data-key="${key}"><figcaption>${cap} · ${t === 'light' ? '라이트' : '다크'}</figcaption><div class="phone t-${t}">${fn()}</div></figure>`).join('')).join('')}</div></section>`).join('');
+  document.querySelector('#measure tbody').innerHTML = V1.map(([key, name, a, b, c]) => { const ph = document.querySelector(`figure[data-key="${key}"] .phone`); const m = measure(ph);
+    return `<tr><td>${name}</td><td class="n">${a}</td><td class="n"><b>${m.taps}</b></td><td class="n">${b}</td><td class="n"><b>${m.texts}</b></td><td class="n">${c}</td><td class="n"><b>${m.chars}</b></td></tr>`; }).join('');
+}
+/* ---------- Interactions: complete, cancel, undo ---------- */
+function setP(id, to) { state.prev[id] = state.p[id]; state.p[id] = to; }
+document.addEventListener('click', e => {
+  const m = e.target.closest('#modeSeg button');
+  if (m) { mode = m.dataset.mode; document.querySelectorAll('#modeSeg button').forEach(b => b.setAttribute('aria-pressed', b === m)); render(); return; }
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const id = b.dataset.id, where = b.dataset.where;
+  if (b.dataset.act === 'undo') { state.p[id] = state.prev[id]; state.toast = { text: '되돌렸어요', where }; }
+  else if (state.p[id] >= 100) { state.p[id] = state.prev[id] !== undefined ? state.prev[id] : state.p0[id]; state.toast = { text: '완료를 취소했어요', where }; }
+  else { setP(id, 100); state.toast = { text: '완료했어요', id, where }; }
+  render();
+});
+render();
+</script>
+</body>
+</html>
