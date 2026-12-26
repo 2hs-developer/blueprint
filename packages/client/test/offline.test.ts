@@ -50,7 +50,8 @@ function createTime(start = '2027-03-15T03:00:00.000Z') {
   };
 }
 
-type Fault = 'offline' | 'lose_reply' | { message: string };
+/** `lose_reply`: applied, but no answer. `late`: arrives only with `deliverLate`. */
+type Fault = 'offline' | 'lose_reply' | 'late' | { message: string };
 
 /** The tables and write functions the module uses, with faults on demand. */
 function createServer(time: ReturnType<typeof createTime>) {
@@ -134,7 +135,10 @@ function createServer(time: ReturnType<typeof createTime>) {
     user: USER as string | null,
     /** Faults for the next writes, in order; null lets one through. */
     faults: [] as (Fault | null)[],
+    /** Writes that were applied; repeats of a change id are not. */
     writes: [] as string[],
+    late: [] as (() => unknown)[],
+    beforeWrite: null as null | (() => void),
     beforeRead: null as null | (() => Promise<void>),
   };
   const networkError = { data: null, error: { message: 'TypeError: Failed to fetch' } };
@@ -158,7 +162,31 @@ function createServer(time: ReturnType<typeof createTime>) {
 
   const refuse = (message: string) => ({ data: null, error: { message } });
 
-  function write(fn: string, args: Record<string, unknown>): { data: unknown; error: unknown } {
+  type Args = Record<string, unknown>;
+  type Answer = { data: unknown; error: unknown };
+
+  /** Like the database (20261226000700): one change id is applied once. */
+  const applied = new Map<string, { request: string; answer: Answer }>();
+  function receive(fn: string, args: Args): Answer {
+    const { p_change_id, p_expected_pct, ...request } = args;
+    const text = JSON.stringify([fn, request]);
+    const first = applied.get(p_change_id as string);
+    if (first) return first.request === text ? first.answer : refuse('change_id_reused: x');
+    const goal = db.goal_nodes.find(
+      (item) => item.id.replace('8000-0', '8000-5') === args.p_cell_id,
+    );
+    if (p_expected_pct !== undefined && goal && goal.progress_pct !== p_expected_pct) {
+      return refuse('progress_conflict: the goal is somewhere else');
+    }
+    const answer = structuredClone(write(fn, request));
+    if (!answer.error) {
+      state.writes.push(`${fn}:${args.p_progress_pct ?? args.p_checked}`);
+      if (p_change_id) applied.set(p_change_id as string, { request: text, answer });
+    }
+    return answer;
+  }
+
+  function write(fn: string, args: Args): Answer {
     if (fn === 'update_progress') {
       const cell = cells().find((item) => item.id === args.p_cell_id);
       const node = db.goal_nodes.find((item) => item.id === cell?.goal_node_id);
@@ -250,8 +278,12 @@ function createServer(time: ReturnType<typeof createTime>) {
       const fault = state.offline ? 'offline' : state.faults.shift();
       if (fault === 'offline') return networkError;
       if (typeof fault === 'object' && fault !== null) return { data: null, error: fault };
-      state.writes.push(`${fn}:${args.p_progress_pct ?? args.p_checked}`);
-      const result = structuredClone(write(fn, args));
+      if (fault === 'late') {
+        state.late.push(() => receive(fn, args));
+        return networkError;
+      }
+      state.beforeWrite?.();
+      const result = receive(fn, args);
       return fault === 'lose_reply' ? networkError : result;
     },
   } as unknown as SupabaseClient;
@@ -260,6 +292,7 @@ function createServer(time: ReturnType<typeof createTime>) {
     client,
     db,
     state,
+    deliverLate: () => state.late.splice(0).forEach((arrive) => arrive()),
     goal: (n: number) => db.goal_nodes.find((node) => node.id === uuid(n))!,
     /** The same person on another device. */
     elsewhere: (n: number, pct: number) =>
@@ -581,6 +614,88 @@ describe('replay', () => {
     expect(server.goal(RUN).progress_pct).toBe(70);
     expect(server.db.progress_logs.filter((log) => log.delta_note)).toHaveLength(1);
     expect(api.getStatus()).toMatchObject({ waiting: 0, notices: [], online: true });
+  });
+
+  it('sends the same change again after a crash between storing and sending', async () => {
+    const { api, server, storage, time, goOffline } = await setup();
+    goOffline();
+    await set(api, RUN, 40, '메모');
+    // The attempt is stored; the request never leaves.
+    server.state.faults = ['offline'];
+    server.state.offline = false;
+    api.setOnline(true);
+    await api.sync();
+    expect(server.state.writes).toEqual([]);
+    const reopened = device(server, storage, time);
+    await reopened.open(USER);
+    await reopened.sync();
+    expect(server.state.writes).toEqual(['update_progress:40']);
+    expect(server.db.progress_logs).toHaveLength(1);
+    expect(reopened.getStatus()).toMatchObject({ waiting: 0, notices: [] });
+  });
+
+  it('a request that arrives after its retry and a later change does nothing', async () => {
+    const { api, server } = await setup();
+    server.state.faults = ['late'];
+    expect(await set(api, RUN, 40)).toBe('waiting');
+    await api.sync();
+    expect(await set(api, RUN, 60)).toBe('saved');
+    server.deliverLate();
+    expect(server.goal(RUN).progress_pct).toBe(60);
+    expect(server.state.writes).toEqual(['update_progress:40', 'update_progress:60']);
+  });
+
+  it('decides again when the goal changes between looking and writing', async () => {
+    const { api, server } = await setup();
+    let changes = 1;
+    server.state.beforeWrite = () => {
+      if (changes-- > 0) server.elsewhere(RUN, 80);
+    };
+    // The other change is the later one, so it stays.
+    expect(await set(api, RUN, 40)).toBe('kept_other');
+    expect(server.goal(RUN).progress_pct).toBe(80);
+    expect(server.state.writes).toEqual([]);
+  });
+
+  it('decides again when a change that never arrived is overtaken', async () => {
+    const { api, server } = await setup();
+    server.state.faults = ['offline'];
+    expect(await set(api, RUN, 40)).toBe('waiting');
+    server.elsewhere(RUN, 70);
+    await api.sync();
+    expect(server.goal(RUN).progress_pct).toBe(70);
+    expect(api.getStatus().notices).toMatchObject([{ kind: 'kept_other', other_pct: 70 }]);
+  });
+
+  it('stays the same change when it is sent again after unexplained errors', async () => {
+    const { api, server } = await setup();
+    // Applied, but every answer is lost in front of the server.
+    server.state.faults = ['lose_reply'];
+    await set(api, RUN, 40, '메모');
+    server.state.faults = Array.from({ length: MAX_SERVER_FAILURES }, () => ({ message: '502' }));
+    for (let i = 0; i < MAX_SERVER_FAILURES; i += 1) await api.sync();
+    const [notice] = api.getStatus().notices;
+    expect(notice).toMatchObject({ kind: 'refused', reason: 'server_error' });
+    await api.resolveNotice(notice!.id, 'switch');
+    expect(server.db.progress_logs).toHaveLength(1);
+    expect(api.getStatus()).toMatchObject({ waiting: 0, notices: [] });
+  });
+
+  it('adds one step to what the screen shows after another device reset the goal', async () => {
+    const { api, server } = await setup();
+    const pick = async () =>
+      (await api.readPlan(BOARD, CLOCK))!.data.home.picks.find((p) => p.goal_id === uuid(RUN))!;
+    const first = await pick();
+    await api.addProgress(BOARD, first);
+    expect(server.goal(RUN).progress_pct).toBe(10);
+    server.elsewhere(RUN, 0);
+    const again = await pick();
+    expect(again.progress_pct).toBe(0);
+    await api.addProgress(BOARD, again);
+    expect(server.goal(RUN).progress_pct).toBe(10);
+    // A second tap on the row that was not read again still adds up.
+    await api.addProgress(BOARD, again);
+    expect(server.goal(RUN).progress_pct).toBe(20);
   });
 
   it('does not re-check a habit that was unchecked after a lost reply', async () => {

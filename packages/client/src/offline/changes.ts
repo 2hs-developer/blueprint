@@ -33,15 +33,19 @@ export interface SavedPlan {
   checks: HabitCheck[];
 }
 
-/** Written before a change is sent, to recognise it when the reply is lost. */
+/**
+ * Written before a change is sent. From then on the server may have it, so
+ * the same request is sent again until there is an answer.
+ */
 export interface SendAttempt {
-  /** The goal's newest history row before the first try; null when it had none. */
-  last_log_id: string | null;
+  /** The progress the change was decided on; null for a habit check. */
+  expected_pct: number | null;
   /** Progress set elsewhere that this change replaces; null when there is none. */
   replaces_pct: number | null;
 }
 
 interface ChangeBase {
+  /** Also the change id the server applies once. */
   id: string;
   board_id: string;
   goal_id: string;
@@ -147,7 +151,7 @@ function parseChange(value: unknown): QueuedChange {
       attempt === null
         ? null
         : {
-            last_log_id: IdSchema.nullable().parse(attempt.last_log_id),
+            expected_pct: ProgressPctSchema.nullable().parse(attempt.expected_pct),
             replaces_pct: ProgressPctSchema.nullable().parse(attempt.replaces_pct),
           },
     failures: raw.failures as number,
@@ -312,16 +316,11 @@ export function applyChange(
 export type ReplayDecision =
   | { action: 'already_saved' }
   | { action: 'keep_other'; other_pct: number }
-  | { action: 'send'; replaces_pct: number | null };
-
-/** History rows newer than the marker. `logs` are newest first. */
-function logsSince(logs: readonly ProgressLog[], attempt: SendAttempt): readonly ProgressLog[] {
-  const index = logs.findIndex((log) => log.id === attempt.last_log_id);
-  return index < 0 ? logs : logs.slice(0, index);
-}
+  | { action: 'send'; attempt: SendAttempt };
 
 /**
- * Compares a progress change with the goal on the server.
+ * Compares a progress change that the server does not have with the goal
+ * there. `logs` are newest first.
  *
  * The last edit wins (issue #9), by the time each was made: a value set
  * elsewhere after this change is kept, an older one is replaced. An undo
@@ -331,19 +330,8 @@ export function decideProgress(
   change: ProgressQueueChange,
   goal: Pick<GoalNode, 'progress_pct' | 'status' | 'updated_at'>,
   logs: readonly ProgressLog[],
-  source: ClientSource,
 ): ReplayDecision {
-  const landed =
-    change.attempt !== null &&
-    logsSince(logs, change.attempt).some(
-      (log) =>
-        log.source === source &&
-        log.habit_date === null &&
-        log.new_pct === change.target_pct &&
-        log.delta_note === change.note &&
-        (log.is_undo ?? false) === change.is_undo,
-    );
-  if (landed) return { action: 'already_saved' };
+  const expected_pct = goal.progress_pct;
   // A note is worth sending even when the value is already there.
   if (
     change.note === null &&
@@ -353,35 +341,11 @@ export function decideProgress(
     return { action: 'already_saved' };
   }
   if (goal.progress_pct === change.base_pct || goal.progress_pct === change.target_pct) {
-    return { action: 'send', replaces_pct: null };
+    return { action: 'send', attempt: { expected_pct, replaces_pct: null } };
   }
   const other = logs.find((log) => log.previous_pct !== log.new_pct);
   const otherMadeAt = Date.parse(other?.logged_at ?? goal.updated_at);
   return change.is_undo || otherMadeAt > Date.parse(change.made_at)
     ? { action: 'keep_other', other_pct: goal.progress_pct }
-    : { action: 'send', replaces_pct: goal.progress_pct };
-}
-
-/**
- * A check is a yes or no for one date, so two devices rarely disagree: when
- * the server already says the same, nothing is sent; otherwise it is.
- */
-export function decideHabit(
-  change: HabitQueueChange,
-  checks: readonly HabitCheck[],
-  logs: readonly ProgressLog[],
-  source: ClientSource,
-): ReplayDecision {
-  const checked = checks.some((row) => row.check_date === change.date);
-  const landed =
-    change.attempt !== null &&
-    logsSince(logs, change.attempt).some(
-      (log) =>
-        log.source === source &&
-        log.habit_date === change.date &&
-        log.habit_checked === change.checked,
-    );
-  return checked === change.checked || landed
-    ? { action: 'already_saved' }
-    : { action: 'send', replaces_pct: null };
+    : { action: 'send', attempt: { expected_pct, replaces_pct: goal.progress_pct } };
 }
