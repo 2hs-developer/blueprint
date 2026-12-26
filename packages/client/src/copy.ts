@@ -64,6 +64,8 @@ export const COPY = {
     fillMyselfOnly: '직접 채우기',
     previewHelp: '영역을 누르면 무엇을 할지 보여요.',
     formatHelp: '어떤 모양을 골라도 목표는 같아요.',
+    /** Instead of `formatHelp` when the draft has goals that repeat (D-50). */
+    repeatHelp: '매일 · 주 3회처럼 적힌 것은 반복해서 챙겨 드려요.',
     formats: '계획표 모양',
     previewCore: '핵심 목표',
     accept: '이걸로 시작하기',
@@ -82,6 +84,9 @@ export const COPY = {
     addGoal: '목표 적기',
     addArea: '영역 적기',
     openArea: (area: string, pct: number) => `${area} ${pct}%, 열기`,
+    /** Mind map: what the check mark in place of the percentage says. */
+    finished: '완료',
+    checkedToday: '오늘 했어요',
     /** Mind map: show the actions of an area that is folded. */
     unfoldArea: (area: string, pct: number) => `${area} ${pct}%, 할 일 펼치기`,
     openCore: (pct: number) => `핵심 목표, 전체 ${pct}%, 자세히 보기`,
@@ -160,7 +165,8 @@ export const COPY = {
     replaces: (pct: number) =>
       `지금 적어 둔 ${pct}%는 지워져요. 앞으로는 체크한 날만큼 진행률이 올라가요.`,
     explains: '앞으로는 체크한 날만큼 진행률이 올라가요.',
-    clears: '지금 진행률은 그대로 두고, 다시 직접 바꿀 수 있어요.',
+    accept: '반복하기',
+    clears: '이제 한 번 완료하면 끝나는 목표가 돼요.',
   },
   deleteAccount: {
     link: '회원 탈퇴',

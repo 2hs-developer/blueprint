@@ -33,7 +33,10 @@ interface ViewProps {
 
 const saveFields = ({ context, onDone }: ViewProps, fields: CellFields) =>
   context
-    .save(() => context.apis.boards.saveGoal(context.detail.board.id, context.cell.id, fields))
+    .save(
+      () => context.apis.boards.saveGoal(context.detail.board.id, context.cell.id, fields),
+      fields.title === undefined ? undefined : context.titleNotice(fields.title),
+    )
     .then((ok) => {
       if (ok) onDone();
     });

@@ -62,7 +62,12 @@ export function ActionCard({
   const done = pending.get(goal.id) ?? saved;
   return (
     <li className={`goal-card${done ? ' is-done' : ''}`}>
-      <CheckButton title={goal.title} done={done} onToggle={(next) => onToggle(goal, next)} />
+      <CheckButton
+        goalId={goal.id}
+        title={goal.title}
+        done={done}
+        onToggle={(next) => onToggle(goal, next)}
+      />
       <button
         type="button"
         className="goal-main"

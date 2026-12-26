@@ -31,7 +31,26 @@ export function returnFocus(opener: HTMLElement | null) {
     opener.focus();
     return;
   }
+  focusHeading();
+}
+
+/** To the page's heading: what is new on screen starts there. */
+export function focusHeading() {
   const heading = document.querySelector<HTMLElement>('main h1');
   heading?.setAttribute('tabindex', '-1');
   heading?.focus({ preventScroll: true });
+}
+
+/**
+ * Before a message goes away with the button that was pressed in it: to the
+ * goal it was about, or to what stands for it on this screen.
+ */
+export function focusGoal(goalId: string, from: HTMLElement, byKeyboard: boolean) {
+  const sheet = from.closest('dialog');
+  const target = sheet
+    ? (sheet.querySelector<HTMLElement>('[role=slider]') ?? sheet.querySelector('h2'))
+    : document.querySelector<HTMLElement>(`main [data-goal="${goalId}"]`);
+  // A finger is already where it wants to be: the page does not jump.
+  if (target) target.focus({ preventScroll: !byKeyboard });
+  else if (!sheet) focusHeading();
 }

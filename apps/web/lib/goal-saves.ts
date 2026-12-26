@@ -13,6 +13,8 @@ export interface GoalShown {
 export interface ToastAction {
   label: string;
   run(): void;
+  /** The goal it is about: the keyboard goes there after a press. */
+  goalId?: string;
 }
 
 /** The screen in front: it is read again after saves and shows the messages. */
@@ -242,7 +244,11 @@ export function toggleGoal(
     saves.tell(
       message,
       undo
-        ? { label: COPY.common.undo, run: () => change(!target, day, COPY.toast.undone, false) }
+        ? {
+            label: COPY.common.undo,
+            run: () => change(!target, day, COPY.toast.undone, false),
+            goalId: item.goal_id,
+          }
         : undefined,
     );
   };

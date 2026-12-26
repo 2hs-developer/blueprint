@@ -53,7 +53,7 @@ function PickRow({
   const meta = pickMeta(pick);
   return (
     <li className={`goal-row${pick.done ? ' is-done' : ''}`}>
-      <CheckButton title={pick.title} done={pick.done} onToggle={onToggle} />
+      <CheckButton goalId={pick.goal_id} title={pick.title} done={pick.done} onToggle={onToggle} />
       <button
         type="button"
         className="goal-main"

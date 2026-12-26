@@ -16,7 +16,7 @@ import {
   type TextareaHTMLAttributes,
 } from 'react';
 import type { ToastAction } from '../lib/goal-saves';
-import { openerOf, returnFocus, watchPresses } from '../lib/sheet-focus';
+import { focusGoal, openerOf, returnFocus, watchPresses } from '../lib/sheet-focus';
 import { CloseIcon, LeftIcon } from './icons';
 
 export type { ToastAction };
@@ -524,9 +524,13 @@ export function useToast() {
           {current.action ? (
             <button
               type="button"
-              onClick={() => {
+              onClick={(event) => {
+                const { action } = current;
+                if (action?.goalId) {
+                  focusGoal(action.goalId, event.currentTarget, event.detail === 0);
+                }
                 setCurrent(null);
-                current.action?.run();
+                action?.run();
               }}
             >
               {current.action.label}
