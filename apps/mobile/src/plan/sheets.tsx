@@ -35,7 +35,15 @@ import {
   TextButton,
 } from '../start';
 import { ItemFields } from './item-fields';
-import { LEAVES_UNSAVED, isOver, onClosing, overText, withColor, type ClosedBy } from './words';
+import {
+  LEAVES_UNSAVED,
+  isOver,
+  losesProgress,
+  onClosing,
+  overText,
+  withColor,
+  type ClosedBy,
+} from './words';
 
 const { area: AREA, edit: EDIT, wish: WISH } = START_COPY;
 export const announce = (text: string) => AccessibilityInfo.announceForAccessibility(text);
@@ -170,6 +178,8 @@ export function ItemSheet({
   const from = repeatFrom(board);
   const word = before ?? 'today';
   const state = goal ? itemState(goal) : 'later';
+  // Its percent becomes that of the checks: said before it is saved.
+  const loses = goal ? losesProgress(goal.progress_pct, read.often, form.often) : null;
   const doing = goal !== null && (state === 'doing' || state === null);
 
   async function apply(goalId: string, cellId: string | null) {
@@ -285,6 +295,11 @@ export function ItemSheet({
         }}
         onDone={() => void finish()}
       />
+      {loses ? (
+        <Text small top={spacing.md}>
+          {loses}
+        </Text>
+      ) : null}
       {failure ? <ErrorText top={spacing.md}>{failure}</ErrorText> : null}
       {failed ? <Text small>{LEAVES_UNSAVED}</Text> : null}
       {state === 'done' ? null : doing ? (

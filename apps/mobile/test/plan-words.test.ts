@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isOver, onClosing, overText, withColor } from '../src/plan/words';
+import { isOver, losesProgress, onClosing, overText, withColor } from '../src/plan/words';
 
 describe('a date that has passed', () => {
   it('is said as a date', () => {
@@ -23,4 +23,17 @@ it('lets go of a sheet that could not save, except for "완료"', () => {
   expect(onClosing('away', false)).toBe('save');
   expect(onClosing('away', true)).toBe('leave');
   expect(onClosing('done', true)).toBe('save');
+});
+
+describe('a goal that starts to repeat', () => {
+  it('says that its percent goes, also when it was finished', () => {
+    expect(losesProgress(100, 'once', 'daily')).toContain('100%');
+    expect(losesProgress(40, 'once', 'weekly')).toContain('40%');
+  });
+
+  it('says nothing when there is nothing to lose', () => {
+    expect(losesProgress(0, 'once', 'daily')).toBeNull();
+    expect(losesProgress(40, 'daily', 'weekly')).toBeNull();
+    expect(losesProgress(100, 'once', 'once')).toBeNull();
+  });
 });

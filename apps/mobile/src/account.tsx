@@ -22,15 +22,23 @@ import {
 } from 'react';
 import { AppState, useColorScheme } from 'react-native';
 import { forgetPerson } from './flow/drafts';
+import { findSession } from './lib/session';
 import { secureStorage } from './lib/storage';
-import { getSupabase } from './lib/supabase';
+import { forgetFailedRefresh, getSupabase, hasStoredSession } from './lib/supabase';
+import { useTryAgain } from './lib/try-again';
 
 type Status = 'loading' | 'guest' | 'signed_in' | 'unconfigured';
 
 const THEME_KEY = 'bp-theme';
+/** So long the login may take before the screen says that it does not work. */
+const REACH_MS = 7_000;
+const RETRY_MS = 5_000;
 
 interface AccountState {
   status: Status;
+  /** Still `loading`, because the login on this device could not be renewed. */
+  unreachable: boolean;
+  retry(): void;
   user: AccountUser | null;
   profile: Profile | null;
   profileLoaded: boolean;
@@ -57,6 +65,7 @@ const AccountContext = createContext<AccountState | null>(null);
 
 export function AccountProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading');
+  const [unreachable, setUnreachable] = useState(false);
   const [user, setUser] = useState<AccountUser | null>(null);
   const [profile, setProfileState] = useState<Profile | null>(null);
   const [profileLoaded, setProfileLoaded] = useState(false);
@@ -98,6 +107,36 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     }
   }, [api, adoptTheme]);
 
+  /** One at a time: a new one would only wait for the one before. */
+  const looking = useRef(false);
+  const look = useCallback(async () => {
+    if (!api || looking.current) return;
+    looking.current = true;
+    forgetFailedRefresh();
+    const found = await findSession(() => api.getUser(), hasStoredSession);
+    looking.current = false;
+    // Signed in or out meanwhile: that is newer.
+    if (found.kind === 'unreachable') return setUnreachable(true);
+    if (found.kind === 'signed_in') setUser((now) => now ?? found.user);
+    setStatus((now) => (now === 'loading' ? found.kind : now));
+  }, [api]);
+
+  const waiting = status === 'loading';
+  const slow = waiting && !unreachable;
+  useEffect(() => {
+    if (!slow) return;
+    const timer = setTimeout(
+      () => void hasStoredSession().then((stored) => stored && setUnreachable(true)),
+      REACH_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [slow]);
+  useTryAgain(waiting && unreachable, () => void look(), RETRY_MS);
+  const retry = useCallback(() => {
+    setUnreachable(false);
+    void look();
+  }, [look]);
+
   useEffect(() => {
     void secureStorage
       .getItem(THEME_KEY)
@@ -112,18 +151,12 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       setStatus('unconfigured');
       return;
     }
-    let active = true;
-    void api
-      .getUser()
-      .then((current) => {
-        if (!active) return;
-        setUser(current);
-        setStatus(current ? 'signed_in' : 'guest');
-      })
-      .catch(() => active && setStatus('guest'));
+    void look();
 
     const { data } = client.auth.onAuthStateChange((event, session) => {
       // Keep this callback synchronous: Supabase holds a lock while it runs.
+      // The first one is also empty when the login could not be renewed.
+      if (event === 'INITIAL_SESSION' && !session) return;
       if (event === 'SIGNED_OUT' || !session) {
         if (event === 'SIGNED_OUT' && !signingOut.current) setExpired(true);
         signingOut.current = false;
@@ -153,16 +186,17 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       else void client.auth.stopAutoRefresh();
     });
     return () => {
-      active = false;
       data.subscription.unsubscribe();
       appState.remove();
     };
-  }, [api]);
+  }, [api, look]);
 
   const userId = user?.id;
   useEffect(() => {
     if (userId) void reloadProfile();
   }, [userId, reloadProfile]);
+
+  useTryAgain(!!userId && !profileLoaded && profileError !== null, () => void reloadProfile());
 
   const leave = useCallback(async (action: () => Promise<void>) => {
     signingOut.current = true;
@@ -182,6 +216,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AccountState>(
     () => ({
       status,
+      unreachable: waiting && unreachable,
+      retry,
       user,
       profile,
       profileLoaded,
@@ -220,6 +256,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     }),
     [
       status,
+      waiting,
+      unreachable,
+      retry,
       user,
       profile,
       profileLoaded,

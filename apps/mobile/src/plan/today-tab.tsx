@@ -16,7 +16,7 @@ import {
   type TodayEntry,
 } from '@blueprint/client';
 import { isoWeekday, orderTodayItems } from '@blueprint/core';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
   Card,
@@ -90,6 +90,11 @@ export function TodayTab({
   const reserve = [sayNone, (entry: TodayEntry) => entry === entries[0], sayAll]
     .map((done) => talk(done)[0] ?? '')
     .reduce((longest, one) => (one.length > longest.length ? one : longest), line);
+  // Without a line there is no room for one. One that was there keeps its room,
+  // so that nothing moves under the finger that ticks.
+  const said = alarm !== null || line !== '';
+  const [hadLine, setHadLine] = useState(said);
+  if (said && !hadLine) setHadLine(true);
   // Without anything to do, a plan from before also offers what comes next.
   const only = plans.length === 1 && entries.length === 0 ? plans[0] : undefined;
   const next = only && !only.home.chosen ? homeHeadline(only.home).kind : null;
@@ -128,7 +133,11 @@ export function TodayTab({
         {SAYS.date(day, isoWeekday(day))}
       </TitleRow>
       {notice}
-      <TalkLine reserve={alarm ? undefined : reserve}>{alarm?.text ?? line}</TalkLine>
+      {said || hadLine ? (
+        <TalkLine reserve={alarm ? undefined : reserve}>{alarm?.text ?? line}</TalkLine>
+      ) : (
+        <View style={styles.noLine} />
+      )}
       {alarm
         ? null
         : more.map((text) => (
@@ -169,6 +178,7 @@ export function TodayTab({
 }
 
 const styles = StyleSheet.create({
+  noLine: { height: spacing.md },
   chips: {
     flexDirection: 'row',
     flexWrap: 'wrap',

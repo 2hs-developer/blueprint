@@ -23,11 +23,14 @@ import { IconButton, MainButton, Screen, TitleRow } from '../src/start';
 
 /** Flow ①, from the first line to a started plan. Only with the build switch. */
 export default function StartRoute() {
-  const { status, user } = useAccount();
+  const { status, user, expired } = useAccount();
   const visit = useVisit(user?.id ?? null);
   if (!extra.startFlow) return <Redirect href="/" />;
   if (status === 'unconfigured') return <SetupNeeded />;
-  return <StartFlow key={visit} again={visit !== FIRST_VISIT} />;
+  if (status === 'loading') return <LoadingScreen />;
+  return (
+    <StartFlow key={visit} again={visit !== FIRST_VISIT} expired={status === 'guest' && expired} />
+  );
 }
 
 const FIRST_VISIT = '0.0';
@@ -56,11 +59,19 @@ const SCREENS = {
   manual: ManualScreen,
 };
 
-function StartFlow({ again }: { again: boolean }) {
+/**
+ * `expired`: the login ended by itself. What was typed stays on the device for
+ * that person, who gets it back after signing in; nobody else sees it.
+ */
+function StartFlow({ again, expired }: { again: boolean; expired: boolean }) {
   const params = useLocalSearchParams<{ step?: string; next?: string; reason?: string }>();
   const { step } = params;
   const flow = useFlow({
-    first: again ? undefined : step === 'mailJoin' || step === 'mailLogin' ? step : undefined,
+    first: expired
+      ? 'mailLogin'
+      : !again && (step === 'mailJoin' || step === 'mailLogin')
+        ? step
+        : undefined,
     next: safeNextPath(params.next),
   });
   const { screen, hasPlan, write } = flow;
@@ -83,7 +94,7 @@ function StartFlow({ again }: { again: boolean }) {
     return (
       <MailLoginScreen
         flow={flow}
-        notice={params.reason === 'expired' ? ERROR_MESSAGES.session_expired : null}
+        notice={expired || params.reason === 'expired' ? ERROR_MESSAGES.session_expired : null}
       />
     );
   }

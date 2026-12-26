@@ -1,6 +1,7 @@
 import 'react-native-url-polyfill/auto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import Constants from 'expo-constants';
+import { isOnline, onOnlineChange } from './network';
 import { secureStorage } from './storage';
 
 interface Extra {
@@ -27,9 +28,30 @@ export function onDataSaved(listener: () => void) {
 /** `goal_last_progress_logs` only reads; answers to reminders are planned for already. */
 const NOT_A_CHANGE = /\/rest\/v1\/(rpc\/(goal_last_progress_logs|create_mcp_token)|reminders)\b/;
 
+const asGuest = (init?: RequestInit) =>
+  new Headers(init?.headers).get('Authorization') === `Bearer ${extra.supabaseAnonKey}`;
+
+/** A login is on this device, whether or not it still works. */
+export const hasStoredSession = async () => (await secureStorage.getItem(SESSION_KEY)) !== null;
+
+/**
+ * After a failed renewal Supabase does not ask again for a minute, also when
+ * the connection is back. Its own field, so nothing else happens if it moves.
+ */
+export function forgetFailedRefresh() {
+  const auth = client?.auth as unknown as { lastRefreshFailure?: unknown } | undefined;
+  if (auth) auth.lastRefreshFailure = null;
+}
+onOnlineChange(() => isOnline() && forgetFailedRefresh());
+
 async function watchedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  const response = await fetch(input, init);
   const url = typeof input === 'string' ? input : 'url' in input ? input.url : input.href;
+  // Without a renewed login Supabase asks as a guest, and gets empty lists:
+  // for a member that would look as if every plan was gone.
+  if (/\/(rest|functions)\/v1\//.test(url) && asGuest(init) && (await hasStoredSession())) {
+    throw new TypeError('Network request failed');
+  }
+  const response = await fetch(input, init);
   const read = ['GET', 'HEAD'].includes(init?.method?.toUpperCase() ?? 'GET');
   if (!read && response.ok && url.includes('/rest/v1/') && !NOT_A_CHANGE.test(url)) {
     changeListeners.forEach((listener) => listener());

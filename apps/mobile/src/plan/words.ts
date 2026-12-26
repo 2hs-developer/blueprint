@@ -1,4 +1,4 @@
-import { GOAL_COLORS, itemRuleText } from '@blueprint/client';
+import { COPY, GOAL_COLORS, itemRuleText, type Often } from '@blueprint/client';
 
 // Small words that packages/client does not have yet.
 
@@ -24,3 +24,13 @@ export type ClosedBy = 'done' | 'away';
 /** After one failure the back button and the background let go of the sheet. */
 export const onClosing = (by: ClosedBy, failed: boolean): 'save' | 'leave' =>
   by === 'away' && failed ? 'leave' : 'save';
+
+/** A goal that starts to repeat loses the percent it has, also a finished one. */
+export const losesProgress = (
+  percent: number,
+  before: Often | null,
+  now: Often | null,
+): string | null =>
+  percent > 0 && before === 'once' && now !== null && now !== 'once'
+    ? COPY.repeat.replaces(percent)
+    : null;

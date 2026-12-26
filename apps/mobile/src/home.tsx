@@ -69,6 +69,8 @@ interface Loaded {
   /** The board the address asked for when this was read. */
   wanted: string | null;
   boards: BoardSummary[];
+  /** That board is not there: removed, or a wrong address. */
+  missing: boolean;
   /** The plans that are on today, each with its own list. */
   today: OpenedHome[];
   /** The plan of the second tab. Null when there is none: then the new-plan input. */
@@ -147,6 +149,7 @@ export function Home() {
     return {
       wanted,
       boards,
+      missing: wanted !== null && !boards.some(({ board }) => board.id === wanted),
       today: today.flatMap((id) => byId(id) ?? []),
       plan: byId(main),
       deviceDay: clock.today,
@@ -214,7 +217,7 @@ export function Home() {
   }, [onToday, readPlan, habits]);
 
   useEffect(() => {
-    if (!toPlan || !loaded || loaded.wanted !== wanted) return;
+    if (!toPlan || !loaded || loaded.missing || loaded.wanted !== wanted) return;
     setTab('plan');
     router.setParams({ goal: undefined, tab: undefined });
     const goal = loaded.plan?.detail.goals.find(({ id }) => id === linked);
@@ -301,6 +304,20 @@ export function Home() {
             </View>
           </Late>
         )}
+      </Screen>
+    );
+  }
+
+  // Said, instead of opening another plan in its place.
+  if (loaded.missing && loaded.wanted === wanted) {
+    const goHome = () => {
+      setTab('today');
+      router.setParams({ board: undefined, goal: undefined, tab: undefined });
+    };
+    return (
+      <Screen buttons={<MainButton onPress={goHome}>{COPY.board.goHome}</MainButton>}>
+        <TitleRow>{COPY.board.missing}</TitleRow>
+        <Text tone="muted">{COPY.board.missingHelp}</Text>
       </Screen>
     );
   }
