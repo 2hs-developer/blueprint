@@ -1,5 +1,6 @@
 import { createDefaultViewRegistry, type ViewProjector } from '@blueprint/core';
 import { ViewTypeSchema, type ViewType } from '@blueprint/shared-types';
+import { PLAN_FORMAT_LABELS } from './plan-formats.js';
 
 /** User-facing name and one-line description of each view (format). */
 export const VIEW_LABELS: Record<ViewType, { name: string; description: string }> = {
@@ -9,7 +10,8 @@ export const VIEW_LABELS: Record<ViewType, { name: string; description: string }
   okr: { name: 'OKR', description: '목표와 핵심 결과로 정리해요' },
   eisenhower: { name: '아이젠하워', description: '급한 일과 중요한 일을 나눠 봐요' },
   routine_table: { name: '루틴 표', description: '매일·매주 반복하는 일을 표로 봐요' },
-  mindmap: { name: '마인드맵', description: '생각을 가지처럼 펼쳐 봐요' },
+  mindmap: PLAN_FORMAT_LABELS.mindmap,
+  task_list: PLAN_FORMAT_LABELS.task_list,
 };
 
 /**

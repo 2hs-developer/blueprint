@@ -128,6 +128,7 @@ describe('view renderer registry', () => {
       'eisenhower',
       'routine_table',
       'mindmap',
+      'task_list',
     ]);
     expect(catalog.filter((entry) => entry.available).map((entry) => entry.name)).toEqual([
       '만다라트',

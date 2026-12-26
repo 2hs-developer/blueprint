@@ -12,6 +12,7 @@
 | `functions/delete-account/` | 회원탈퇴 Edge Function. 로직은 `functions/_shared/account.ts`에 있고 `tests/account-deletion.test.ts`가 검증한다 |
 | `migrations/20261226000100_habits.sql` | 습관·루틴(이슈 #10): 반복 규칙 표 `goal_repeat_rules`, 날짜별 체크 표 `habit_checks`, 함수 `set_goal_repeat` · `set_habit_check`. 습관 목표의 진행률은 체크로 계산해 저장하고 `update_progress`로는 바꿀 수 없다 |
 | `migrations/20261226000400_integration.sql` | 통합 보완: 되돌리기 표시(`progress_logs.is_undo`), 진행률 변경 한도(계정당 1시간 600건), 습관 보호 규칙(아직 오지 않은 날 체크 불가 · 기간 최대 5년 · 보드 기간을 바꾸면 다시 계산), 보드 복사 시 반복 규칙 복사, 회원탈퇴에 습관 표 포함, 홈 화면용 읽기 함수 `goal_last_progress_logs` |
+| `migrations/20261226000500_plan_formats.sql` | 계획표 세 가지(D-48): `board_views.view_type`에 `task_list` 추가, 기본 보기를 바꾸는 `set_default_view`, `create_board`에 선택 입력 `p_view_type` 추가. `board_views`만 쓰고 목표 · 칸 · 기록은 건드리지 않는다 |
 | `functions/generate-board-draft/` | AI 보드 초안 Edge Function. 로직은 `functions/_shared/`(프롬프트 · 응답 검증 · 제공자 어댑터 · 요청 처리)에 있고 `tests/draft.test.ts`가 검증한다 |
 | `tests/` | 내장 PostgreSQL(PGlite)로 마이그레이션·시드·RLS·쓰기 함수를 검증하는 테스트 |
 
@@ -47,7 +48,8 @@ supabase db reset
 
 | 함수 | 하는 일 |
 | --- | --- |
-| `create_board(p_title, p_year, p_core_goal, p_sub_goals)` | 보드 + 기본 만다라트 View + 핵심 목표, 선택으로 세부 목표(최대 8)와 실행 계획(각 최대 8) |
+| `create_board(p_title, p_year, p_core_goal, p_sub_goals, p_view_type)` | 보드 + 만다라트 View + 핵심 목표, 선택으로 세부 목표(최대 8)와 실행 계획(각 최대 8). `p_view_type`(`mandalart` · `task_list` · `mindmap`)을 주면 그 보기를 기본으로 저장하고, 생략하면 만다라트다. MCP의 `create_board`에는 이 입력이 없다 |
+| `set_default_view(p_board_id, p_view_type)` | 보드의 기본 보기를 바꾸고 그 `board_views` 행을 돌려준다. 해당 종류의 행이 없으면 만들고 있으면 다시 쓴다. 여러 번 불러도 결과가 같고, 보관한 보드도 바꿀 수 있다. 화면이 없는 종류는 `unsupported_view`, View 20개를 넘으면 `too_many_views`로 거부한다 |
 | `upsert_cell(p_board_id, p_fields, p_cell_id \| p_level, p_parent_id, p_position_index)` | 칸 하나를 만들거나 고친다(`title` · `memo` · `target_date` · `color`) |
 | `update_progress(p_cell_id, p_progress_pct, p_status, p_note, p_source, p_is_undo)` | 하위 목표가 없는 목표의 진행률·상태 직접 입력. `p_is_undo`(기본 `false`)를 `true`로 주면 기록에 "되돌리기"로 표시된다. 습관 목표는 거부한다(`habit_progress_locked`) |
 | `delete_cell(p_cell_id)` | 칸을 비운다(그 아래 목표도 함께 삭제). 핵심 목표는 지울 수 없다 |
