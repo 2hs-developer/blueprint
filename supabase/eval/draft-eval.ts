@@ -7,6 +7,7 @@
  *   node supabase/eval/draft-eval.ts --from <dir>                  score saved answers, no calls
  *
  * --out <dir> saves the raw answers, --show <case id> prints one draft.
+ * --model <id> tries another model of the same provider.
  * --cases a,b picks the inputs and their order, --max-calls N caps the calls (default 24).
  * Build packages/shared-types first. Only LLM_* values are taken from the env
  * file and they are never printed. The run stops at the first quota error.
@@ -108,6 +109,7 @@ const { values: args } = parseArgs({
     from: { type: 'string' },
     out: { type: 'string' },
     show: { type: 'string' },
+    model: { type: 'string' },
     cases: { type: 'string' },
     prompt: { type: 'string', default: 'both' },
     'max-calls': { type: 'string', default: '24' },
@@ -132,6 +134,9 @@ const UNTIDY = /^(?:\d{1,2}[.)]\s|[-*•①-⑳])|\p{Extended_Pictographic}|[.,;
 const NUMBER_WORD =
   /(?:^| )(?:주 [일이삼사오육칠] ?회|(?:두|세|네|다섯|여섯|일곱|여덟|아홉|열|스무|[이삼사오육칠팔구]?십[일이삼사오육칠팔구]?) ?(?:리터|쪽|페이지|시간|시|분|번|잔|가지|권|킬로|개|회|도)(?= |$|씩|만|에|간|이|을|를))/;
 const SPACING = /[가-힣]{2,} 하기$|(?:^| )(?:상주기|물주기)$/;
+/** Area names whose words run together, such as "건강한식사" or "재정관리". Long loanwords may be false alarms. */
+const GLUED_AREA =
+  /^[가-힣]{5,}$|^[가-힣]{2,}(?:관리|정리|돌봄|준비|생활|습관|운동|공부|계획|기록|활동|시간)$/;
 const SPACING_OK = /(?:매일|같이|함께|먼저|\S*[을를은는만히게주]|\d\S*|\S회) 하기$/;
 const EMPTY =
   /절대|무조건|포기|긍정|열심히|최선|노력|(?<!전)자책|마음먹|의식하기|않으려|스트레스 (?:안|받지)|즐겁게|감사하기$/;
@@ -209,6 +214,7 @@ function score(results: { item: Case; draft: BoardDraft | null }[]) {
   return {
     'number words': bySlip((t) => NUMBER_WORD.test(t)),
     'spacing slips': bySlip((t) => SPACING.test(t) && !SPACING_OK.test(t)),
+    'glued area names': list(areas.filter((t) => GLUED_AREA.test(t))),
     'absolute or empty actions': list(actions.filter((t) => EMPTY.test(t))),
     'activity in two areas': list(spread),
     'off-topic filler': list(filler),
@@ -275,14 +281,15 @@ if (args.from) {
 } else {
   if (!args.env) throw new Error('pass --env <file> or --from <dir>');
   const env = parseEnv(readFileSync(args.env, 'utf8'));
-  const provider = providerFromEnv(
-    (name) => (name.startsWith('LLM_') ? env[name] : undefined),
-    countedFetch,
-  );
+  const provider = providerFromEnv((name) => {
+    if (name === 'LLM_MODEL' && args.model) return args.model;
+    return name.startsWith('LLM_') ? env[name] : undefined;
+  }, countedFetch);
   if (!provider) throw new Error('LLM_PROVIDER and LLM_API_KEY are not set in the env file');
   if (args.out) mkdirSync(args.out, { recursive: true });
   const jobs = variants.flatMap((variant) => cases.map((item) => ({ variant, item })));
   const startedAt = Date.now();
+  const seconds: number[] = [];
   await Promise.all(
     jobs.map(async ({ variant, item }, index) => {
       // One start every 4.2 s keeps under a 15-per-minute limit.
@@ -297,6 +304,7 @@ if (args.from) {
         );
         answers.set(key, text);
         if (args.out) writeFileSync(join(args.out, `${key}.txt`), text);
+        seconds.push((Date.now() - begun) / 1000);
         console.log(`${key}: ${((Date.now() - begun) / 1000).toFixed(1)} s`);
       } catch (cause) {
         console.log(`${key}: ${cause instanceof Error ? cause.message : 'failed'}`);
@@ -304,6 +312,10 @@ if (args.from) {
     }),
   );
   console.log(`${calls} model calls, ${Math.round((Date.now() - startedAt) / 1000)} s`);
+  seconds.sort((a, b) => a - b);
+  console.log(
+    `${seconds.length}/${jobs.length} answered; seconds per draft: median ${(seconds[Math.floor(seconds.length / 2)] ?? 0).toFixed(1)}, slowest ${(seconds.at(-1) ?? 0).toFixed(1)}`,
+  );
   if (stopped) console.log(`Stopped early: ${stopped}`);
 }
 

@@ -110,13 +110,20 @@ describe('draft parsing', () => {
       ['매일 물 두 리터 마시기', '매일 물 2리터 마시기'],
       ['책 열 쪽 읽기', '책 10쪽 읽기'],
       ['종이책 세 권 구매하기', '종이책 3권 구매하기'],
+      ['코드 네 개 익히기', '코드 4개 익히기'],
       ['도서 구매 하기', '도서 구매하기'],
       ['매일 운동 하기', '매일 운동하기'],
       ['30분 산책 하기', '30분 산책하기'],
       ['나를 위한 상주기', '나를 위한 상 주기'],
     ];
-    const draft = draftOf([{ title: '운동', actions: fixed.map(([before]) => before) }])!;
-    expect(draft.sub_goals![0]!.actions).toEqual(fixed.map(([, after]) => after));
+    const slips = fixed.map(([before]) => before);
+    const draft = draftOf([
+      { title: '하나', actions: slips.slice(0, 5) },
+      { title: '둘', actions: slips.slice(5) },
+    ])!;
+    expect(draft.sub_goals!.flatMap((area) => area.actions)).toEqual(
+      fixed.map(([, after]) => after),
+    );
   });
 
   it('leaves correct Korean alone', () => {
@@ -127,14 +134,15 @@ describe('draft parsing', () => {
         '운동을 하기',
         '열 재기',
         '두 번째 책 고르기',
+        '네 시간 돌아보기',
         '세 개월 쉬기',
         '화분에 물 주기',
         '좋아할 운동 하기',
       ],
     ].flat();
     const areas = [
-      { title: '하나', actions: correct.slice(0, 7) },
-      { title: '둘', actions: correct.slice(7) },
+      { title: '하나', actions: correct.slice(0, 8) },
+      { title: '둘', actions: correct.slice(8) },
     ];
     expect(draftOf(areas)!.sub_goals!.flatMap((area) => area.actions)).toEqual(correct);
   });
@@ -148,6 +156,11 @@ describe('draft parsing', () => {
     expect(draft.sub_goals!.map((area) => area.title)).toEqual(['운동', '식사']);
     expect(draft.sub_goals![0]!.actions).toEqual(['걷기', ...'가나다라마바사']);
     expect(draft.sub_goals![1]!.actions).toEqual(['아침 먹기']);
+  });
+
+  it('drops the planning fields from the answer', () => {
+    const planned = { themes: ['운동'], habits: { 걷기: '영역 1' }, ...JSON.parse(answer(8, 8)) };
+    expect(parseDraft(JSON.stringify(planned))).toEqual(parseDraft(answer(8, 8)));
   });
 
   it('repairs a missing brace between two areas', () => {
