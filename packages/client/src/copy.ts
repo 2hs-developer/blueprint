@@ -43,7 +43,8 @@ export const COPY = {
   },
   newPlan: {
     title: '어떤 계획을 세우고 싶으세요?',
-    help: '한두 줄만 적으면 9칸 계획이 돼요.',
+    /** Says where the text goes: it leaves our server (docs/security-review-1.md H-1). */
+    help: '한두 줄을 Google AI가 9칸 계획으로 바꿔요. 민감한 내용은 빼고 적어 주세요.',
     label: '계획',
     placeholder: '적거나 예시를 골라 보세요',
     core: '내 계획',
