@@ -1,6 +1,6 @@
 # 내 휴대폰에서 앱 확인하기
 
-> **안드로이드폰은 진짜 앱으로 설치할 수 있습니다(추천).** `C:\2hs\apk\blueprint.apk`를 휴대폰으로 옮겨 누르면 됩니다. 새로 만들 때는 `pnpm apk`(AI가 실행). 설치한 뒤에는 아래 4번의 "눌러 볼 것 10가지"만 보면 됩니다. 1~3번은 아이폰이나 미리보기 앱으로 볼 때 씁니다.
+> **안드로이드폰은 진짜 앱으로 설치할 수 있습니다(추천).** 휴대폰에서 [이 주소](https://github.com/2hs-developer/blueprint/releases/latest/download/blueprint.apk)를 열면 최신 파일을 받습니다. 새로 만들 때는 `pnpm apk`(AI가 실행)로 만들고, `apps/mobile/app.json`의 `version`과 `versionCode`를 올려 GitHub Releases에 `blueprint.apk`라는 같은 이름으로 올립니다. 설치한 뒤에는 아래 4번의 "눌러 볼 것 10가지"만 보면 됩니다. 1~3번은 아이폰이나 미리보기 앱으로 볼 때 씁니다.
 
 돈은 들지 않습니다. 휴대폰에 앱 두 개를 깔고, PC에서 명령 하나를 실행하면 됩니다.
 
