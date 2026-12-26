@@ -6,5 +6,5 @@
     "types": ["node"],
     "allowImportingTsExtensions": true
   },
-  "include": ["tests", "functions/_shared", "vitest.config.ts"]
+  "include": ["tests", "functions/_shared", "eval", "vitest.config.ts"]
 }
