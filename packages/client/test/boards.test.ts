@@ -18,6 +18,7 @@ import {
   previewProgress,
   shelveBoards,
   targetOfSquare,
+  titleProblem,
   type BoardDetail,
   type BoardSummary,
 } from '../src/index.js';
@@ -241,18 +242,37 @@ describe('board model', () => {
     expect(defaultPlanYear(new Date(2026, 11, 24))).toBe(2027);
     expect(defaultPlanYear(new Date(2027, 5, 1))).toBe(2027);
     expect(newPlanBlocker('  ')).toBe('한두 줄만 적어 주세요.');
-    expect(newPlanBlocker('건강')).toBe('조금만 더 자세히 적어 주세요.');
+    expect(newPlanBlocker('건강')).toBe('조금만 더 적어 주세요.');
     expect(newPlanBlocker('건강하게 한 해 보내기')).toBeNull();
     const short = planFromInput('  건강하게   한 해 보내기 ', 2027);
     expect(short).toEqual({
       title: '건강하게 한 해 보내기',
       year: 2027,
       core_goal: '건강하게 한 해 보내기',
+      memo: null,
     });
-    const long = planFromInput('가'.repeat(300), 2027);
-    expect(long.core_goal).toHaveLength(200);
-    expect(long.title).toHaveLength(30);
-    expect(long.title.endsWith('…')).toBe(true);
+  });
+
+  it('never cuts a title: long text goes to the memo in full', () => {
+    const sentence = '올해는 건강 챙기면서 이직 준비를 하고 돈도 좀 모으고 싶어';
+    expect(planFromInput(sentence, 2027)).toMatchObject({
+      title: '나의 2027년 계획',
+      core_goal: sentence,
+      memo: null,
+    });
+    const long = '가'.repeat(120);
+    expect(planFromInput(long, 2027)).toMatchObject({
+      title: '나의 2027년 계획',
+      core_goal: '나의 2027년 계획',
+      memo: long,
+    });
+  });
+
+  it('limits new titles by kind but leaves an old long one alone', () => {
+    expect(titleProblem('sub', '건강')).toBeNull();
+    expect(titleProblem('sub', '가'.repeat(11))).toBe('10자까지 적을 수 있어요.');
+    expect(titleProblem('action', '  ')).toBe('한 글자 이상 적어 주세요.');
+    expect(titleProblem('action', '가'.repeat(80), '가'.repeat(80))).toBeNull();
   });
 
   it('sends only changed fields and validates the draft', () => {

@@ -2,8 +2,9 @@ import { clampPct } from '@blueprint/core';
 import { IdSchema, ProgressLogSchema, type ProgressLog } from '@blueprint/shared-types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError, toAppError } from '../account/errors.js';
-import type { BoardsApi } from '../boards/api.js';
-import type { HabitsApi } from '../boards/habits.js';
+import type { BoardDetail, BoardsApi } from '../boards/api.js';
+import type { HabitsApi, HabitWeek } from '../boards/habits.js';
+import { progressBeforeDone } from '../goals/history.js';
 import {
   PROGRESS_STEP,
   buildHomeModel,
@@ -26,6 +27,13 @@ export function startOfLocalDay(clock: Pick<TodayClock, 'today' | 'utcOffsetMinu
   const midnightUtc = Date.parse(`${clock.today}T00:00:00Z`);
   if (Number.isNaN(midnightUtc)) throw new AppError('invalid_input');
   return new Date(midnightUtc - clock.utcOffsetMinutes * MS_PER_MINUTE).toISOString();
+}
+
+/** The home of one board, with the data the goal sheet needs on top of it. */
+export interface OpenedHome {
+  model: HomeModel;
+  detail: BoardDetail;
+  week: HabitWeek;
 }
 
 const cannotUndo = () => new AppError('invalid_input', '그 뒤에 다시 바뀌어서 되돌릴 수 없어요.');
@@ -69,23 +77,51 @@ export function createTodayApi(client: SupabaseClient, boards: BoardsApi, habits
     return ProgressLogSchema.array().parse(data ?? []);
   }
 
+  /** Like `getHome`, but also hands over the board it was computed from. */
+  async function openHome(
+    boardId: string,
+    clock: TodayClock,
+    limit?: number,
+  ): Promise<OpenedHome | null> {
+    // A malformed id is simply a board that does not exist.
+    if (!IdSchema.safeParse(boardId).success) return null;
+    const dayStart = startOfLocalDay(clock);
+    const [detail, todayLogs, lastLogs, week] = await Promise.all([
+      boards.getBoard(boardId),
+      listTodayLogs(boardId, dayStart),
+      listLastLogs(boardId, dayStart),
+      habits.listWeek(boardId, clock.today),
+    ]);
+    if (!detail) return null;
+    const model = buildHomeModel(detail, [...todayLogs, ...lastLogs], clock, limit, week);
+    return { model, detail, week };
+  }
+
   return {
     listTodayLogs,
     listLastLogs,
+    openHome,
 
     /** The home of one board. Returns null when the board does not exist. */
     async getHome(boardId: string, clock: TodayClock, limit?: number): Promise<HomeModel | null> {
-      // A malformed id is simply a board that does not exist.
-      if (!IdSchema.safeParse(boardId).success) return null;
-      const dayStart = startOfLocalDay(clock);
-      const [detail, todayLogs, lastLogs, week] = await Promise.all([
-        boards.getBoard(boardId),
-        listTodayLogs(boardId, dayStart),
-        listLastLogs(boardId, dayStart),
-        habits.listWeek(boardId, clock.today),
-      ]);
-      if (!detail) return null;
-      return buildHomeModel(detail, [...todayLogs, ...lastLogs], clock, limit, week);
+      return (await openHome(boardId, clock, limit))?.model ?? null;
+    },
+
+    /**
+     * The board (not archived) whose progress changed last; null when nothing
+     * was done yet. The home opens it by default (see `chooseHomeBoard`).
+     */
+    async lastWorkedOnBoard(): Promise<string | null> {
+      const { data, error } = await client
+        .from('progress_logs')
+        .select('logged_at, goal_nodes!inner(board_id, boards!inner(is_archived))')
+        .eq('goal_nodes.boards.is_archived', false)
+        .order('logged_at', { ascending: false })
+        .limit(1);
+      if (error) throw toAppError(error);
+      const row = (data ?? [])[0] as { goal_nodes?: { board_id?: unknown } } | undefined;
+      const parsed = IdSchema.safeParse(row?.goal_nodes?.board_id);
+      return parsed.success ? parsed.data : null;
     },
 
     /**
@@ -102,6 +138,27 @@ export function createTodayApi(client: SupabaseClient, boards: BoardsApi, habits
       }
       if (pick.cell_id === null) throw new AppError('invalid_input');
       await boards.saveProgress(pick.cell_id, { status: 'done' });
+    },
+
+    /**
+     * Takes a completion back: a goal returns to the progress it had before it
+     * was completed (from its history), a habit loses today's check.
+     */
+    async uncompleteGoal(
+      pick: Pick<HomePick, 'kind' | 'goal_id' | 'cell_id'>,
+      clock: Pick<TodayClock, 'today'>,
+    ): Promise<void> {
+      if (pick.kind === 'habit') {
+        await habits.uncheck(pick.goal_id, clock.today);
+        return;
+      }
+      if (pick.cell_id === null) throw new AppError('invalid_input');
+      const before = progressBeforeDone(await boards.listLogs(pick.goal_id));
+      await boards.saveProgress(
+        pick.cell_id,
+        before === 0 ? { progress_pct: 0, status: 'todo' } : { progress_pct: before },
+        { undo: true },
+      );
     },
 
     /** Takes today's check of a habit pick back. */

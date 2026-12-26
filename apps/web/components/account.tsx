@@ -36,7 +36,13 @@ interface AccountState {
   setThemeMode(mode: ThemeMode): Promise<void>;
   setProfile(profile: Profile): void;
   reloadProfile(): Promise<void>;
+  /** True once the user chose to leave (signed out or deleted the account). */
+  leaving: boolean;
+  /** True after the account was deleted in this visit: the guest home says so. */
+  deleted: boolean;
   signOut(): Promise<void>;
+  /** Deletes the account for good (issue #12). Throws and changes nothing on failure. */
+  deleteAccount(): Promise<void>;
 }
 
 const AccountContext = createContext<AccountState | null>(null);
@@ -50,6 +56,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const [expired, setExpired] = useState(false);
   const [recovery, setRecovery] = useState(false);
   const [themeMode, setThemeModeState] = useState<ThemeMode>('system');
+  const [leaving, setLeaving] = useState(false);
+  const [deleted, setDeleted] = useState(false);
   const signingOut = useRef(false);
 
   const api = useMemo(() => {
@@ -115,6 +123,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         name: typeof name === 'string' ? name : '',
       });
       setExpired(false);
+      if (!signingOut.current) setLeaving(false);
+      setDeleted(false);
       setStatus('signed_in');
     });
     return () => {
@@ -127,6 +137,19 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (userId) void reloadProfile();
   }, [userId, reloadProfile]);
+
+  const leave = useCallback(async (action: () => Promise<void>) => {
+    signingOut.current = true;
+    setLeaving(true);
+    try {
+      await action();
+    } catch (error) {
+      setLeaving(false);
+      throw error;
+    } finally {
+      signingOut.current = false;
+    }
+  }, []);
 
   const value = useMemo<AccountState>(
     () => ({
@@ -148,15 +171,14 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         setProfileLoaded(true);
       },
       reloadProfile,
-      async signOut() {
-        if (!api) return;
-        signingOut.current = true;
-        try {
-          await api.signOut();
-        } finally {
-          signingOut.current = false;
-        }
-      },
+      leaving,
+      deleted,
+      signOut: () => leave(async () => api?.signOut()),
+      deleteAccount: () =>
+        leave(async () => {
+          await api?.deleteAccount(true);
+          setDeleted(true);
+        }),
     }),
     [
       status,
@@ -170,6 +192,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       themeMode,
       adoptTheme,
       reloadProfile,
+      leaving,
+      deleted,
+      leave,
     ],
   );
 
@@ -199,11 +224,14 @@ export function useRequireUser(options: { allowWithoutProfile?: boolean } = {}):
 
   useEffect(() => {
     if (account.status === 'guest') {
-      router.replace(loginPath(pathname, account.expired ? 'expired' : undefined));
+      // Someone who chose to leave goes to the guest home, not to the login.
+      router.replace(
+        account.leaving ? '/' : loginPath(pathname, account.expired ? 'expired' : undefined),
+      );
     } else if (needsOnboarding) {
       router.replace('/onboarding/profile');
     }
-  }, [account.status, account.expired, needsOnboarding, pathname, router]);
+  }, [account.status, account.expired, account.leaving, needsOnboarding, pathname, router]);
 
   if (account.status !== 'signed_in') return false;
   if (options.allowWithoutProfile) return true;

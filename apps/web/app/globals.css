@@ -1,8 +1,10 @@
 /*
  * Colors come from packages/client (theme tokens) as --bp-* variables, set in
  * app/layout.tsx. Do not hard-code colors here.
- * Neutral canvas; Blueprint Cobalt (--bp-accent) only for active state, the
- * primary action and progress bars (PRD 2.1).
+ *
+ * Rules of the confirmed design (docs/design/final-v2.html, taste.md):
+ * spacing 8 / 16 / 24 / 32 / 40, type 13 / 16 / 20 / 24, bold only from 20px,
+ * and text is never cut: it wraps and its container grows.
  */
 * {
   box-sizing: border-box;
@@ -17,31 +19,74 @@ body {
   background: var(--bp-canvas);
   color: var(--bp-text);
   font-family:
-    system-ui,
+    'Pretendard Variable',
+    Pretendard,
     -apple-system,
-    'Segoe UI',
+    BlinkMacSystemFont,
     'Apple SD Gothic Neo',
     'Malgun Gothic',
+    'Noto Sans KR',
     sans-serif;
-  font-size: 15px;
+  font-size: 16px;
+  font-weight: 400;
   line-height: 1.5;
   word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 h1,
 h2,
 h3,
-p {
+p,
+ul,
+ol {
   margin: 0;
+  padding: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+strong {
+  font-weight: 500;
 }
 
 a {
   color: inherit;
 }
 
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  word-break: inherit;
+  overflow-wrap: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
 :focus-visible {
   outline: 2px solid var(--bp-accent);
   outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* Layout ------------------------------------------------------------------ */
@@ -50,28 +95,52 @@ a {
   max-width: 480px;
   min-height: 100dvh;
   margin: 0 auto;
-  padding: 16px 20px 32px;
+  padding: 0 24px max(40px, env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 24px;
+}
+
+/* Screens that place their own parts (home, new plan, board). */
+.screen.is-plain {
+  gap: 0;
+}
+
+/* On a wide window the column keeps the proportions of a hand-held screen. */
+@media (min-width: 640px) {
+  .screen {
+    min-height: min(100dvh, 860px);
+  }
+}
+
+.screen-form {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
 }
 
 .stack {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
+}
+
+.stack-sm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .stack-lg {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 24px;
 }
 
 .row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
 }
 
 .spread {
@@ -92,37 +161,90 @@ a {
   margin-top: auto;
 }
 
-.header {
+/* One line: icons share a centre line and the 24px side edges. */
+.nav {
+  min-height: 56px;
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
+  justify-content: space-between;
+  gap: 16px;
 }
 
-.header h1 {
-  font-size: 17px;
-  font-weight: 800;
+.nav-title {
+  margin-left: -16px;
   flex: 1;
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--bp-text-muted);
+}
+
+.page-title {
+  padding-top: 8px;
+}
+
+/* The one sentence of a content screen, with its help line right below. */
+.lead {
+  flex: none;
+  padding: 24px 0 16px;
+}
+
+.lead p {
+  margin-top: 8px;
+  color: var(--bp-text-muted);
+}
+
+.lead h1,
+.lead p,
+.message h1,
+.message p {
+  text-wrap: balance;
+}
+
+.lead.is-split {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.message {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-bottom: 40px;
+  text-align: center;
+}
+
+.mascot {
+  display: block;
+  margin-bottom: 8px;
+}
+
+/* Always the last thing on a screen: a card and/or one main button. */
+.bottom {
+  flex: none;
+  margin-top: auto;
+  padding-top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 /* Text -------------------------------------------------------------------- */
-.hero {
-  font-size: 28px;
-  font-weight: 800;
-  line-height: 1.25;
-  letter-spacing: -0.02em;
-}
-
+.hero,
 .title {
-  font-size: 22px;
-  font-weight: 800;
-  line-height: 1.3;
-  letter-spacing: -0.01em;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.35;
 }
 
 .section-title {
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 400;
   color: var(--bp-text-muted);
 }
 
@@ -135,7 +257,7 @@ a {
 }
 
 .caption {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--bp-text-muted);
 }
 
@@ -143,37 +265,51 @@ a {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 800;
-  font-size: 17px;
+  min-height: 56px;
 }
 
 .brand img {
   border-radius: 8px;
 }
 
-/* Buttons: one spec for all (UX-04) --------------------------------------- */
+.icon {
+  display: block;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon-sm {
+  width: 16px;
+  height: 16px;
+}
+
+/* Buttons: one spec for all ------------------------------------------------ */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 16px;
-  border-radius: 14px;
-  border: 1px solid transparent;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 800;
-  line-height: 1.2;
-  cursor: pointer;
+  min-height: 56px;
+  padding: 8px 16px;
+  border-radius: 16px;
+  font-weight: 500;
+  text-align: center;
   text-decoration: none;
-  transition:
-    background-color 0.15s ease,
-    opacity 0.15s ease;
+  cursor: pointer;
 }
 
 .btn-block {
   width: 100%;
+}
+
+/* Next to other content (banner, list row): same look, smaller height. */
+.btn:not(.btn-block) {
+  min-height: 48px;
 }
 
 .btn-primary {
@@ -182,9 +318,8 @@ a {
 }
 
 .btn-secondary {
-  background: var(--bp-surface);
+  background: var(--bp-surface-alt);
   color: var(--bp-text);
-  border-color: var(--bp-border);
 }
 
 .btn-danger {
@@ -193,50 +328,44 @@ a {
 }
 
 .btn-ghost {
+  min-height: 48px;
   background: transparent;
-  color: var(--bp-text-muted);
+  color: var(--bp-text);
 }
 
 .btn:disabled,
 .btn[aria-disabled='true'] {
-  opacity: 0.45;
-  cursor: not-allowed;
+  background: var(--bp-border);
+  color: var(--bp-text-muted);
+  cursor: default;
 }
 
-.btn:not(:disabled):hover {
-  opacity: 0.9;
+.btn-ghost:disabled {
+  background: transparent;
 }
 
 .icon-btn {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  margin: 0 -10px;
-  border: 0;
-  border-radius: 14px;
-  background: transparent;
+  flex: none;
+  width: 48px;
+  height: 48px;
   color: var(--bp-text);
-  font-size: 20px;
-  cursor: pointer;
-  text-decoration: none;
+}
+
+.icon-btn.end {
+  justify-content: flex-end;
 }
 
 .link {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  padding: 0 4px;
-  border: 0;
-  background: transparent;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 48px;
   color: var(--bp-text-muted);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
   text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
+  text-underline-offset: 4px;
 }
 
 .link-strong {
@@ -245,42 +374,53 @@ a {
 
 /* Surfaces ---------------------------------------------------------------- */
 .card {
+  display: block;
+  width: 100%;
+  padding: 24px;
+  border-radius: 24px;
   background: var(--bp-surface);
-  border: 1px solid var(--bp-border);
-  border-radius: 14px;
-  padding: 16px;
+  text-decoration: none;
+}
+
+.door-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.door-top em {
+  font-style: normal;
+  font-weight: 500;
+  color: var(--bp-accent);
+}
+
+.door-top .icon {
+  margin-left: auto;
+  color: var(--bp-text-muted);
+}
+
+.door .progress {
+  margin-top: 16px;
 }
 
 .list {
   background: var(--bp-surface);
-  border: 1px solid var(--bp-border);
-  border-radius: 14px;
-  overflow: hidden;
+  border-radius: 24px;
+  padding: 8px 24px;
+}
+
+.sheet .list {
+  padding: 0;
 }
 
 .list-row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
   width: 100%;
-  min-height: 56px;
-  padding: 10px 16px;
-  border: 0;
-  border-top: 1px solid var(--bp-border);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
+  min-height: 64px;
+  padding: 8px 0;
   text-decoration: none;
-}
-
-.list-row:first-child {
-  border-top: 0;
-}
-
-button.list-row,
-a.list-row {
-  cursor: pointer;
 }
 
 .chevron {
@@ -288,48 +428,54 @@ a.list-row {
 }
 
 .badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: 999px;
+  flex: none;
+  padding: 0 8px;
+  border-radius: 8px;
   background: var(--bp-surface-alt);
   color: var(--bp-text-muted);
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
+  font-size: 13px;
+  line-height: 24px;
 }
 
 /* Forms ------------------------------------------------------------------- */
 .field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .field label {
   font-size: 13px;
-  font-weight: 700;
+  color: var(--bp-text-muted);
 }
 
 .input {
+  display: block;
   width: 100%;
-  min-height: 48px;
-  padding: 0 14px;
-  border: 1px solid var(--bp-border);
-  border-radius: 14px;
+  min-height: 56px;
+  padding: 8px 16px;
+  border: 1px solid var(--bp-input-border);
+  border-radius: 16px;
   background: var(--bp-surface);
-  color: var(--bp-text);
-  font: inherit;
-  font-size: 16px;
+}
+
+.sheet .input {
+  background: var(--bp-canvas);
 }
 
 .input::placeholder {
   color: var(--bp-text-muted);
-  opacity: 0.7;
+  opacity: 1;
 }
 
 .input[aria-invalid='true'] {
   border-color: var(--bp-danger);
+}
+
+.textarea {
+  min-height: 160px;
+  padding: 16px;
+  resize: vertical;
 }
 
 .field-error {
@@ -340,30 +486,32 @@ a.list-row {
 .check {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 44px;
+  gap: 16px;
+  min-height: 48px;
   cursor: pointer;
 }
 
 .check input {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
+  margin: 0;
   accent-color: var(--bp-accent);
   flex: none;
 }
 
-/* Progressive disclosure -------------------------------------------------- */
+/* Choices ----------------------------------------------------------------- */
 .progress {
-  height: 6px;
-  border-radius: 999px;
-  background: var(--bp-border);
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--bp-surface-alt);
   overflow: hidden;
 }
 
 .progress > span {
   display: block;
   height: 100%;
-  border-radius: 999px;
+  border-radius: 4px;
   background: var(--bp-accent);
   transition: width 0.25s ease;
 }
@@ -377,150 +525,174 @@ a.list-row {
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 12px;
-  border: 1px solid var(--bp-border);
+  justify-content: center;
+  gap: 8px;
+  min-width: 48px;
+  min-height: 48px;
+  max-width: 100%;
+  padding: 8px 16px;
   border-radius: 999px;
   background: var(--bp-surface-alt);
-  color: var(--bp-text);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  max-width: 100%;
 }
 
-.chip span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.chip[aria-pressed='true'],
+.chip[aria-checked='true'],
+.option[aria-checked='true'] {
+  background: var(--bp-accent-soft);
+  color: var(--bp-accent);
+  box-shadow: inset 0 0 0 2px var(--bp-accent);
 }
 
+/* Something to press is a card of its own (taste rule T-4). */
 .option {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
   width: 100%;
-  min-height: 56px;
-  padding: 12px 16px;
-  border: 1px solid var(--bp-border);
-  border-radius: 14px;
+  min-height: 64px;
+  padding: 8px 16px;
+  border-radius: 16px;
   background: var(--bp-surface);
-  color: var(--bp-text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
+  box-shadow: 0 1px 3px rgb(15 17 21 / 8%);
 }
 
 .option strong {
   display: block;
-  font-size: 15px;
-}
-
-.option[aria-pressed='true'],
-.option[aria-checked='true'] {
-  border-color: var(--bp-accent);
-  background: var(--bp-accent-soft);
+  font-weight: 400;
 }
 
 .segmented {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 14px;
+  padding: 8px;
+  gap: 8px;
+  border-radius: 24px;
   background: var(--bp-surface-alt);
 }
 
 .segmented button {
-  min-height: 40px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
+  min-height: 48px;
+  border-radius: 16px;
   color: var(--bp-text-muted);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 800;
-  cursor: pointer;
+  text-align: center;
 }
 
 .segmented button[aria-checked='true'] {
   background: var(--bp-surface);
   color: var(--bp-accent);
-  box-shadow: 0 0 0 1px var(--bp-border);
 }
 
 /* Feedback ---------------------------------------------------------------- */
 .banner {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  border: 1px solid var(--bp-border);
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 16px;
+  border-radius: 16px;
   background: var(--bp-surface-alt);
-  font-size: 13px;
+}
+
+.banner > span {
+  flex: 1 1 200px;
 }
 
 .banner-error {
-  border-color: transparent;
   background: var(--bp-danger-soft);
   color: var(--bp-danger);
-  font-weight: 700;
 }
 
-.banner .btn {
-  margin-left: auto;
-  flex: none;
+.toast-area {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: max(40px, env(safe-area-inset-bottom));
+  z-index: 50;
+  display: flex;
+  justify-content: center;
+  padding: 0 24px;
+  pointer-events: none;
 }
 
 .toast {
-  position: fixed;
-  left: 50%;
-  bottom: 24px;
-  transform: translateX(-50%);
-  padding: 10px 16px;
-  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  max-width: 432px;
+  min-height: 56px;
+  padding: 8px 8px 8px 24px;
+  border-radius: 16px;
   background: var(--bp-text);
   color: var(--bp-canvas);
-  font-size: 13px;
-  font-weight: 700;
-  z-index: 50;
+  pointer-events: auto;
+}
+
+.toast button {
+  flex: none;
+  min-height: 48px;
+  padding: 0 16px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Inside a sheet the message stands above it, so it never covers a button. */
+.sheet .toast-area {
+  top: 24px;
+  bottom: auto;
 }
 
 .skeleton {
-  border-radius: 14px;
+  display: block;
+  border-radius: 8px;
   background: var(--bp-surface-alt);
-  min-height: 56px;
-  animation: pulse 1.2s ease-in-out infinite;
+  animation: pulse 1.6s ease-in-out infinite;
 }
 
 @keyframes pulse {
   50% {
-    opacity: 0.5;
+    opacity: 0.45;
   }
 }
 
 /* Sheets and dialogs ------------------------------------------------------ */
 dialog.sheet {
+  --keyboard: 0px;
   width: 100%;
   max-width: 480px;
-  max-height: 88dvh;
-  margin: auto auto 0;
-  padding: 20px 20px 28px;
+  max-height: calc(88dvh - var(--keyboard));
+  margin: auto auto var(--keyboard);
+  padding: 0;
   border: 0;
-  border-radius: 20px 20px 0 0;
+  border-radius: 24px 24px 0 0;
   background: var(--bp-surface);
   color: var(--bp-text);
   overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sheet-body {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 24px max(40px, env(safe-area-inset-bottom));
 }
 
 dialog.sheet.is-dialog {
+  width: calc(100% - 48px);
   max-width: 360px;
   margin: auto;
-  border-radius: 20px;
+  border-radius: 24px;
+}
+
+.is-dialog .sheet-body {
+  gap: 16px;
+  padding: 24px;
+}
+
+.is-dialog .stack {
+  gap: 8px;
 }
 
 dialog.sheet::backdrop {
@@ -530,223 +702,541 @@ dialog.sheet::backdrop {
 @media (min-width: 640px) {
   dialog.sheet {
     margin: auto;
-    border-radius: 20px;
+    border-radius: 24px;
+  }
+
+  .sheet .grab {
+    visibility: hidden;
   }
 }
 
+.grab {
+  flex: none;
+  width: 40px;
+  height: 4px;
+  margin: 0 auto 8px;
+  border-radius: 2px;
+  background: var(--bp-outline);
+}
+
+.sheet-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+}
+
+.sheet-title {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.4;
+  outline: none;
+}
+
+.sheet-content {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin-top: 24px;
+}
+
+.sheet-content.is-tight {
+  gap: 0;
+  margin-top: 8px;
+}
+
+/* A line of the sheet that opens something. */
+.sheet-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 64px;
+  padding: 8px 0;
+  text-decoration: none;
+}
+
+.sheet-row > span:first-child {
+  flex: none;
+}
+
+.sheet-row .value {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+  color: var(--bp-text-muted);
+  text-align: right;
+}
+
+.sheet-row.is-danger {
+  color: var(--bp-danger);
+}
+
+.board-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 72px;
+  padding: 8px 0;
+  text-decoration: none;
+}
+
+.board-row .caption {
+  display: block;
+}
+
+.board-row > .icon {
+  color: var(--bp-accent);
+}
+
+.board-row.is-add {
+  justify-content: flex-start;
+  min-height: 64px;
+}
+
+.board-row.is-add > .icon {
+  color: inherit;
+}
+
+/* Goal progress: a bar to drag, or a number to type ------------------------ */
+.progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+}
+
+.progress-value {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 64px;
+  min-height: 48px;
+  font-weight: 500;
+  color: var(--bp-accent);
+}
+
+.slider {
+  position: relative;
+  display: block;
+  height: 48px;
+  cursor: pointer;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  border-radius: 8px;
+}
+
+/* The knob is 24px wide and stays inside the bar at both ends. */
+.slider-track {
+  position: absolute;
+  inset: 20px 0;
+  border-radius: 4px;
+  background: var(--bp-surface-alt);
+  overflow: hidden;
+}
+
+.slider-track > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(12px + (100% - 24px) * var(--value));
+  background: var(--bp-accent);
+}
+
+.slider-knob {
+  position: absolute;
+  top: 12px;
+  left: calc((100% - 24px) * var(--value));
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--bp-accent);
+  border-radius: 50%;
+  background: var(--bp-surface);
+  box-shadow: 0 2px 8px rgb(15 17 21 / 16%);
+}
+
+.slider.is-dragging .slider-knob {
+  background: var(--bp-accent);
+}
+
+.slider-scale {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  font-size: 13px;
+  color: var(--bp-text-muted);
+}
+
+.slider-scale span:nth-child(2) {
+  text-align: center;
+}
+
+.slider-scale span:nth-child(3) {
+  text-align: right;
+}
+
+.entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.entry .input {
+  width: 96px;
+  text-align: right;
+}
+
+/* Seven choices in one row: weekdays, or times a week. */
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.days button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+}
+
+.days span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--bp-surface-alt);
+}
+
+.days [aria-pressed='true'] span,
+.days [aria-checked='true'] span {
+  background: var(--bp-accent);
+  color: var(--bp-on-accent);
+}
+
+/* Rows of the home -------------------------------------------------------- */
+.goal-rows {
+  margin: 0 -24px;
+}
+
+.goal-row {
+  display: flex;
+  min-height: 72px;
+}
+
+.goal-check {
+  display: flex;
+  align-items: center;
+  flex: none;
+  width: 64px;
+  padding: 0 16px 0 24px;
+}
+
+.ring {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--bp-outline);
+  border-radius: 50%;
+  color: transparent;
+}
+
+.ring .icon {
+  width: 16px;
+  height: 16px;
+  stroke-width: 3;
+}
+
+[aria-pressed='true'] > .ring {
+  border-color: var(--bp-accent);
+  background: var(--bp-accent);
+  color: var(--bp-on-accent);
+}
+
+.goal-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 8px 24px 8px 0;
+}
+
+.is-urgent {
+  color: var(--bp-danger);
+}
+
+.is-done .goal-title {
+  color: var(--bp-text-muted);
+}
+
+.board-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 48px;
+  color: var(--bp-text-muted);
+}
+
+/* Cards of an area: every one can be pressed. ------------------------------ */
+.goal-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.goal-card {
+  display: flex;
+  min-height: 64px;
+  border-radius: 16px;
+  background: var(--bp-surface);
+  box-shadow: 0 1px 3px rgb(15 17 21 / 8%);
+}
+
+.goal-card:active {
+  background: var(--bp-accent-soft);
+}
+
+.goal-card .goal-check {
+  width: 56px;
+  padding: 0 16px;
+}
+
+.goal-card .goal-main {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 8px 16px 8px 0;
+}
+
+.goal-card .goal-title {
+  flex: 1;
+  min-width: 0;
+  text-wrap: balance;
+}
+
+.goal-card .goal-main > .icon,
+.goal-card .goal-main > .caption {
+  flex: none;
+  color: var(--bp-text-muted);
+}
+
+.goal-card.is-empty .goal-main {
+  gap: 16px;
+  padding: 8px 16px;
+  color: var(--bp-text-muted);
+}
+
+/* A colour the user gave a goal or an area: a small dot, nothing more. */
+.color-dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+/* Read-only text: dots and lines, never cards. ----------------------------- */
+.bullets li {
+  display: flex;
+  gap: 16px;
+  padding: 8px 0;
+}
+
+.bullets li::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 8px;
+  border-radius: 50%;
+  background: var(--bp-bullet);
+}
+
+/* Board: 3×3 --------------------------------------------------------------- */
+.tiles {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 8px;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 104px;
+  padding: 8px;
+  border-radius: 16px;
+  background: var(--bp-surface);
+  text-align: center;
+}
+
+.tile .color-dot {
+  margin-bottom: 8px;
+}
+
+.tile.is-core {
+  background: var(--bp-accent-soft);
+}
+
+.tile.is-core strong {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.tile.is-empty {
+  color: var(--bp-text-muted);
+}
+
+.tile.is-core.is-label {
+  font-size: 13px;
+}
+
+/* The nine squares sit in the middle of the space between title and card. */
+.board-middle {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.position-map {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, 8px);
+  gap: 8px;
+}
+
+.position-map i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--bp-outline);
+  opacity: 0.5;
+}
+
+.position-map i.is-here {
+  background: var(--bp-text);
+  opacity: 1;
+}
+
+.area-title small {
+  margin-left: 8px;
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--bp-text-muted);
+}
+
+/* New plan ----------------------------------------------------------------- */
+.plan-input {
+  /* Grows with the text where the browser can; elsewhere it scrolls. */
+  field-sizing: content;
+  flex: none;
+  min-height: 80px;
+  margin-top: 8px;
+  resize: none;
+}
+
+.plan-input + .field-error {
+  margin-top: 8px;
+}
+
+.plan-examples {
+  margin-top: 16px;
+}
+
+.preview {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 32px;
+}
+
+.preview > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 80px;
+  padding: 8px;
+  border-radius: 16px;
+  background: var(--bp-preview-tile);
+  font-size: 13px;
+  text-align: center;
+  transition: background-color 0.3s;
+}
+
+.preview > .is-core {
+  border: 1px dashed var(--bp-outline);
+  background: var(--bp-surface);
+  color: var(--bp-text-muted);
+}
+
+/* The same text, laid out unseen, tells whether it fits the square. */
+.preview > .is-core {
+  position: relative;
+}
+
+.preview-measure {
+  position: absolute;
+  inset: 8px 8px auto;
+  visibility: hidden;
+}
+
+.preview.is-filled > div {
+  background: var(--bp-preview-tile-filled);
+}
+
+.preview.is-filled > .is-core {
+  border: 1px solid var(--bp-accent);
+  background: var(--bp-accent);
+  color: var(--bp-on-accent);
+}
+
+.mini-board {
+  display: grid;
+  grid-template-columns: repeat(3, 32px);
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.mini-board .skeleton {
+  height: 32px;
+}
+
+.mini-board .skeleton:nth-child(3n + 2) {
+  animation-delay: 0.2s;
+}
+
+.mini-board .skeleton:nth-child(3n) {
+  animation-delay: 0.4s;
+}
+
+/* Settings ----------------------------------------------------------------- */
 .token-box {
-  padding: 12px 14px;
-  border-radius: 14px;
-  border: 1px dashed var(--bp-border);
+  padding: 16px;
+  border-radius: 16px;
   background: var(--bp-surface-alt);
   font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
   font-size: 13px;
   word-break: break-all;
   user-select: all;
-}
-
-/* Guest example board ----------------------------------------------------- */
-.grid9 {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-}
-
-.grid9 button,
-.grid9 div {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  aspect-ratio: 1;
-  padding: 6px;
-  border: 1px solid var(--bp-border);
-  border-radius: 12px;
-  background: var(--bp-surface);
-  color: var(--bp-text);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  text-align: center;
-  line-height: 1.25;
-  overflow: hidden;
-}
-
-.grid9 button {
-  cursor: pointer;
-}
-
-.grid9 .is-core {
-  background: var(--bp-surface-alt);
-}
-
-.grid9 [aria-pressed='true'] {
-  border-color: var(--bp-accent);
-  background: var(--bp-accent-soft);
-}
-
-.grid9 small {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--bp-text-muted);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  * {
-    animation: none !important;
-    transition: none !important;
-  }
-}
-
-/* Boards (issue #4) -------------------------------------------------------- */
-.board-card {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 16px;
-  border: 1px solid var(--bp-border);
-  border-radius: 14px;
-  background: var(--bp-surface);
-}
-
-.board-card a {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  color: inherit;
-  text-decoration: none;
-}
-
-.board-card strong {
-  overflow-wrap: anywhere;
-}
-
-.mandala {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.tile,
-.square {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  aspect-ratio: 1;
-  min-height: 44px;
-  padding: 10px 6px 8px;
-  border: 1px solid var(--bp-border);
-  border-radius: 14px;
-  background: var(--bp-surface);
-  color: var(--bp-text);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1.25;
-  text-align: center;
-  overflow: hidden;
-  cursor: pointer;
-}
-
-div.square {
-  cursor: default;
-}
-
-/* A goal's own colour shows as a thin bar, never as a filled background. */
-.tile[style*='--goal-color']::before,
-.square[style*='--goal-color']::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 4px;
-  background: var(--goal-color);
-}
-
-.tile.is-core,
-.square.is-centre {
-  background: var(--bp-surface-alt);
-}
-
-.tile.is-empty,
-.square.is-empty {
-  border-style: dashed;
-  color: var(--bp-text-muted);
-  font-weight: 600;
-}
-
-.square.is-doing {
-  border-color: var(--bp-accent);
-}
-
-.square.is-done {
-  border-color: var(--bp-accent);
-  background: var(--bp-accent-soft);
-}
-
-.tile:focus-visible,
-.square:focus-visible {
-  outline: 2px solid var(--bp-accent);
-  outline-offset: 2px;
-}
-
-.tile-title {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-
-.tile small,
-.square small {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--bp-text-muted);
-}
-
-.mini {
-  display: grid;
-  grid-template-columns: repeat(3, 6px);
-  gap: 3px;
-}
-
-.mini i {
-  width: 6px;
-  height: 6px;
-  border-radius: 2px;
-  background: var(--bp-border);
-}
-
-.mini i.is-set {
-  background: var(--bp-text-muted);
-}
-
-.mini i.is-doing {
-  background: var(--bp-accent);
-  opacity: 0.55;
-}
-
-.mini i.is-done {
-  background: var(--bp-accent);
-}
-
-.textarea {
-  min-height: 96px;
-  padding: 12px 14px;
-  resize: vertical;
-  line-height: 1.5;
-}
-
-.slider {
-  width: 100%;
-  min-height: 44px;
-  accent-color: var(--bp-accent);
 }
 
 .swatches {
@@ -756,49 +1246,34 @@ div.square {
 }
 
 .swatch {
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
-  border: 2px solid var(--bp-border);
-  background: var(--bp-surface);
-  color: var(--bp-text-muted);
-  font-size: 12px;
-  cursor: pointer;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--bp-surface-alt);
+  font-size: 13px;
+  text-align: center;
 }
 
 .swatch[aria-pressed='true'] {
-  border-color: var(--bp-text);
-  box-shadow: 0 0 0 2px var(--bp-surface) inset;
+  box-shadow:
+    0 0 0 2px var(--bp-surface),
+    0 0 0 4px var(--bp-text);
 }
 
-details.fold > summary {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  font-weight: 700;
-  cursor: pointer;
+/* A load that ends within 0.3s shows no placeholders at all. */
+.is-late {
+  animation: appear 0s 0.3s both;
 }
 
-details.fold[open] > summary {
-  margin-bottom: 8px;
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
 }
 
-.preview-mini {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-  width: 120px;
-  margin: 0 auto;
-}
-
-.preview-mini i {
-  aspect-ratio: 1;
-  border-radius: 6px;
-  border: 1px solid var(--bp-border);
-  background: var(--bp-surface-alt);
-}
-
-.preview-mini i:nth-child(5) {
-  background: var(--bp-accent-soft);
-  border-color: var(--bp-accent);
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import { useAccount } from '../components/account';
 import { GuestTour } from '../components/guest';
 import { Home } from '../components/home';
@@ -35,5 +35,9 @@ export default function RootPage() {
       </main>
     );
   }
-  return <Home />;
+  return (
+    <Suspense fallback={<LoadingScreen />}>
+      <Home />
+    </Suspense>
+  );
 }

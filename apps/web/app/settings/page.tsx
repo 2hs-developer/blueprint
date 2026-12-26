@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  COPY,
   connectionGuide,
   describeScopes,
   formatRelativeTime,
@@ -14,6 +15,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useAccount, useRequireUser } from '../../components/account';
+import { RightIcon } from '../../components/icons';
 import {
   Button,
   ConfirmDialog,
@@ -183,8 +185,14 @@ export default function SettingsPage() {
                   : '아직 정하지 않았어요'}
               </span>
             </span>
-            <span className="chevron" aria-hidden="true">
-              ›
+            <span className="chevron">
+              <RightIcon small />
+            </span>
+          </Link>
+          <Link className="list-row" href="/settings/account/delete">
+            <span className="grow">{COPY.deleteAccount.link}</span>
+            <span className="chevron">
+              <RightIcon small />
             </span>
           </Link>
         </div>
@@ -219,7 +227,7 @@ export default function SettingsPage() {
         {listError ? (
           <ErrorBanner message={listError} onRetry={() => void loadTokens()} />
         ) : tokens === null ? (
-          <div className="skeleton" />
+          <div className="skeleton" style={{ height: 64 }} />
         ) : tokens.length === 0 ? (
           <div className="card">
             <p className="muted">아직 연결된 AI가 없어요. 토큰을 만들어 AI에 알려 주세요.</p>
@@ -244,15 +252,15 @@ export default function SettingsPage() {
                   </span>
                 </span>
                 <span className="badge">{describeScopes(token.scopes)}</span>
-                <span className="chevron" aria-hidden="true">
-                  ›
+                <span className="chevron">
+                  <RightIcon small />
                 </span>
               </button>
             ))}
           </div>
         )}
         <Button variant="secondary" onClick={() => setCreating(true)}>
-          ＋ 새 토큰 만들기
+          새 토큰 만들기
         </Button>
       </section>
 
@@ -262,7 +270,7 @@ export default function SettingsPage() {
         title={created ? '토큰을 만들었어요' : '새 토큰 만들기'}
       >
         {created ? (
-          <>
+          <div className="sheet-content">
             <p className="muted">
               지금 복사해 두세요. <strong>이 창을 닫으면 다시 볼 수 없어요.</strong>
             </p>
@@ -281,9 +289,9 @@ export default function SettingsPage() {
             <Button variant="ghost" onClick={closeCreate}>
               복사했어요 · 닫기
             </Button>
-          </>
+          </div>
         ) : (
-          <form className="stack-lg" onSubmit={(event) => void createToken(event)}>
+          <form className="sheet-content" onSubmit={(event) => void createToken(event)}>
             <TextField
               label="어떤 AI에 쓸 토큰인가요?"
               placeholder="예: Claude"
@@ -314,7 +322,7 @@ export default function SettingsPage() {
         title={selected?.label ?? ''}
       >
         {selected ? (
-          <>
+          <div className="sheet-content">
             <div className="list">
               <div className="list-row spread">
                 <span className="muted">권한</span>
@@ -332,7 +340,7 @@ export default function SettingsPage() {
             <Button variant="danger" onClick={() => setConfirm('revoke')}>
               토큰 지우기
             </Button>
-          </>
+          </div>
         ) : null}
       </Sheet>
 

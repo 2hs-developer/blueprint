@@ -1,90 +1,38 @@
 'use client';
 
-import type { BoardArea, BoardProjection, BoardSquare } from '@blueprint/client';
-import { LEVEL_LABELS } from '@blueprint/client';
-import type { CSSProperties } from 'react';
+import {
+  COPY,
+  POSITION_NAMES,
+  boardSummary,
+  type BoardArea,
+  type BoardSquare,
+} from '@blueprint/client';
 import type { ViewProps } from '../lib/boards';
-import { Button, ProgressBar } from './ui';
+import { CheckButton } from './check-button';
+import { PlusIcon, RightIcon } from './icons';
 
-/** The nine squares of one block, in reading order (index 4 is the centre). */
-function blockSquares(projection: BoardProjection, position: number): (BoardSquare | undefined)[] {
-  if (position === 4) {
-    return Array.from({ length: 9 }, (_, index) =>
-      index === 4
-        ? projection.core
-        : projection.areas.find((area) => area.position_index === index)?.sub,
-    );
-  }
-  const area = projection.areas.find((item) => item.position_index === position);
-  return Array.from({ length: 9 }, (_, index) =>
-    index === 4 ? area?.sub : area?.actions.find((cell) => cell.position_index === index),
-  );
+/** The colour the user gave a goal, as a small dot; nothing without one. */
+function ColorDot({ color }: { color: string | null | undefined }) {
+  return color ? (
+    <span className="color-dot" style={{ background: color }} aria-hidden="true" />
+  ) : null;
 }
 
-const accent = (color: string | null | undefined): CSSProperties =>
-  color ? ({ '--goal-color': color } as CSSProperties) : {};
+/** The whole board: nine squares and one card that sums it up. */
+function Overview({ projection, onFocus, onSquare }: ViewProps) {
+  const actions = projection.areas.flatMap((area) => area.actions).filter((cell) => cell.goal);
+  const finished = actions.filter((cell) => cell.status === 'done').length;
+  const summary = boardSummary(finished, actions.length);
+  const empty = projection.areas.every((area) => !area.sub.goal);
 
-function squareLabel(square: BoardSquare): string {
-  if (!square.goal) return `빈 칸, ${LEVEL_LABELS[square.level]} 추가`;
-  const state = square.status === 'done' ? '완료' : `${square.progress_pct}%`;
-  return `${square.goal.title}, ${LEVEL_LABELS[square.level]}, ${state}`;
-}
-
-/** Nine dots hinting which squares of an area are filled or complete. */
-function MiniGrid({ squares }: { squares: (BoardSquare | undefined)[] }) {
   return (
-    <span className="mini" aria-hidden="true">
-      {squares.map((square, index) => (
-        <i
-          key={index}
-          className={
-            !square?.goal
-              ? ''
-              : square.status === 'done'
-                ? 'is-done'
-                : square.progress_pct > 0
-                  ? 'is-doing'
-                  : 'is-set'
-          }
-        />
-      ))}
-    </span>
-  );
-}
-
-function AreaTile({
-  area,
-  projection,
-  onFocus,
-}: {
-  area: BoardArea;
-  projection: BoardProjection;
-  onFocus(position: number): void;
-}) {
-  const goal = area.sub.goal;
-  return (
-    <button
-      type="button"
-      className={`tile${goal ? '' : ' is-empty'}`}
-      style={accent(goal?.color)}
-      aria-label={
-        goal ? `${goal.title} 영역, ${area.sub.progress_pct}%` : '빈 영역, 세부 목표 추가'
-      }
-      onClick={() => onFocus(area.position_index)}
-    >
-      <span className="tile-title">{goal ? goal.title : '＋ 영역 추가'}</span>
-      <MiniGrid squares={blockSquares(projection, area.position_index)} />
-      {goal ? <small>{area.sub.progress_pct}%</small> : null}
-    </button>
-  );
-}
-
-/** Mandalart, View #1: the whole board (3×3 areas), or one area's 3×3. */
-export function MandalartView({ projection, focus, onFocus, onSquare }: ViewProps) {
-  if (focus === null) {
-    return (
-      <section className="stack" aria-label="만다라트 전체 보기">
-        <div className="mandala">
+    <>
+      <div className="lead">
+        <h1 className="title">{projection.core.goal?.title}</h1>
+        {empty ? <p>{COPY.board.emptyHelp}</p> : null}
+      </div>
+      <div className="board-middle">
+        <div className="tiles">
           {Array.from({ length: 9 }, (_, index) => {
             if (index === 4) {
               return (
@@ -92,68 +40,124 @@ export function MandalartView({ projection, focus, onFocus, onSquare }: ViewProp
                   key="core"
                   type="button"
                   className="tile is-core"
-                  aria-label={`${projection.core.goal?.title ?? '핵심 목표'}, 핵심 목표, 전체 ${projection.achievement_pct}%`}
-                  onClick={() => onFocus(4)}
+                  aria-label={COPY.board.openCore(projection.achievement_pct)}
+                  onClick={() => onSquare(projection.core)}
                 >
-                  <span className="tile-title">{projection.core.goal?.title}</span>
-                  <small>{projection.achievement_pct}%</small>
+                  <strong>{projection.achievement_pct}%</strong>
                 </button>
               );
             }
             const area = projection.areas.find((item) => item.position_index === index);
-            return area ? (
-              <AreaTile key={index} area={area} projection={projection} onFocus={onFocus} />
-            ) : null;
+            if (!area) return <div key={index} className="tile" />;
+            const { goal } = area.sub;
+            return goal ? (
+              <button
+                key={index}
+                type="button"
+                className="tile"
+                aria-label={COPY.board.openArea(goal.title, area.achievement_pct)}
+                onClick={() => onFocus(index)}
+              >
+                <ColorDot color={goal.color} />
+                <span>{goal.title}</span>
+                <span className="caption">{area.achievement_pct}%</span>
+              </button>
+            ) : (
+              <button
+                key={index}
+                type="button"
+                className="tile is-empty"
+                aria-label={COPY.board.emptyArea(projection.areas.indexOf(area) + 1)}
+                onClick={() => onSquare(area.sub)}
+              >
+                <PlusIcon />
+              </button>
+            );
           })}
         </div>
-        <p className="caption center">영역을 누르면 그 영역을 크게 편집해요.</p>
-      </section>
+      </div>
+      {empty ? null : (
+        <div className="bottom">
+          <section className="card">
+            <p>{summary.title}</p>
+            <p className="caption">{summary.help}</p>
+          </section>
+        </div>
+      )}
+    </>
+  );
+}
+
+function ActionCard({
+  square,
+  habits,
+  pending,
+  onToggle,
+  onSquare,
+}: { square: BoardSquare } & Pick<ViewProps, 'habits' | 'pending' | 'onToggle' | 'onSquare'>) {
+  const { goal } = square;
+  if (!goal) {
+    return (
+      <li className="goal-card is-empty">
+        <button type="button" className="goal-main" onClick={() => onSquare(square)}>
+          <PlusIcon />
+          {COPY.board.addGoal}
+        </button>
+      </li>
     );
   }
-
-  const squares = blockSquares(projection, focus);
-  const centre = squares[4];
-  const title = centre?.goal?.title ?? (focus === 4 ? '핵심 목표' : '새 영역');
-  const pct = centre?.progress_pct ?? 0;
-
+  const habit = habits.get(goal.id);
+  const saved = habit ? habit.checked : square.status === 'done';
+  const done = pending.get(goal.id) ?? saved;
+  const pct = square.progress_pct;
   return (
-    <section className="stack" aria-label={`${title} 영역`}>
-      <div className="row">
-        <strong className="grow">{title}</strong>
-        <span className="small muted">{focus === 4 ? '전체' : '영역'} 달성률</span>
-        <strong>{pct}%</strong>
-      </div>
-      <ProgressBar value={pct} label={`${title} 달성률`} />
-      <div className="mandala is-focus">
-        {squares.map((square, index) =>
-          square ? (
-            <button
-              key={index}
-              type="button"
-              className={`square${index === 4 ? ' is-centre' : ''}${
-                !square.goal ? ' is-empty' : square.status === 'done' ? ' is-done' : ''
-              }${square.goal && square.status === 'in_progress' ? ' is-doing' : ''}`}
-              style={accent(square.goal?.color)}
-              aria-label={squareLabel(square)}
-              onClick={() => onSquare(square)}
-            >
-              {square.goal ? (
-                <>
-                  <span className="tile-title">{square.goal.title}</span>
-                  <small>{square.status === 'done' ? '✓ 완료' : `${square.progress_pct}%`}</small>
-                </>
-              ) : (
-                <span className="small muted">＋ 목표 추가</span>
-              )}
-            </button>
-          ) : (
-            <div key={index} className="square is-empty" />
-          ),
-        )}
-      </div>
-      <Button variant="secondary" onClick={() => onFocus(null)}>
-        ← 전체 보기
-      </Button>
-    </section>
+    <li className={`goal-card${done ? ' is-done' : ''}`}>
+      <CheckButton title={goal.title} done={done} onToggle={(next) => onToggle(square, next)} />
+      <button
+        type="button"
+        className="goal-main"
+        aria-label={COPY.row.open(goal.title)}
+        onClick={() => onSquare(square)}
+      >
+        <ColorDot color={goal.color} />
+        <span className="goal-title">{goal.title}</span>
+        {pct > 0 && (habit || !done) ? <span className="caption">{pct}%</span> : null}
+        <RightIcon small />
+      </button>
+    </li>
   );
+}
+
+/** One area: its eight actions as separate cards, titles always in full. */
+function Area({ area, ...props }: ViewProps & { area: BoardArea }) {
+  return (
+    <>
+      <div className="lead is-split">
+        <h1 className="title area-title">
+          {area.sub.goal?.title}
+          <small>{area.achievement_pct}%</small>
+        </h1>
+        <span
+          className="position-map"
+          role="img"
+          aria-label={COPY.board.position(POSITION_NAMES[area.position_index]!)}
+        >
+          {Array.from({ length: 9 }, (_, index) => (
+            <i key={index} className={index === area.position_index ? 'is-here' : ''} />
+          ))}
+        </span>
+      </div>
+      <ul className="goal-cards">
+        {area.actions.map((square) => (
+          <ActionCard key={square.position_index} square={square} {...props} />
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** Mandalart, View #1: the whole board (3×3 areas), or one area's actions. */
+export function MandalartView(props: ViewProps) {
+  const area = props.projection.areas.find((item) => item.position_index === props.focus);
+  return area?.sub.goal ? <Area {...props} area={area} /> : <Overview {...props} />;
 }

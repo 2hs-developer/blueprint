@@ -20,6 +20,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useAccount } from './account';
+import { RightIcon } from './icons';
 import { Button, ErrorBanner, Header, OfflineBanner, ProgressBar } from './ui';
 
 /**
@@ -70,6 +71,7 @@ export function ProfileForm({ mode }: { mode: 'onboarding' | 'edit' }) {
     <main className="screen">
       <Header
         title="내 정보"
+        quiet
         backHref={mode === 'edit' ? '/settings' : undefined}
         right={
           mode === 'onboarding' ? (
@@ -102,7 +104,7 @@ export function ProfileForm({ mode }: { mode: 'onboarding' | 'edit' }) {
               onClick={() => setFlow((current) => reopenStep(current, folded))}
               aria-label={`${labelFor(folded, flow.answers[folded] ?? '')} 수정`}
             >
-              <span>{labelFor(folded, flow.answers[folded] ?? '')}</span> ✎
+              <span>{labelFor(folded, flow.answers[folded] ?? '')}</span>
             </button>
           ))}
         </div>
@@ -110,8 +112,8 @@ export function ProfileForm({ mode }: { mode: 'onboarding' | 'edit' }) {
 
       {step ? (
         <section className="stack-lg" aria-live="polite">
-          <h2 className="title">{ONBOARDING_QUESTIONS[step]}</h2>
-          <div className="stack" role="radiogroup" aria-label={ONBOARDING_QUESTIONS[step]}>
+          <h1 className="title">{ONBOARDING_QUESTIONS[step]}</h1>
+          <div className="stack-sm" role="radiogroup" aria-label={ONBOARDING_QUESTIONS[step]}>
             {options.map((option) => (
               <button
                 key={option.value}
@@ -127,8 +129,8 @@ export function ProfileForm({ mode }: { mode: 'onboarding' | 'edit' }) {
                     <span className="small muted">{option.description}</span>
                   ) : null}
                 </span>
-                <span className="chevron" aria-hidden="true">
-                  ›
+                <span className="chevron">
+                  <RightIcon small />
                 </span>
               </button>
             ))}
@@ -136,7 +138,7 @@ export function ProfileForm({ mode }: { mode: 'onboarding' | 'edit' }) {
         </section>
       ) : (
         <section className="stack" aria-live="polite">
-          <h2 className="title">{mode === 'edit' ? '이대로 저장할까요?' : '준비됐어요'}</h2>
+          <h1 className="title">{mode === 'edit' ? '이대로 저장할까요?' : '준비됐어요'}</h1>
           <p className="muted">위 답을 누르면 다시 고를 수 있어요.</p>
         </section>
       )}
@@ -145,7 +147,7 @@ export function ProfileForm({ mode }: { mode: 'onboarding' | 'edit' }) {
 
       <div className="stack push-bottom">
         <p className="caption">
-          ⓘ 이 정보는 설정에서 바꿀 수 있고, 포맷 추천과 리마인드 맥락으로만 써요.
+          이 정보는 설정에서 바꿀 수 있고, 포맷 추천과 리마인드 맥락으로만 써요.
         </p>
         {done ? (
           <Button

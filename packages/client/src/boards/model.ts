@@ -18,6 +18,7 @@ import type {
   ProgressLog,
   ProgressSource,
 } from '@blueprint/shared-types';
+import { COPY } from '../copy.js';
 import type { RendererRegistry, ViewRenderer } from '../views/renderers.js';
 import type { BoardDetail, BoardSummary, NewBoardInput } from './api.js';
 
@@ -88,14 +89,37 @@ export function shelveBoards(boards: readonly BoardSummary[], year: number | nul
 
 // --- New plan (S-02) --------------------------------------------------------
 
-export const NEW_PLAN_EXAMPLES = [
-  '2027년에는 건강을 챙기면서 이직 준비도 하고 싶어',
-  '올해 안에 사이드 프로젝트를 출시하고 꾸준히 운동하기',
-  '영어 회화와 저축, 두 가지를 놓치지 않는 한 해',
+/** Short name on the chip, and the text it fills in. */
+export const NEW_PLAN_CHIPS = [
+  { label: '건강과 이직', text: '건강 챙기면서 이직 준비하기' },
+  { label: '자격증과 운동', text: '자격증 따고 운동 습관 만들기' },
 ] as const;
 
-export const NEW_PLAN_MIN_LENGTH = 5;
+export const NEW_PLAN_EXAMPLES = NEW_PLAN_CHIPS.map((chip) => chip.text);
+
+export const NEW_PLAN_MIN_LENGTH = 10;
+/** What the draft function and a goal title accept. */
 export const NEW_PLAN_MAX_LENGTH = 200;
+
+/**
+ * How long a new title may be. Titles are never cut on screen, so length is
+ * limited when typing instead. Longer titles that already exist stay as they
+ * are until they are edited.
+ */
+export const TITLE_LIMITS = { core: 60, sub: 10, action: 40, board: 20 } as const;
+
+/** Why a title cannot be saved, or null. An unchanged title is always fine. */
+export function titleProblem(
+  kind: keyof typeof TITLE_LIMITS,
+  value: string,
+  before?: string,
+): string | null {
+  const title = value.trim();
+  if (title.length === 0) return COPY.goal.required;
+  if (title === before) return null;
+  const limit = TITLE_LIMITS[kind];
+  return title.length > limit ? `${limit}자까지 적을 수 있어요.` : null;
+}
 
 /**
  * The year a new plan is for by default. From November on, people plan the
@@ -109,18 +133,31 @@ export function defaultPlanYear(now: Date): number {
 export function newPlanBlocker(text: string): string | null {
   const length = text.trim().length;
   if (length === 0) return '한두 줄만 적어 주세요.';
-  if (length < NEW_PLAN_MIN_LENGTH) return '조금만 더 자세히 적어 주세요.';
+  if (length < NEW_PLAN_MIN_LENGTH) return COPY.newPlan.tooShort;
   return null;
 }
 
+/** A board about to be created, plus text that did not fit in its titles. */
+export interface PlanToCreate extends NewBoardInput {
+  /** Saved as the core goal's memo, so nothing the user wrote is lost. */
+  memo: string | null;
+}
+
 /**
- * Turns the one-line input into a board: the text becomes the core goal and
- * a short form of it the board title. (The AI draft of sub goals is issue #8.)
+ * Turns the input into a board with its core goal only. A title is never cut:
+ * text that is too long for one is kept whole in the memo and the title says
+ * which year the plan is for.
  */
-export function planFromInput(text: string, year: number): NewBoardInput {
+export function planFromInput(text: string, year: number): PlanToCreate {
   const goal = text.trim().replace(/\s+/g, ' ').slice(0, NEW_PLAN_MAX_LENGTH);
-  const title = goal.length > 30 ? `${goal.slice(0, 29).trimEnd()}…` : goal;
-  return { title, year, core_goal: goal };
+  const plain = `나의 ${year}년 계획`;
+  const fits = goal.length <= TITLE_LIMITS.core;
+  return {
+    title: goal.length <= TITLE_LIMITS.board ? goal : plain,
+    year,
+    core_goal: fits ? goal : plain,
+    memo: fits ? null : goal,
+  };
 }
 
 // --- Board (S-03) -----------------------------------------------------------
