@@ -136,9 +136,12 @@ export type CreateContextualReminderInput = z.infer<typeof CreateContextualRemin
 // In-app AI board draft (issue #8, PRD 5.3)
 // ---------------------------------------------------------------------------
 
+/** The shortest text a plan can start from: "살 빼기" says enough. */
+export const PLAN_TEXT_MIN_LENGTH = 4;
+
 /** What the user typed on S-02, plus the year the plan is for. */
 export const GenerateBoardDraftInputSchema = z.object({
-  prompt: z.string().trim().min(5).max(200),
+  prompt: z.string().trim().min(PLAN_TEXT_MIN_LENGTH).max(200),
   year: z.number().int().min(2000).max(2100),
 });
 export type GenerateBoardDraftInput = z.infer<typeof GenerateBoardDraftInputSchema>;

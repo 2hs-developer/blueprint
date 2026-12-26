@@ -1,4 +1,4 @@
-import { ruleOn } from '@blueprint/core';
+import { repeatFromTitle, ruleOn } from '@blueprint/core';
 import type { GoalRepeatRule, RepeatRuleInput } from '@blueprint/shared-types';
 import { COPY } from '../copy.js';
 
@@ -60,6 +60,25 @@ export function repeatLabel(
   return WEEKDAYS.filter(([day]) => rule.weekdays?.includes(day))
     .map(([, short]) => short)
     .join('·');
+}
+
+/** A repeat to offer for a goal typed by hand. */
+export interface RepeatSuggestion {
+  /** For `HabitsApi.setRepeat` when the person agrees. */
+  rule: RepeatRuleInput;
+  /** "매일 반복으로 해 둘까요?" */
+  question: string;
+}
+
+/**
+ * What to ask after a goal was written by hand, or null when its title does
+ * not clearly say how often. Same rule as for drafts; nothing is saved here.
+ */
+export function suggestRepeat(title: string): RepeatSuggestion | null {
+  const rule = repeatFromTitle(title);
+  if (!rule) return null;
+  const label = repeatLabel({ weekdays: null, times_per_week: null, ...rule });
+  return { rule, question: COPY.repeat.suggest(label) };
 }
 
 /** The rule to send, `null` to stop repeating, or why the form is not ready. */

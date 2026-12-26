@@ -6,17 +6,21 @@ import {
   changedFields,
   countDescendants,
   createBoardsApi,
+  createPlan,
   createRendererRegistry,
   startPlan,
   defaultPlanYear,
   describeLog,
+  deviceClock,
   draftOf,
   goalDraftError,
   newPlanBlocker,
   openBoard,
   planFromInput,
   previewProgress,
+  repeatsOfPlan,
   shelveBoards,
+  suggestRepeat,
   targetOfSquare,
   titleProblem,
   type BoardDetail,
@@ -263,7 +267,10 @@ describe('board model', () => {
     expect(defaultPlanYear(new Date(2026, 11, 24))).toBe(2027);
     expect(defaultPlanYear(new Date(2027, 5, 1))).toBe(2027);
     expect(newPlanBlocker('  ')).toBe('한두 줄만 적어 주세요.');
-    expect(newPlanBlocker('건강')).toBe('조금만 더 적어 주세요.');
+    expect(newPlanBlocker('건강')).toBe('조금만 더 적어 주세요. 예: 살 빼고 싶어');
+    expect(newPlanBlocker('살   뺄')).not.toBeNull();
+    expect(newPlanBlocker('살 빼기')).toBeNull();
+    expect(newPlanBlocker('살 빼고 싶어')).toBeNull();
     expect(newPlanBlocker('건강하게 한 해 보내기')).toBeNull();
     const short = planFromInput('  건강하게   한 해 보내기 ', 2027);
     expect(short).toEqual({
@@ -479,6 +486,44 @@ describe('starting a plan with the in-app AI', () => {
       drafted: true,
     });
     expect(created[0]).toMatchObject({ p_year: 2027, p_sub_goals: DRAFT.sub_goals });
+  });
+
+  it('sends the repeats that drafted titles state, with the local date', async () => {
+    const draft = {
+      core_goal: '건강하게 한 해 보내기',
+      sub_goals: [
+        { title: '매일 건강' },
+        { title: '운동', actions: ['10km 완주하기', '주 3회 달리기', '매일 스트레칭하기'] },
+      ],
+    };
+    const { client, api, created } = setup(async () => ({ data: { draft }, error: null }));
+    await startPlan(client, api, '건강하게 한 해 보내기', 2027);
+    expect(created[0]).toMatchObject({
+      p_sub_goals: draft.sub_goals,
+      p_repeats: [
+        { sub: 1, action: 1, rule: { kind: 'weekly_count', times_per_week: 3 } },
+        { sub: 1, action: 2, rule: { kind: 'daily' } },
+      ],
+      p_repeats_from: deviceClock().today,
+    });
+    expect(repeatsOfPlan({ year: 2099, sub_goals: draft.sub_goals }, '2027-01-01')).toEqual([]);
+  });
+
+  it('sends no repeat arguments for a plan without any', async () => {
+    const { api, created } = setup(async () => ({ data: null, error: null }));
+    await createPlan(api, planFromInput('매일 달리기', 2027));
+    expect(created[0]).not.toHaveProperty('p_repeats');
+    expect(created[0]).not.toHaveProperty('p_repeats_from');
+  });
+
+  it('suggests a repeat for a goal typed by hand', () => {
+    expect(suggestRepeat('매일 걷기')).toEqual({
+      rule: { kind: 'daily' },
+      question: '매일 반복으로 해 둘까요?',
+    });
+    expect(suggestRepeat('주 세 번 걷기')?.question).toBe('주 3회 반복으로 해 둘까요?');
+    expect(suggestRepeat('매주 월수금 걷기')?.question).toBe('월·수·금 반복으로 해 둘까요?');
+    expect(suggestRepeat('이력서 쓰기')).toBeNull();
   });
 
   it('still creates the board, empty, whenever the draft fails', async () => {

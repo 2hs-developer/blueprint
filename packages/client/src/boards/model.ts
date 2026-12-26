@@ -9,16 +9,17 @@ import {
   type ProgressInput,
   type ProgressState,
 } from '@blueprint/core';
-import type {
-  Cell,
-  CellFields,
-  GoalLevel,
-  GoalNode,
-  GoalPeriod,
-  GoalStatus,
-  PlanFormat,
-  ProgressLog,
-  ProgressSource,
+import {
+  PLAN_TEXT_MIN_LENGTH,
+  type Cell,
+  type CellFields,
+  type GoalLevel,
+  type GoalNode,
+  type GoalPeriod,
+  type GoalStatus,
+  type PlanFormat,
+  type ProgressLog,
+  type ProgressSource,
 } from '@blueprint/shared-types';
 import { COPY } from '../copy.js';
 import type { RendererRegistry, ViewRenderer } from '../views/renderers.js';
@@ -99,7 +100,7 @@ export const NEW_PLAN_CHIPS = [
 
 export const NEW_PLAN_EXAMPLES = NEW_PLAN_CHIPS.map((chip) => chip.text);
 
-export const NEW_PLAN_MIN_LENGTH = 10;
+export const NEW_PLAN_MIN_LENGTH = PLAN_TEXT_MIN_LENGTH;
 /** What the draft function and a goal title accept. */
 export const NEW_PLAN_MAX_LENGTH = 200;
 
@@ -133,7 +134,8 @@ export function defaultPlanYear(now: Date): number {
 
 /** Why the "next" button is disabled, or null when the input is enough. */
 export function newPlanBlocker(text: string): string | null {
-  const length = text.trim().length;
+  // Counted like `planFromInput` sends it.
+  const { length } = text.trim().replace(/\s+/g, ' ');
   if (length === 0) return '한두 줄만 적어 주세요.';
   if (length < NEW_PLAN_MIN_LENGTH) return COPY.newPlan.tooShort;
   return null;

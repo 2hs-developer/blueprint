@@ -13,6 +13,7 @@ import {
   type GoalPeriod,
   type GoalStatus,
   type ProgressLog,
+  type RepeatRuleInput,
   type SubGoalDraft,
 } from '@blueprint/shared-types';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -43,6 +44,26 @@ export interface NewBoardInput {
   /** An AI draft of sub goals and actions (issue #8). */
   sub_goals?: SubGoalDraft[];
 }
+
+/** The repeat of one action in `NewBoardInput.sub_goals`; both count from 0. */
+export interface NewBoardRepeat {
+  sub: number;
+  action: number;
+  rule: RepeatRuleInput;
+}
+
+export interface NewBoardOptions extends ChangeOptions {
+  /** Saved with the board, all or nothing. `from` is the user's local date. */
+  repeats?: { from: string; list: readonly NewBoardRepeat[] };
+}
+
+/** Arguments are left out when not used, so such calls look as they always did. */
+export const newBoardArgs = (options: NewBoardOptions): Record<string, unknown> => ({
+  ...changeIdArg(options),
+  ...(options.repeats?.list.length
+    ? { p_repeats: options.repeats.list, p_repeats_from: options.repeats.from }
+    : {}),
+});
 
 export interface ProgressChangeInput {
   progress_pct?: number;
@@ -114,13 +135,13 @@ export function createBoardsApi(client: SupabaseClient, source: ClientSource) {
      * Creates a board with its core goal. Returns the new board id; with the
      * change id of a board already made, that board's id.
      */
-    createBoard(input: NewBoardInput, options: ChangeOptions = {}): Promise<string> {
+    createBoard(input: NewBoardInput, options: NewBoardOptions = {}): Promise<string> {
       return rpc<string>('create_board', {
         p_title: input.title,
         p_year: input.year,
         p_core_goal: input.core_goal,
         p_sub_goals: input.sub_goals ?? [],
-        ...changeIdArg(options),
+        ...newBoardArgs(options),
       });
     },
 
