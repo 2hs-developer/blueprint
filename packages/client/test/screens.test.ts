@@ -419,7 +419,7 @@ describe('home copy', () => {
     ).toBe('이번 주 3번 중 1번');
   });
 
-  it('opens the wanted board, then the last one worked on, then the newest', () => {
+  it('opens the wanted board, then the later of the last worked on and the newest', () => {
     const item = (n: number, created_at: string, is_archived = false) =>
       ({
         board: { id: uuid(n), created_at, is_archived } as Board,
@@ -430,11 +430,22 @@ describe('home copy', () => {
       item(2, '2027-02-01T00:00:00Z'),
       item(3, '2027-03-01T00:00:00Z', true),
     ];
-    const chosen = (wanted: string | null, last: string | null) =>
-      chooseHomeBoard(boards, wanted, last)?.board.id;
+    const chosen = (
+      wanted: string | null,
+      last: string | null,
+      logged_at = '2027-02-02T00:00:00Z',
+    ) =>
+      chooseHomeBoard(boards, wanted, last === null ? null : { board_id: last, logged_at })?.board
+        .id;
     expect(chosen(uuid(1), uuid(2))).toBe(uuid(1));
     expect(chosen(uuid(3), uuid(1))).toBe(uuid(1));
     expect(chosen(null, null)).toBe(uuid(2));
+    // A plan made after the last change opens, until an older one is worked on again.
+    expect(chosen(null, uuid(1), '2027-01-31T23:59:59Z')).toBe(uuid(2));
+    expect(chosen(null, uuid(1), '2027-02-01T09:00:01+09:00')).toBe(uuid(1));
+    expect(chosen(uuid(1), uuid(1), '2027-01-31T00:00:00Z')).toBe(uuid(1));
+    // The board worked on last is gone from the list, or archived.
+    expect(chosen(null, uuid(3), '2027-03-02T00:00:00Z')).toBe(uuid(2));
     expect(chooseHomeBoard([boards[2]!], null, null)).toBeNull();
   });
 

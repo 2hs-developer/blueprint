@@ -81,21 +81,33 @@ export function pickMeta(
   return pick.area_title ? calm(pick.area_title) : null;
 }
 
+/** The latest progress change of the user: on which board, and when. */
+export interface LastWork {
+  board_id: string;
+  logged_at: string;
+}
+
 /**
- * The board the home opens: the one asked for, else the one worked on last,
- * else the newest. Archived boards are never opened here.
+ * The board the home opens: the one asked for, else the later of the one
+ * worked on last and the one created last, so a new plan opens until another
+ * one is worked on. Archived boards are never opened here.
  */
 export function chooseHomeBoard(
   boards: readonly BoardSummary[],
   wanted: string | null,
-  lastWorkedOn: string | null,
+  lastWork: LastWork | null,
 ): BoardSummary | null {
   const active = boards.filter((item) => !item.board.is_archived);
-  const byId = (id: string | null) => active.find((item) => item.board.id === id);
+  const byId = (id: string | null | undefined) => active.find((item) => item.board.id === id);
   const newest = [...active].sort(
     (a, b) => Date.parse(b.board.created_at) - Date.parse(a.board.created_at),
   )[0];
-  return byId(wanted) ?? byId(lastWorkedOn) ?? newest ?? null;
+  const worked = byId(lastWork?.board_id);
+  const createdLater =
+    lastWork !== null &&
+    newest !== undefined &&
+    Date.parse(newest.board.created_at) > Date.parse(lastWork.logged_at);
+  return byId(wanted) ?? (createdLater ? newest : worked) ?? newest ?? null;
 }
 
 /** Label of the round check button of a row. */

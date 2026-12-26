@@ -49,6 +49,7 @@ import {
   calendarDaysBetween,
   localDateOf,
   pickTodayGoals,
+  rankHabits,
   summarizeActivity,
   summarizeHabits,
   type TodayGoalLike,
@@ -294,6 +295,14 @@ function decide(input: ReminderInput, allowRules: boolean): ReminderSuggestion |
       today,
       utcOffsetMinutes,
       habits,
+      habitRanks: rankHabits(
+        item.rules,
+        item.checks,
+        item.board,
+        item.logs,
+        today,
+        utcOffsetMinutes,
+      ),
       archived: item.board.is_archived,
       limit: Number.POSITIVE_INFINITY,
     });

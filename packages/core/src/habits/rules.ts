@@ -268,6 +268,10 @@ export interface HabitDay {
   /** N-per-week rules only: checks so far and the target for the date's week. */
   week_done: number | null;
   week_target: number | null;
+  /** N-per-week rules only: days of the week the target can still use, this date included. */
+  week_days_left: number | null;
+  /** `week_target` is below N because the repeat began in the middle of this week. */
+  week_shortened: boolean;
   /**
    * Something is still left to do on this date: it is scheduled, not checked,
    * and (for N per week) the week's target is not reached yet.
@@ -296,6 +300,8 @@ export function habitDay(
       checked,
       week_done: null,
       week_target: null,
+      week_days_left: null,
+      week_shortened: false,
       due: scheduled && !checked,
     };
   }
@@ -313,12 +319,15 @@ export function habitDay(
   }
   const week_target = Math.min(rule.times_per_week ?? 1, to - from + 1);
   const week_done = Math.min(weekChecks, week_target);
+  const wholeWeekTarget = Math.min(rule.times_per_week ?? 1, to - dayNumber(monday) + 1);
   return {
     date,
     scheduled,
     checked,
     week_done,
     week_target,
+    week_days_left: to - dayNumber(date) + 1,
+    week_shortened: from === dayNumber(period.start) && week_target < wholeWeekTarget,
     due: !checked && week_done < week_target,
   };
 }

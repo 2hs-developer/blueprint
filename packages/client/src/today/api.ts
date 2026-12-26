@@ -1,10 +1,16 @@
 import { clampPct } from '@blueprint/core';
-import { IdSchema, ProgressLogSchema, type ProgressLog } from '@blueprint/shared-types';
+import {
+  IdSchema,
+  ProgressLogSchema,
+  TimestampSchema,
+  type ProgressLog,
+} from '@blueprint/shared-types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError, toAppError } from '../account/errors.js';
 import type { BoardDetail, BoardsApi } from '../boards/api.js';
 import type { HabitsApi, HabitWeek } from '../boards/habits.js';
 import { progressBeforeDone } from '../goals/history.js';
+import type { LastWork } from './home.js';
 import {
   PROGRESS_STEP,
   buildHomeModel,
@@ -34,6 +40,11 @@ export interface OpenedHome {
   model: HomeModel;
   detail: BoardDetail;
   week: HabitWeek;
+  /**
+   * Today's logs plus each goal's latest change before today: with
+   * `detail.goals` and `week`, all that `countDoneThisWeek` needs.
+   */
+  logs: ProgressLog[];
 }
 
 const cannotUndo = () => new AppError('invalid_input', '그 뒤에 다시 바뀌어서 되돌릴 수 없어요.');
@@ -93,8 +104,9 @@ export function createTodayApi(client: SupabaseClient, boards: BoardsApi, habits
       habits.listWeek(boardId, clock.today),
     ]);
     if (!detail) return null;
-    const model = buildHomeModel(detail, [...todayLogs, ...lastLogs], clock, limit, week);
-    return { model, detail, week };
+    const logs = [...todayLogs, ...lastLogs];
+    const model = buildHomeModel(detail, logs, clock, limit, week);
+    return { model, detail, week, logs };
   }
 
   return {
@@ -108,10 +120,10 @@ export function createTodayApi(client: SupabaseClient, boards: BoardsApi, habits
     },
 
     /**
-     * The board (not archived) whose progress changed last; null when nothing
-     * was done yet. The home opens it by default (see `chooseHomeBoard`).
+     * The board (not archived) whose progress changed last, and when; null when
+     * nothing was done yet. Pass it to `chooseHomeBoard`.
      */
-    async lastWorkedOnBoard(): Promise<string | null> {
+    async lastWorkedOnBoard(): Promise<LastWork | null> {
       const { data, error } = await client
         .from('progress_logs')
         .select('logged_at, goal_nodes!inner(board_id, boards!inner(is_archived))')
@@ -119,9 +131,11 @@ export function createTodayApi(client: SupabaseClient, boards: BoardsApi, habits
         .order('logged_at', { ascending: false })
         .limit(1);
       if (error) throw toAppError(error);
-      const row = (data ?? [])[0] as { goal_nodes?: { board_id?: unknown } } | undefined;
-      const parsed = IdSchema.safeParse(row?.goal_nodes?.board_id);
-      return parsed.success ? parsed.data : null;
+      const row = (data ?? [])[0] as
+        { logged_at?: unknown; goal_nodes?: { board_id?: unknown } } | undefined;
+      const board = IdSchema.safeParse(row?.goal_nodes?.board_id);
+      const at = TimestampSchema.safeParse(row?.logged_at);
+      return board.success && at.success ? { board_id: board.data, logged_at: at.data } : null;
     },
 
     /**
