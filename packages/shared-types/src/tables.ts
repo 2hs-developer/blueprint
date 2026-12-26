@@ -101,6 +101,16 @@ export const MandalartViewConfigSchema = z.object({
 });
 export type MandalartViewConfig = z.infer<typeof MandalartViewConfigSchema>;
 
+/** Task list: only the board order, which is the mandalart slot order. */
+export const TaskListViewConfigSchema = MandalartViewConfigSchema;
+export type TaskListViewConfig = z.infer<typeof TaskListViewConfigSchema>;
+
+/** Mindmap: the board order plus the area (sub goal) whose actions are shown. */
+export const MindmapViewConfigSchema = MandalartViewConfigSchema.extend({
+  open_area_id: IdSchema.optional(),
+});
+export type MindmapViewConfig = z.infer<typeof MindmapViewConfigSchema>;
+
 /** `board_views` — a rendering lens over the Goal Graph. Owns no goal data. */
 export const BoardViewSchema = z.object({
   id: IdSchema,

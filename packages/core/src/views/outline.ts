@@ -1,0 +1,101 @@
+import type { GoalStatus, MindmapViewConfig, TaskListViewConfig } from '@blueprint/shared-types';
+import type { GoalLike } from '../goal-graph/tree.js';
+import { projectMandalart, type MandalartCell } from '../mandalart/projection.js';
+
+/** One goal as an outline shows it. The goal is referenced, never copied. */
+export interface OutlineItem<T extends GoalLike> {
+  goal: T;
+  /** Its mandalart slot: writes are still addressed through the cell there. */
+  position_index: number;
+  progress_pct: number;
+  status: GoalStatus;
+  /** True when progress is calculated from children (direct input locked). */
+  derived: boolean;
+}
+
+export interface OutlineArea<T extends GoalLike> extends OutlineItem<T> {
+  /** The area's actions in board order; empty when it has none yet. */
+  actions: OutlineItem<T>[];
+}
+
+/** 할 일 목록: every area in board order with its actions, empty places skipped. */
+export interface TaskListProjection<T extends GoalLike> {
+  core: OutlineItem<T> | null;
+  areas: OutlineArea<T>[];
+  /** Board achievement, the same number as on the mandalart. */
+  achievement_pct: number;
+  /** Actions on the board, and how many of them are done. */
+  total_actions: number;
+  done_actions: number;
+  /** Goals that have no place on the board (see `projectMandalart`). */
+  overflow: T[];
+}
+
+export interface MindmapArea<T extends GoalLike> extends OutlineArea<T> {
+  /** True for the one area whose actions are drawn. */
+  open: boolean;
+}
+
+/** 마인드맵: core goal -> areas -> actions, with one area open. */
+export interface MindmapProjection<T extends GoalLike> {
+  core: OutlineItem<T> | null;
+  areas: MindmapArea<T>[];
+  /** The open area; null only when the board has no areas. */
+  open_area: MindmapArea<T> | null;
+  achievement_pct: number;
+  overflow: T[];
+}
+
+function itemOf<T extends GoalLike>(cell: MandalartCell<T>): OutlineItem<T> | null {
+  if (!cell.goal) return null;
+  const { goal, position_index, progress_pct, status, derived } = cell;
+  return { goal, position_index, progress_pct, status, derived };
+}
+
+/**
+ * Projects through the mandalart, so order and numbers are the same in every
+ * format, then drops the empty places.
+ */
+function outline<T extends GoalLike>(nodes: readonly T[], config: TaskListViewConfig) {
+  const { core, areas, achievement_pct, overflow } = projectMandalart(nodes, config);
+  return {
+    core: itemOf(core),
+    areas: areas.flatMap((area): OutlineArea<T>[] => {
+      const sub = itemOf(area.sub);
+      if (!sub) return [];
+      return [{ ...sub, actions: area.actions.flatMap((cell) => itemOf(cell) ?? []) }];
+    }),
+    achievement_pct,
+    overflow,
+  };
+}
+
+export function projectTaskList<T extends GoalLike>(
+  nodes: readonly T[],
+  config: TaskListViewConfig = {},
+): TaskListProjection<T> {
+  const projected = outline(nodes, config);
+  const actions = projected.areas.flatMap((area) => area.actions);
+  return {
+    ...projected,
+    total_actions: actions.length,
+    done_actions: actions.filter((action) => action.status === 'done').length,
+  };
+}
+
+/** `open_area_id` is a sub goal id; an unknown or missing one opens the first area. */
+export function projectMindmap<T extends GoalLike>(
+  nodes: readonly T[],
+  config: MindmapViewConfig = {},
+): MindmapProjection<T> {
+  const { core, areas, achievement_pct, overflow } = outline(nodes, config);
+  const openId = (areas.find((area) => area.goal.id === config.open_area_id) ?? areas[0])?.goal.id;
+  const branches = areas.map((area) => ({ ...area, open: area.goal.id === openId }));
+  return {
+    core,
+    areas: branches,
+    open_area: branches.find((area) => area.open) ?? null,
+    achievement_pct,
+    overflow,
+  };
+}

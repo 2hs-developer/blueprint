@@ -91,7 +91,7 @@ blueprint/ (Monorepo - pnpm / Turborepo)
 
 ### View 렌더링 파이프라인 (Goal Graph ↔ View 분리)
 - **정규 데이터**: `goal_nodes`·`goal_relations` (모든 View 공통).
-- **View 설정**: `board_views` (`view_type`: `mandalart` | `quarterly_roadmap` | `monthly_roadmap` | `okr` | `eisenhower` | `routine_table` | `mindmap`, `config` JSONB).
+- **View 설정**: `board_views` (`view_type`: `mandalart` | `task_list` | `quarterly_roadmap` | `monthly_roadmap` | `okr` | `eisenhower` | `routine_table` | `mindmap`, `config` JSONB).
 - **렌더러**: `ViewRenderer` 인터페이스(입력: Goal Graph + `board_views.config` → 출력: React 컴포넌트). Phase 1은 `mandalart` View #1만 구현하고, 다른 View는 같은 인터페이스로 등록한다.
 - **매핑 로직**: Goal Graph ↔ 만다라트 9×9·3×3 투영, View 전환 헬퍼는 `packages/core` 순수 함수로 두고 단위 테스트로 고정한다.
 - **쓰기 경로**: 모든 변경은 Goal Graph에 먼저 쓰고, `cells` 투영은 같은 트랜잭션에서 재계산한다(이중 진실 금지). 웹·앱은 Supabase에 직접 쓰므로 별도 서비스 계층이 없다. 따라서 쓰기는 **DB 함수(RPC) 하나**로 모으고 웹·앱·MCP 서버가 모두 그 함수를 호출한다. 클라이언트가 `goal_nodes`·`cells`를 따로따로 직접 수정하지 않는다.
@@ -114,7 +114,7 @@ blueprint/ (Monorepo - pnpm / Turborepo)
   - `id`, `user_id`, `board_id`, `source_goal_id`, `target_goal_id`, `relation_type` (`parent_child` | `depends_on` | `aligns_with` | `blocks` | `related_to`), `created_at`, `updated_at`
   - 계층은 `goal_nodes.parent_goal_id`를 기본으로 하고, 교차 관계(의존·정렬 등)는 `goal_relations`에 둔다. `parent_child` 관계는 무결성 확인·교차 View 조회용으로 병행할 수 있다.
 - `board_views` (View 설정 — 렌더링 렌즈)
-  - `id`, `board_id`, `user_id`, `view_type` (`mandalart` | `quarterly_roadmap` | `monthly_roadmap` | `okr` | `eisenhower` | `routine_table` | `mindmap`), `title`, `is_default`, `config` JSONB (View별 배치·좌표·그룹핑: 예 `mandalart`는 3×3 영역 배치, `eisenhower`는 사분면 배정), `created_at`, `updated_at`
+  - `id`, `board_id`, `user_id`, `view_type` (`mandalart` | `task_list` | `quarterly_roadmap` | `monthly_roadmap` | `okr` | `eisenhower` | `routine_table` | `mindmap`), `title`, `is_default`, `config` JSONB (View별 배치·좌표·그룹핑: 예 `mandalart`는 3×3 영역 배치, `eisenhower`는 사분면 배정), `created_at`, `updated_at`
   - Phase 1에서는 보드당 `view_type='mandalart'` 1개를 기본 생성한다. View 전환은 새 `board_views` 행을 추가·선택하는 것으로 충분하며 Goal Graph 데이터는 이동하지 않는다.
 - `boards` (계획 컨테이너 — 기존 유지)
   - `id`, `user_id`, `title`, `year`, `period_start`, `period_end`, `theme_color`, `is_archived`, `created_at`, `updated_at`

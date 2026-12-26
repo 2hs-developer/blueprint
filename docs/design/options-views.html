@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blueprint 비교 시안 — 여러 계획표를 어디서 볼까</title>
+<style>
+/* ---------- Page chrome (same as options.html) ---------- */
+*{box-sizing:border-box}
+:root{--z:1;--gap:40px}
+body{margin:0;background:#E9ECF1;color:#14161A;font:400 16px/1.6 "Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;word-break:keep-all}
+.doc{width:max-content;max-width:100%;margin:0 auto;padding:48px 24px 96px}
+.doc > h1{font-size:32px;line-height:1.3;margin:0 0 16px}
+.lead{margin:0;color:#4F5665;max-width:760px}
+.doc section{margin-top:96px}
+.doc h2{font-size:24px;line-height:1.35;margin:0 0 8px}
+.doc section > .lead{margin-bottom:32px}
+/* One column per option, one row per step. Only the phones shrink; the page text never does. */
+.cols{display:grid;grid-template-columns:repeat(3,calc(391px*var(--z)));grid-template-rows:repeat(4,auto);gap:24px var(--gap);margin-top:64px}
+.opt{display:grid;grid-row:span 4;grid-template-rows:subgrid}
+.opt-h{padding:0 8px}
+.opt-h h2{font-size:20px;line-height:1.4;margin:0}
+.opt-h h2 span{color:#1F48DB;margin-right:8px}
+.opt-h p{margin:8px 0 0;color:#4F5665;text-wrap:balance}
+figure{margin:0;display:flex;flex-direction:column;justify-content:flex-end}
+figcaption{font-size:14px;color:#4F5665;margin:0 0 8px 8px;text-wrap:balance}
+.box{background:#fff;border-radius:24px;padding:16px 32px;max-width:1253px}
+.box > div{display:grid;grid-template-columns:160px 1fr;gap:24px;padding:16px 0}
+.box > div + div{border-top:1px solid #E3E6EB}
+.box b{font-weight:400;color:#2B59FF}
+.box p{margin:0;max-width:760px}.box p + p{margin-top:8px}
+@media (max-width:1349px){:root{--z:.9;--gap:24px}}
+@media (max-width:1169px){:root{--z:.8}}
+@media (max-width:1049px){:root{--z:.7}}
+@media (max-width:934px){:root{--z:.62}}
+@media (max-width:839px){:root{--z:.46}}
+@media (max-width:640px){:root{--z:.82}.cols{grid-template-columns:auto;grid-template-rows:none;justify-content:center;gap:64px}.opt{grid-row:auto;grid-template-rows:none;gap:24px}.box{padding:8px 24px}.box > div{grid-template-columns:1fr;gap:8px}}
+
+/* ---------- Product UI: tokens and parts copied from options.html ---------- */
+.phone{--canvas:#F6F7F9;--surface:#FFFFFF;--surface-alt:#EEF0F4;--border:#E3E6EB;--text:#14161A;--muted:#5B6270;--accent:#2B59FF;--on-accent:#FFFFFF;--accent-soft:#E9EEFF;--accent-text:#1F48DB;--outline:#808999;--overlay:rgba(15,17,21,.45);--bezel:#14161A;zoom:var(--z);width:375px;height:812px;position:relative;overflow:hidden;border-radius:40px;margin:8px;background:var(--canvas);color:var(--text);box-shadow:0 0 0 8px var(--bezel);font-size:16px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
+.phone *{margin:0;padding:0}
+:where(.phone) button,:where(.phone) textarea{font:inherit;color:inherit;background:none;border:0;cursor:pointer;word-break:inherit;overflow-wrap:inherit}
+.phone :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.phone ul{list-style:none}
+.phone h1{font-size:24px;line-height:1.35;font-weight:700;text-wrap:balance}
+.phone h2,.phone h3{font-size:20px;line-height:1.4;font-weight:700}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column}
+.sb{height:48px;flex:none;display:flex;align-items:center}
+.phone .sb{padding:0 32px}
+.homebar{position:absolute;left:50%;bottom:8px;width:136px;height:4px;border-radius:2px;background:var(--text);opacity:.8;z-index:9;transform:translateX(-50%)}
+.i{width:24px;height:24px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.i.sm{width:16px;height:16px}
+.grow{flex:1}
+.nav{height:56px;flex:none;display:flex;align-items:center;justify-content:space-between}
+.phone .nav{padding:0 24px}
+.icon-btn{width:48px;height:48px;display:flex;align-items:center;flex:none}
+.icon-btn.end{justify-content:flex-end}
+.logo{width:32px;height:32px;border-radius:8px;background:#fff;display:block}
+.hero{flex:none}
+.phone .hero{padding:24px 24px 16px}
+.phone .hero p{margin-top:8px;color:var(--muted);text-wrap:balance}
+.cap{font-size:13px;color:var(--muted)}
+.bottom{flex:none}
+.phone .bottom{padding:16px 24px 40px}
+.btn{min-height:56px;width:100%;border-radius:16px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:500;background:var(--accent);color:var(--on-accent)}
+.btn.off{background:#E3E6EB;color:var(--muted);cursor:default}
+.ta{flex:none;display:block;width:327px;height:80px;border-radius:16px;background:var(--surface);border:1px solid #D3D8E1!important;resize:none}
+.phone .ta{margin:8px 24px 16px;padding:16px;cursor:text}
+.ta::placeholder{color:var(--muted);opacity:1}
+.chips{flex:none;display:flex;gap:8px}
+.phone .chips{padding:0 24px}
+.chip{min-height:48px;border-radius:999px;background:var(--surface-alt)}
+.phone .chip{padding:8px 16px}
+.view{flex:none;touch-action:pan-y}
+.phone .view{margin:0 24px}
+.phone .chips + .view{margin-top:24px}
+/* 9 tiles */
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{min-height:104px;border-radius:16px;background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.phone .tile{padding:8px}
+.tile.core{background:var(--accent-soft)}
+.tile.core .big{font-size:24px;font-weight:700;line-height:1.35}
+/* Lines to read */
+.list{overflow-y:auto;scrollbar-width:none}
+.phone .list section{margin-top:0}
+.phone .list section + section{margin-top:32px}
+.list h3{display:flex;align-items:baseline;gap:8px}
+.list h3 small{font-size:16px;font-weight:400;color:var(--muted)}
+.ro li{display:flex;gap:16px}
+.phone .ro li{margin-top:8px}
+.ro li::before{content:"";width:8px;height:8px;border-radius:50%;background:#A3ABBA;flex:none;margin-top:8px}
+/* Mind map: core goal -> 8 areas -> the 8 actions of the open area */
+.mind{position:relative}
+.mind svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#BCC5D8;stroke-width:2;stroke-linecap:round}
+.mind svg .hot{stroke:var(--accent)}
+.root{position:absolute;left:0;top:0;width:100%;height:40px;border-radius:16px;background:var(--accent-soft);display:flex;align-items:center;justify-content:center}
+.node{position:absolute;left:24px;width:88px;display:flex;align-items:center}
+.node span{width:100%;height:36px;border-radius:12px;background:var(--surface);display:flex;align-items:center;justify-content:center}
+.node[aria-pressed=true] span{background:var(--accent);color:var(--on-accent)}
+.leaf{line-height:1.35;position:absolute;left:144px;right:0;display:flex;align-items:center;justify-content:space-between;gap:8px}
+/* Sketches before a draft exists */
+.sk{background:#E6E9EF;transition:background .3s}
+.on .sk{background:#D9E2FF}
+.seed{background:var(--surface);border:1px dashed var(--outline);color:var(--muted);font-size:13px;border-radius:16px;display:flex;align-items:center;justify-content:center;text-align:center}
+.phone .seed{padding:8px}
+.on .seed{background:var(--accent);border:1px solid var(--accent);color:var(--on-accent);font-weight:500}
+.blank{height:256px}
+.blank .tile{min-height:80px}
+.blank .bar{position:absolute;border-radius:8px}
+.lines .seed,.mind .seed{height:56px}
+.lines b{display:block;width:96px;height:16px;border-radius:8px}
+.phone .lines b{margin-top:24px}
+.lines i{display:block;height:8px;border-radius:4px}
+.phone .lines i{margin-top:8px}
+/* A: quiet names under the sketch */
+.tabs{display:flex;justify-content:center;flex:none}
+.phone .tabs{margin-top:8px}
+.tabs button{min-height:48px;color:var(--muted)}
+.phone .tabs button{padding:0 16px}
+.tabs button[aria-pressed=true]{color:var(--accent)}
+/* B: small pictures of each format */
+.pick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;flex:none}
+.phone .pick{margin:0 24px}
+.pick button{height:72px;border-radius:16px;background:var(--surface);color:var(--muted);font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+.pick button[aria-pressed=true],.kinds button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-text);box-shadow:inset 0 0 0 2px var(--accent)}
+/* C: switch on the board */
+.sw{min-height:48px;display:flex;align-items:center;gap:8px}
+.card{border-radius:24px;background:var(--surface)}
+.phone .card{padding:24px}
+.phone .card .cap{margin-top:8px}
+.scrim{position:absolute;inset:0;background:var(--overlay);z-index:3}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:4;background:var(--surface);border-radius:24px 24px 0 0}
+.phone .sheet{padding:8px 24px 40px}
+.grab{display:block;width:40px;height:4px;border-radius:2px;background:var(--outline)}
+.phone .grab{margin:0 auto 8px}
+.sh-top{display:flex;align-items:center;justify-content:space-between;min-height:48px}
+.sheet > p{color:var(--muted)}
+.kinds{display:flex;flex-direction:column;gap:8px}
+.phone .kinds{margin-top:24px}
+.kinds button{min-height:80px;border-radius:16px;background:var(--canvas);display:flex;align-items:center;gap:16px;text-align:left}
+.phone .kinds button{padding:16px}
+.kinds .cap{display:block}
+.kinds [aria-pressed=true] .cap{color:var(--accent-text)}
+.kinds button > span{flex:1}
+</style>
+</head>
+<body>
+<div class="doc">
+  <h1>여러 계획표를 어디서 보여 줄까요?</h1>
+  <p class="lead">같은 목표를 9칸 표, 할 일 목록, 마인드맵 세 가지로 볼 수 있어요. 세 안은 언제 고르는지가 달라요. 위에서 아래로 진행돼요. 표 이름을 누르면 직접 바꿔 볼 수 있어요.</p>
+  <div class="cols" id="app"></div>
+
+  <section>
+    <h2>추천: B 초안을 보고 고르기</h2>
+    <p class="lead">취향 기준(taste.md)의 순서대로 따져 봤어요.</p>
+    <div class="box">
+      <div><b>B를 고른 이유</b><div><p>내 목표가 들어간 진짜 결과를 세 가지로 보고 골라요. 결과를 먼저 보여 주는 T-5에 가장 잘 맞아요.</p><p>입력 화면은 고르신 2-C 그대로라 더 복잡해지지 않아요(T-7). 어기는 규칙은 찾지 못했어요.</p></div></div>
+      <div><b>A가 밀린 이유</b><div><p>아직 목표가 없어서 회색 그림만 보고 골라야 해요. T-5에 덜 맞아요.</p><p>입력창, 예시, 그림, 표 이름이 한 화면에 모여 셋 중 가장 빽빽해요(T-7).</p></div></div>
+      <div><b>C가 밀린 이유</b><div><p>가장 빨리 시작하지만, 버튼을 눌러야 다른 표를 볼 수 있어요. T-5에 덜 맞아요.</p></div></div>
+      <div><b>근거가 약한 곳</b><div><p>처음에는 “여기서”, 곧 입력 화면에서 보고 싶다고 하셨어요. 그 말에는 A가 더 가까워요.</p><p>직접 만지는 조작(T-3)으로는 A와 B를 가를 수 없어요. 둘 다 옆으로 밀 수 있어요.</p><p>B는 시작 전에 고를 것이 하나 늘어요. 고르지 않고 바로 시작하면 9칸 표로 열려요.</p></div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>이 세 가지 표를 고른 이유</h2>
+    <p class="lead">날짜나 반복 규칙이 없는 첫 초안에서도 빈 곳 없이 보이는 표만 골랐어요. 로드맵, 습관표, 급한 일 표는 첫 초안에서 거의 비어서 뺐어요.</p>
+    <div class="box">
+      <div><b>9칸 표</b><p>어느 영역이 앞서고 뒤처졌는지 한눈에 볼 때 좋아요. 이미 쓰고 있는 기본 표예요.</p></div>
+      <div><b>할 일 목록</b><p>할 일을 빠짐없이 읽고 확인할 때 좋아요. 영역을 하나씩 열지 않아도 64개가 모두 이어져 보여요.</p></div>
+      <div><b>마인드맵</b><p>할 일이 어떤 목표에서 나왔는지 따라가 볼 때 좋아요. 셋 중에서는 확인과 실행에 주는 도움이 가장 작아서, 두 가지만 한다면 이것을 빼면 돼요.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>만들려면 필요한 것</h2>
+    <p class="lead">목표를 저장하는 방식은 세 안 모두 바꾸지 않아요. 표는 같은 목표를 다르게 그리는 것뿐이에요.</p>
+    <div class="box">
+      <div><b>세 안 모두</b><div><p>화면: 할 일 목록과 마인드맵을 웹과 앱에 새로 만들어야 해요. 지금은 9칸 표만 있어요.</p><p>서버: 표 종류를 적어 둘 자리는 이미 있어요. 다만 지금은 새 계획이 항상 9칸 표로 만들어져요.</p></div></div>
+      <div><b>A</b><div><p>화면: 목표가 없을 때 보여 줄 그림 세 개와, 밀어서 넘기는 동작이 필요해요.</p><p>서버: 계획을 만들 때 고른 표를 함께 저장하도록 고쳐요.</p></div></div>
+      <div><b>B</b><div><p>화면: 초안 확인 화면이 세 가지 표를 모두 그리고, 고르는 줄이 하나 생겨요.</p><p>서버: A와 같아요. 초안은 한 번만 만들어서 AI 사용량이 늘지 않아요.</p></div></div>
+      <div><b>C</b><div><p>화면: 보드 위쪽에 표를 바꾸는 버튼과 고르는 창이 필요해요.</p><p>서버: 쓰던 표를 다른 표로 한 번에 바꾸는 기능을 더해요. A나 B를 골라도 나중에 표를 바꾸려면 필요해요.</p></div></div>
+    </div>
+  </section>
+</div>
+
+<script>
+/* One example draft in exactly the shape the AI returns today: core goal, 8 areas, 8 actions each. Numbers are used on the board only. */
+const TEXT = '올해는 건강 챙기면서 이직하기';
+const CORE = '건강하게 이직하는 2027';
+const AREAS = [
+  ['운동', ['주 3회 30분 달리기', '계단으로 출근하기', '주말 아침 등산 가기', '자기 전 스트레칭하기', '10km 대회 완주하기', '근력 운동 주 2회', '점심 뒤 10분 걷기', '운동 기록 남기기'], [60, 100, 30, 40, 0, 50, 100, 20]],
+  ['식사', ['아침 꼭 챙겨 먹기', '물 하루 1.5L 마시기', '야식 주 1회로 줄이기', '점심 샐러드 주 2회', '커피 하루 1잔만', '도시락 주 2회 싸기', '배달 월 4회 이하로', '채소 매끼 먹기'], [50, 40, 20, 100, 60, 0, 30, 20]],
+  ['수면', ['밤 12시 전에 자기', '아침 7시에 일어나기', '자기 전 휴대폰 끄기', '낮잠 20분만 자기', '오후 커피 끊기', '침실 조명 바꾸기', '주말도 제때 일어나기', '잠든 시간 적어 두기'], [40, 50, 10, 0, 60, 100, 20, 0]],
+  ['건강 관리', ['건강검진 예약하기', '치과 검진 두 번 받기', '영양제 챙겨 먹기', '거북목 교정 운동', '독감 예방 접종하기', '체지방률 재어 보기', '안경 도수 맞추기', '상비약 채워 두기'], [100, 50, 70, 20, 0, 30, 0, 10]],
+  ['이력서', ['경력 한 줄로 정리', '성과를 숫자로 쓰기', '이력서 새로 쓰기', '자기소개서 쓰기', '동료에게 검토받기', '영문 이력서 만들기', '회사별로 고쳐 쓰기', '두 달마다 고치기'], [100, 60, 50, 20, 0, 0, 10, 40]],
+  ['경력 정리', ['대표 작업 3개 고르기', '작업 과정 글로 쓰기', '소개 사이트 만들기', '작업 사진 정리하기', '배운 점 적어 두기', '추천서 2통 부탁하기', '자격증 1개 따기', '업무 발표 한 번 하기'], [100, 40, 30, 60, 50, 0, 0, 0]],
+  ['면접', ['자주 묻는 질문 정리', '1분 자기소개 외우기', '모의 면접 5번 하기', '답변 녹음해 듣기', '회사별 질문 준비', '면접 옷 준비하기', '역질문 5개 만들기', '면접 기록 남기기'], [40, 60, 20, 0, 0, 100, 0, 0]],
+  ['회사 찾기', ['가고 싶은 10곳 적기', '채용 알림 켜 두기', '현직자 3명 만나기', '연봉 기준 정하기', '매주 공고 살펴보기', '다섯 곳에 지원하기', '회사 후기 읽기', '이직 시기 정하기'], [100, 50, 0, 50, 40, 0, 30, 20]],
+];
+const F = { nine: ['9칸 표', '영역 8개를 한눈에 봐요'], list: ['할 일 목록', '할 일을 쭉 읽어요'], mind: ['마인드맵', '목표에서 할 일로 이어 봐요'] };
+const ORDER = Object.keys(F), SLOTS = [0, 1, 2, 3, -1, 4, 5, 6, 7];
+const avg = a => a.reduce((s, x) => s + x, 0) / a.length;
+const PCT = AREAS.map(a => Math.floor(avg(a[2]) + .5)), TOTAL = Math.floor(avg(AREAS.map(a => avg(a[2]))) + .5);
+const DONE = AREAS.reduce((s, a) => s + a[2].filter(p => p === 100).length, 0);
+
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const ic = (d, c) => `<svg class="i ${c || ''}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const I = { left: ic('<path d="M15 5l-7 7 7 7"/>'), down: ic('<path d="M6 9l6 6 6-6"/>', 'sm'), close: ic('<path d="M6 6l12 12M18 6L6 18"/>'), check: ic('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+  dots: ic('<circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="19" cy="12" r="1" fill="currentColor"/>'),
+  gear: ic('<circle cx="12" cy="12" r="3"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.5-2-3.4-2.3 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.5 2.6A7.6 7.6 0 0 0 6.9 6.6l-2.3-1-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3l-2 1.5 2 3.4 2.3-1a7.6 7.6 0 0 0 2.6 1.5l.5 2.6h4l.5-2.6a7.6 7.6 0 0 0 2.6-1.5l2.3 1 2-3.4z"/>'),
+  nine: ic([3, 10, 17].map(y => [3, 10, 17].map(x => `<rect x="${x}" y="${y}" width="4" height="4" rx="1" fill="currentColor" stroke="none"/>`).join('')).join('')),
+  list: ic('<path d="M4 6h.01M4 12h.01M4 18h.01M9 6h11M9 12h11M9 18h11"/>'),
+  mind: ic('<circle cx="5" cy="12" r="2"/><path d="M7 12h11M8 12c4 0 3-7 7-7h3M8 12c4 0 3 7 7 7h3"/>') };
+const LOGO = `<svg class="logo" viewBox="0 0 32 32" role="img" aria-label="Blueprint"><rect x="4.5" y="12" width="6" height="9" rx="1.6" fill="#14161A"/><rect x="7.5" y="9" width="7" height="15" rx="1.8" fill="#2B59FF"/><path d="M11 5h8.5a6 6 0 0 1 0 12H11z" fill="#14161A"/><path d="M11 15h9.5a6 6 0 0 1 0 12H11z" fill="#2B59FF"/><path d="M15.5 9.5v13M11 16h14" stroke="#2B59FF" stroke-width=".7" opacity=".7"/><path d="M15.5 10.2l1.3 4.5 4.5 1.3-4.5 1.3-1.3 4.5-1.3-4.5L9.7 16l4.5-1.3z" fill="#fff"/></svg>`;
+const SB = '<div class="sb" aria-hidden="true">9:41</div>', HB = '<span class="homebar" aria-hidden="true"></span>', GROW = '<div class="grow"></div>';
+const back = `<button type="button" class="icon-btn" aria-label="뒤로">${I.left}</button>`;
+const hero = (h, p) => `<div class="hero"><h1>${h}</h1>${p ? `<p>${p}</p>` : ''}</div>`;
+const cta = (t, off) => `<div class="bottom"><button type="button" class="btn ${off ? 'off' : ''}" aria-disabled="${!!off}">${t}</button></div>`;
+
+/* ---------- The three formats. mode: blank (no goals yet) | draft (titles only) | board (with progress) ---------- */
+const N8 = [0, 1, 2, 3, 4, 5, 6, 7];
+function wires(top, row, open, gapY) { /* trunk from the core goal, then branches from the open area */
+  const y = i => top + row * i + row / 2, oy = y(open);
+  return `<svg aria-hidden="true">${N8.map(i => `<path d="M8 ${gapY}V${y(i) - 8}q0 8 8 8h8"/>`).join('')}${N8.map(i => { const d = Math.sign(i - open) * 8; return `<path class="hot" d="M112 ${oy}${d ? `H124V${y(i) - d}q0 ${d} 8 ${d}h4` : 'H136'}"/>`; }).join('')}</svg>`;
+}
+const seed = t => t ? esc(t) : '내 계획';
+const VIEW = {
+  nine: (m, s) => m === 'blank' ? `<div class="grid blank">${SLOTS.map(k => k < 0 ? `<div class="seed">${seed(s.shown)}</div>` : '<div class="tile sk"></div>').join('')}</div>`
+    : `<div class="grid">${SLOTS.map(k => k < 0 ? `<div class="tile core">${m === 'board' ? `<span class="big">${TOTAL}%</span>` : '핵심 목표'}</div>` : `<button type="button" class="tile" data-area="${k}"><span>${AREAS[k][0]}</span>${m === 'board' ? `<span class="cap">${PCT[k]}%</span>` : ''}</button>`).join('')}</div>`,
+  list: (m, s) => m === 'blank' ? `<div class="lines blank"><div class="seed">${seed(s.shown)}</div>${[[240, 200, 264], [216, 256, 184]].map(g => `<b class="sk"></b>${g.map(w => `<i class="sk" style="width:${w}px"></i>`).join('')}`).join('')}</div>`
+    : `<div class="list" tabindex="0" role="region" aria-label="할 일 목록" style="height:376px">${AREAS.map((a, i) => `<section><h3>${a[0]}${m === 'board' ? `<small>${PCT[i]}%</small>` : ''}</h3><ul class="ro">${a[1].map(x => `<li><span>${x}</span></li>`).join('')}</ul></section>`).join('')}</div>`,
+  mind: (m, s) => { const o = s.a || 0;
+    if (m === 'blank') return `<div class="mind blank">${wires(64, 24, 0, 56)}<div class="seed">${seed(s.shown)}</div>${N8.map(i => `<div class="bar sk" style="left:24px;width:88px;height:16px;top:${68 + 24 * i}px"></div><div class="bar sk" style="left:144px;width:${[152, 120, 168, 136, 160, 112, 144, 128][i]}px;height:8px;top:${72 + 24 * i}px"></div>`).join('')}</div>`;
+    const row = m === 'board' ? 48 : 44; /* two lines of a long title fit one row */
+    return `<div class="mind" style="height:${48 + row * 8}px">${wires(48, row, o, 40)}<div class="root">핵심 목표</div>${N8.map(i => { const y = `top:${48 + row * i}px;height:${row}px`, p = AREAS[o][2][i];
+      return `<button type="button" class="node" data-branch="${i}" aria-pressed="${i === o}" style="${y}"><span>${AREAS[i][0]}</span></button><div class="leaf" style="${y}"><span>${AREAS[o][1][i]}</span>${m === 'board' ? `<span class="cap">${p}%</span>` : ''}</div>`; }).join('')}</div>`; },
+};
+const areaSheet = i => `<div class="scrim"></div><div class="sheet" role="dialog" aria-label="${AREAS[i][0]}"><span class="grab"></span><div class="sh-top"><h2>${AREAS[i][0]}</h2><button type="button" class="icon-btn end" data-close aria-label="닫기">${I.close}</button></div><ul class="ro">${AREAS[i][1].map(x => `<li><span>${x}</span></li>`).join('')}</ul></div>`;
+const kindSheet = s => `<div class="scrim"></div><div class="sheet" role="dialog" aria-label="보는 모양 바꾸기"><span class="grab"></span><div class="sh-top"><h2>어떤 모양으로 볼까요?</h2><button type="button" class="icon-btn end" data-close aria-label="닫기">${I.close}</button></div><p>목표와 진행률은 그대로예요.</p><div class="kinds">${ORDER.map(k => `<button type="button" data-f="${k}" aria-pressed="${k === s.f}">${I[k]}<span>${F[k][0]}<span class="cap">${F[k][1]}</span></span>${k === s.f ? I.check : ''}</button>`).join('')}</div></div>`;
+
+/* ---------- Screens ---------- */
+const long = s => s.t.trim().length >= 10;
+const S = {
+  input: s => `<header class="nav">${LOGO}<button type="button" class="icon-btn end" aria-label="설정">${I.gear}</button></header>${hero('어떤 계획을 세우고 싶으세요?', s.multi ? '표를 바꿔도 적은 내용은 그대로예요.' : '한두 줄만 적으면 9칸 계획이 돼요.')}<textarea class="ta" aria-label="계획" placeholder="적거나 예시를 골라 보세요">${esc(s.t)}</textarea><div class="chips"><button type="button" class="chip" data-eg="건강 챙기면서 이직 준비하기">건강과 이직</button><button type="button" class="chip" data-eg="자격증 따고 운동 습관 만들기">자격증과 운동</button></div><div class="view" data-swipe>${VIEW[s.f]('blank', s)}</div>${s.multi ? `<div class="tabs">${ORDER.map(k => `<button type="button" data-f="${k}" aria-pressed="${k === s.f}">${F[k][0]}</button>`).join('')}</div>` : ''}${GROW}${cta('초안 만들기', !long(s))}`,
+  made: s => `<header class="nav">${back}</header>${hero(CORE, s.note)}<div class="view">${VIEW[s.f]('draft', s)}</div>${GROW}${cta('이걸로 시작하기')}`,
+  choose: s => `<header class="nav">${back}</header>${hero(CORE, '어떤 모양을 골라도 목표는 같아요.')}<div class="view" data-swipe>${VIEW[s.f]('draft', s)}</div>${GROW}<div class="pick">${ORDER.map(k => `<button type="button" data-f="${k}" aria-pressed="${k === s.f}">${I[k]}<span>${F[k][0]}</span></button>`).join('')}</div>${cta('이걸로 시작하기')}`,
+  board: s => `<header class="nav">${back}<button type="button" class="sw" data-open aria-label="보는 모양 바꾸기, 지금 ${F[s.f][0]}"><span>${F[s.f][0]}</span>${I.down}</button><button type="button" class="icon-btn end" aria-label="보드 메뉴">${I.dots}</button></header>${hero(CORE)}${GROW}<div class="view">${VIEW[s.f]('board', s)}</div>${GROW}<div class="bottom"><div class="card"><p>지금까지 ${DONE}개를 끝냈어요</p><p class="cap">${64 - DONE}개 남았어요</p></div></div>`,
+};
+const P = [
+  { id: 'A', name: '적으면서 고르기', cap: '입력 화면의 미리보기를 옆으로 밀어, 초안을 만들기 전에 표 모양부터 골라요.', frames: [
+    ['1. 적기 전, 9칸 표', { k: 'input', multi: 1, f: 'nine', t: '' }],
+    ['2. 적고 나서 마인드맵으로 넘긴 모습', { k: 'input', multi: 1, f: 'mind', t: TEXT, drives: 1 }],
+    ['3. 고른 모양으로 나온 초안', { k: 'made', f: 'mind', note: '목표는 어떤 표에서나 같아요.' }]] },
+  { id: 'B', name: '초안을 보고 고르기', cap: '입력은 그대로 두고, 다음 화면에서 내 목표를 세 가지 모양으로 보고 골라요.', frames: [
+    ['1. 입력 화면, 고르신 2-C 그대로', { k: 'input', f: 'nine', t: TEXT }],
+    ['2. 초안을 9칸 표로 본 모습', { k: 'choose', f: 'nine' }],
+    ['3. 같은 초안을 목록으로 본 모습', { k: 'choose', f: 'list' }]] },
+  { id: 'C', name: '바로 시작하고 바꾸기', cap: '묻지 않고 9칸 표로 시작해요. 쓰다가 보드 위의 표 이름을 눌러 바꿔요.', frames: [
+    ['1. 고르지 않고 바로 시작', { k: 'made', f: 'nine', note: '모양은 시작한 뒤에도 바꿀 수 있어요.' }],
+    ['2. 쓰다가 모양 바꾸기', { k: 'board', f: 'nine', open: 1 }],
+    ['3. 마인드맵으로 바꾼 보드', { k: 'board', f: 'mind' }]] },
+];
+const ST = [];
+document.getElementById('app').innerHTML = P.map(o => `<article class="opt"><div class="opt-h"><h2><span>${o.id}</span>${o.name}</h2><p>${o.cap}</p></div>${o.frames.map(([c, s]) => `<figure><figcaption>${c}</figcaption><div class="phone" data-i="${ST.push(s) - 1}"></div></figure>`).join('')}</article>`).join('');
+const el = i => document.querySelector(`[data-i="${i}"]`);
+function draw(i) {
+  const s = ST[i], ph = el(i), over = s.area !== undefined || s.open;
+  s.shown = s.k === 'input' && long(s) ? s.t : '';
+  ph.classList.toggle('on', !!s.shown);
+  ph.innerHTML = `<div class="screen" ${over ? 'inert' : ''}>${SB}${S[s.k](s)}</div>${s.area !== undefined ? areaSheet(s.area) : s.open ? kindSheet(s) : ''}${HB}`;
+  /* The seed never truncates: text that does not fit keeps the plain name */
+  const v = ph.querySelector('.seed'); if (v && v.scrollHeight > v.clientHeight + 1) v.textContent = '내 계획';
+}
+ST.forEach((_, i) => draw(i));
+
+/* ---------- Interactions: the goals never change, only s.f does ---------- */
+function setF(i, f) { const s = ST[i]; s.f = f; s.open = 0; draw(i); if (s.drives) { ST[i + 1].f = f; draw(i + 1); } }
+const focusOn = (i, q) => { const n = el(i).querySelector(q); if (n) n.focus({ preventScroll: true }); };
+document.addEventListener('click', e => {
+  const b = e.target.closest('.phone button'); if (!b) return;
+  const i = +b.closest('.phone').dataset.i, s = ST[i], d = b.dataset;
+  if (d.f) { setF(i, d.f); focusOn(i, `[data-f="${d.f}"],[data-open]`); }
+  else if (d.branch) { s.a = +d.branch; draw(i); focusOn(i, `[data-branch="${d.branch}"]`); }
+  else if (d.eg) { s.t = d.eg; draw(i); }
+  else if ('open' in d) { s.open = 1; draw(i); focusOn(i, '[data-close]'); }
+  else if ('close' in d) { s.open = 0; delete s.area; draw(i); }
+  else if (d.area && s.k !== 'board') { s.area = +d.area; draw(i); focusOn(i, '[data-close]'); }
+});
+document.addEventListener('input', e => { const ph = e.target.closest('.phone'); if (!ph || e.isComposing) return; const i = +ph.dataset.i, at = e.target.selectionStart; ST[i].t = e.target.value; draw(i); const n = ph.querySelector('.ta'); n.focus({ preventScroll: true }); n.setSelectionRange(at, at); });
+document.addEventListener('compositionend', e => { const ph = e.target.closest('.phone'); if (!ph) return; const v = e.target.value, i = +ph.dataset.i; setTimeout(() => { if (ST[i].t !== v) { ST[i].t = v; draw(i); const n = ph.querySelector('.ta'); n.focus({ preventScroll: true }); n.setSelectionRange(v.length, v.length); } }); });
+let from = null;
+document.addEventListener('pointerdown', e => { const v = e.target.closest('[data-swipe]'); from = v ? { x: e.clientX, i: +v.closest('.phone').dataset.i } : null; });
+document.addEventListener('pointerup', e => { if (!from) return; const dx = e.clientX - from.x, s = ST[from.i], n = ORDER.indexOf(s.f) + (dx < 0 ? 1 : -1);
+  if (Math.abs(dx) > 32 && (s.multi || s.k === 'choose') && ORDER[n]) setF(from.i, ORDER[n]); from = null; });
+</script>
+</body>
+</html>
