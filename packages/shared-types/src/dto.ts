@@ -161,3 +161,22 @@ export const GenerateBoardDraftResultSchema = z.union([
   z.object({ draft: z.null(), reason: DraftFallbackReasonSchema }),
 ]);
 export type GenerateBoardDraftResult = z.infer<typeof GenerateBoardDraftResultSchema>;
+
+// ---------------------------------------------------------------------------
+// Account deletion (issue #12, REQ-33)
+// ---------------------------------------------------------------------------
+
+/** The value the client must send so an account is never deleted by accident. */
+export const DELETE_ACCOUNT_CONFIRMATION = 'delete-my-account';
+
+export const DeleteAccountInputSchema = z.object({
+  confirm: z.literal(DELETE_ACCOUNT_CONFIRMATION),
+});
+export type DeleteAccountInput = z.infer<typeof DeleteAccountInputSchema>;
+
+/** Result of the `delete-account` function: rows removed, by table. */
+export const DeleteAccountResultSchema = z.object({
+  deleted: z.literal(true),
+  counts: z.record(z.string(), z.number().int().nonnegative()),
+});
+export type DeleteAccountResult = z.infer<typeof DeleteAccountResultSchema>;
