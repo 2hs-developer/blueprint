@@ -31,7 +31,7 @@
  *    — not a chosen weekday, outside its period, or this week's count already
  *    reached — it is not in the list. Its reason is `habit_due` and it ranks
  *    with the `due_soon` group as "due today" (key 0), so by board position
- *    among goals due today. The caps of rule 4 apply to it like to any pick.
+ *    among goals due today. The caps of rules 4 and 4h apply to it.
  *
  * 2. Reason and order. Each candidate gets the first reason that applies; the
  *    list is ordered by reason, then by the key given, then by board position
@@ -61,10 +61,22 @@
  *    and 4 are relaxed, the area cap first, only to fill an otherwise short
  *    list.
  *
- * 5. A 0% goal can always surface. When the list is full, holds no
+ * 4h. Habits do not take every place. Of the `limit` places, some are kept
+ *    for goals that are not habits: 1 of up to four, 2 of five, two fifths
+ *    (rounded down) of any number (`placesForGoals`), but never more than
+ *    there are such goals, so no place stays empty. Overdue and due-soon goals
+ *    count as such goals and get these places first; the order of rule 2 does
+ *    not change. A habit checked
+ *    today keeps its own place, so it can be undone, and never one of these;
+ *    like everything here they are given out by the state at the start of the
+ *    day, to goals not done by then, so a check moves nothing.
+ *
+ * 5. A 0% goal can surface. When the list is full, holds no
  *    not-started goal and one exists, the lowest ranked pick that is not a
  *    deadline pick (a, b) gives its place to the first not-started goal
- *    (preferring an area with fewer than 2 picks).
+ *    (preferring an area with fewer than 2 picks). Not when the list holds
+ *    habits and that pick is the only one of its kind: then a goal in progress
+ *    would vanish from the list the day after it was started.
  *
  * 6. Brand-new board. When every action goal is 0% and not started, none has
  *    a target date, none is a habit and none has ever had a progress change
@@ -288,7 +300,12 @@ function compareRank<T>(a: Candidate<T>, b: Candidate<T>): number {
   return a.boardIndex - b.boardIndex;
 }
 
-/** Greedy selection in rank order under the area and overdue caps (rules 3 and 4). */
+/** How many of `limit` places are kept for goals that are not habits (rule 4h). */
+export function placesForGoals(limit: number): number {
+  return Math.max(1, Math.floor((limit * 2) / 5));
+}
+
+/** Greedy selection in rank order under the caps of rules 3, 4 and 4h. */
 function select<T>(
   ranked: readonly Candidate<T>[],
   limit: number,
@@ -297,6 +314,9 @@ function select<T>(
   const taken = new Set<Candidate<T>>();
   const perArea = new Map<string, number>();
   let overdue = 0;
+  let habits = 0;
+  const goalCount = ranked.filter((item) => !item.habit).length;
+  const habitCap = limit - Math.min(placesForGoals(limit), goalCount);
   const passes: [respectArea: boolean, respectOverdue: boolean][] = [
     [true, true],
     [false, true],
@@ -306,6 +326,8 @@ function select<T>(
     for (const candidate of ranked) {
       if (taken.size >= limit) break;
       if (taken.has(candidate)) continue;
+      // Never relaxed: there are enough other goals for the places it leaves.
+      if (candidate.habit && habits >= habitCap) continue;
       const inArea = perArea.get(candidate.areaKey) ?? 0;
       if (respectArea && inArea >= areaCap) continue;
       if (respectOverdue && candidate.reason === 'overdue' && overdue >= MAX_OVERDUE_PICKS) {
@@ -314,6 +336,7 @@ function select<T>(
       taken.add(candidate);
       perArea.set(candidate.areaKey, inArea + 1);
       if (candidate.reason === 'overdue') overdue += 1;
+      if (candidate.habit) habits += 1;
     }
   }
 
@@ -323,7 +346,8 @@ function select<T>(
       (item) => !item.started && item.tier > TIER.due_soon && !taken.has(item),
     );
     const picked = ranked.filter((item) => taken.has(item));
-    const leaving = picked.reverse().find((item) => item.tier > TIER.due_soon);
+    const ordinary = picked.filter((item) => item.tier > TIER.due_soon);
+    const leaving = habits > 0 && ordinary.length < 2 ? undefined : ordinary.at(-1);
     if (waiting.length > 0 && leaving) {
       taken.delete(leaving);
       perArea.set(leaving.areaKey, (perArea.get(leaving.areaKey) ?? 1) - 1);
