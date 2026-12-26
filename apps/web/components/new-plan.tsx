@@ -49,13 +49,10 @@ export function NewPlan({ apis, nav }: { apis: PlanApis; nav?: ReactNode }) {
     router.replace(state.drafted ? `/?board=${state.boardId}` : `/b/${state.boardId}`);
   }, [state, router]);
 
+  /** Shown above the button: a toast would lie on the button to press again. */
   const createError = 'createError' in state ? state.createError : null;
   /** The board is made: only saving the text again is offered, never another plan. */
   const textNotSaved = 'textNotSaved' in state && state.textNotSaved === true;
-  useEffect(() => {
-    // That message stays on the screen; the others are told once.
-    if (createError && !textNotSaved) show(createError);
-  }, [createError, textNotSaved, state, show]);
 
   function start() {
     if (blocker) {
@@ -126,12 +123,16 @@ export function NewPlan({ apis, nav }: { apis: PlanApis; nav?: ReactNode }) {
     return (
       <main className="screen is-plain">
         {back}
-        <Message
-          title={limited ? COPY.newPlan.limited : COPY.newPlan.failed}
-          help={limited ? COPY.newPlan.limitedHelp : COPY.newPlan.failedHelp}
-        />
+        {textNotSaved && createError ? (
+          <Message title={createError} />
+        ) : (
+          <Message
+            title={limited ? COPY.newPlan.limited : COPY.newPlan.failed}
+            help={limited ? COPY.newPlan.limitedHelp : COPY.newPlan.failedHelp}
+          />
+        )}
         <div className="bottom">
-          {textNotSaved && createError ? <ErrorBanner message={createError} /> : null}
+          {createError && !textNotSaved ? <ErrorBanner message={createError} /> : null}
           {limited || textNotSaved ? null : (
             <Button disabled={state.creating} onClick={start}>
               {COPY.newPlan.again}
@@ -142,7 +143,11 @@ export function NewPlan({ apis, nav }: { apis: PlanApis; nav?: ReactNode }) {
             busy={state.creating}
             onClick={flow.startBlank}
           >
-            {limited ? COPY.newPlan.fillMyselfOnly : COPY.newPlan.fillMyself}
+            {textNotSaved
+              ? COPY.common.retry
+              : limited
+                ? COPY.newPlan.fillMyselfOnly
+                : COPY.newPlan.fillMyself}
           </Button>
         </div>
         {toast}
@@ -164,7 +169,7 @@ export function NewPlan({ apis, nav }: { apis: PlanApis; nav?: ReactNode }) {
         </div>
         <PlanPreview draft={state.plan} format={state.format} onChoose={choose} />
         <div className="bottom is-sticky">
-          {textNotSaved && createError ? <ErrorBanner message={createError} /> : null}
+          {createError ? <ErrorBanner message={createError} /> : null}
           <FormatPicker value={state.format} disabled={state.creating} onChoose={choose} />
           <Button busy={state.creating} onClick={flow.accept}>
             {COPY.newPlan.accept}

@@ -1349,7 +1349,7 @@ dialog.sheet::backdrop {
 
 /* Mind map: areas and actions share rows; each row draws its own lines. ----- */
 .mind {
-  --node: 88px;
+  --node: 92px;
   --row: 44px;
   display: grid;
   grid-template-columns: 24px var(--node) 32px minmax(0, 1fr);
@@ -1419,7 +1419,7 @@ dialog.sheet::backdrop {
   justify-content: center;
   width: 100%;
   min-height: 36px;
-  padding: 4px;
+  padding: 4px 3px;
   border-radius: 12px;
   background: var(--bp-surface);
   text-align: center;
@@ -1459,6 +1459,7 @@ dialog.sheet::backdrop {
   content: '';
   position: absolute;
   left: 7px;
+  box-sizing: border-box;
   border: 0 solid var(--bp-bullet);
 }
 
