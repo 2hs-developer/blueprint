@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createLatestLoad } from '../lib/latest-load';
+import { createLatestLoad } from '../src/latest-load.js';
 
 const flush = () => new Promise<void>((done) => setTimeout(done));
 

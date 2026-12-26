@@ -1,8 +1,14 @@
 'use client';
 
-import { deviceClock, type TodayApi } from '@blueprint/client';
+import {
+  deviceClock,
+  goalSaves,
+  toggleGoal,
+  type Completable,
+  type SavesPage,
+  type TodayApi,
+} from '@blueprint/client';
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
-import { goalSaves, toggleGoal, type Completable, type SavesPage } from '../lib/goal-saves';
 
 export type { Completable };
 

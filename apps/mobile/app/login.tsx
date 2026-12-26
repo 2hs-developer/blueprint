@@ -1,23 +1,12 @@
-import { isValidEmail, toAppError } from '@blueprint/client';
+import { isValidEmail, spacing, toAppError } from '@blueprint/client';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { View, type TextInput } from 'react-native';
 import { useAccount } from '../src/account';
 import { safeNextPath } from '../src/guard';
 import { webLink } from '../src/lib/supabase';
-import {
-  AppButton,
-  Brand,
-  ErrorBanner,
-  Field,
-  InfoBanner,
-  LinkText,
-  LoadingScreen,
-  Screen,
-  SetupNeeded,
-  T,
-  layout,
-} from '../src/ui';
+import { LoadingScreen, OfflineBanner, Screen, SetupNeeded } from '../src/screen';
+import { AppButton, Brand, ErrorBanner, Field, InfoBanner, LinkText, T, layout } from '../src/ui';
 
 /** S-07L: one screen — brand line, email and password, one primary button. */
 export default function LoginScreen() {
@@ -27,6 +16,7 @@ export default function LoginScreen() {
   const next = safeNextPath(params.next);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const passwordField = useRef<ComponentRef<typeof TextInput>>(null);
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +25,10 @@ export default function LoginScreen() {
   );
 
   useEffect(() => {
-    if (status === 'signed_in') router.replace(next);
+    if (status !== 'signed_in') return;
+    // The home is already below: go back to it instead of opening it twice.
+    if (next === '/') router.dismissTo('/');
+    else router.replace(next);
   }, [status, next, router]);
 
   if (status === 'unconfigured') return <SetupNeeded />;
@@ -77,14 +70,14 @@ export default function LoginScreen() {
   }
 
   return (
-    <Screen>
-      <Brand />
-      <View style={[layout.gapSm, { marginTop: 24 }]}>
-        <T size="hero" accessibilityRole="header">
+    <Screen gap={spacing.lg} nav={<Brand />}>
+      <View style={layout.gapMd}>
+        <T size="title" accessibilityRole="header">
           생각을 구조로,{'\n'}목표를 실행으로
         </T>
         <T tone="muted">Blueprint와 함께 이어가는 계획</T>
       </View>
+      <OfflineBanner />
       {notice ? <InfoBanner message={notice} /> : null}
 
       <View style={layout.gapMd}>
@@ -101,8 +94,11 @@ export default function LoginScreen() {
           autoComplete="email"
           textContentType="emailAddress"
           returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => passwordField.current?.focus()}
         />
         <Field
+          ref={passwordField}
           label="비밀번호"
           value={password}
           onChangeText={setPassword}
@@ -115,27 +111,31 @@ export default function LoginScreen() {
         />
         {error ? <ErrorBanner message={error} /> : null}
         <AppButton label="로그인" busy={busy} disabled={!ready} onPress={() => void submit()} />
-        {!ready ? <T size="caption">이메일과 비밀번호를 입력하면 로그인할 수 있어요.</T> : null}
+        {!ready ? (
+          <T size="caption" tone="muted">
+            이메일과 비밀번호를 입력하면 로그인할 수 있어요.
+          </T>
+        ) : null}
       </View>
 
       <View style={layout.centerItems}>
         <LinkText label="비밀번호를 잊었어요" disabled={busy} onPress={() => void sendReset()} />
         <View style={layout.row}>
-          <T size="small" tone="muted">
+          <T size="caption" tone="muted">
             계정이 없나요?
           </T>
           <LinkText label="회원가입" strong onPress={() => router.push('/signup')} />
         </View>
-        <LinkText label="둘러보기로 먼저 볼게요" onPress={() => router.replace('/')} />
+        <LinkText label="둘러보기로 먼저 볼게요" onPress={() => router.dismissTo('/')} />
       </View>
 
       <View style={[layout.bottom, layout.centerItems]}>
-        <T size="caption" center>
+        <T size="caption" tone="muted" center>
           계속하면 약관 · 개인정보처리방침에 동의한 것으로 봅니다.
         </T>
         <View style={layout.row}>
-          <LinkText label="약관" onPress={() => router.push('/legal/terms')} />
-          <LinkText label="개인정보처리방침" onPress={() => router.push('/legal/privacy')} />
+          <LinkText small label="약관" onPress={() => router.push('/legal/terms')} />
+          <LinkText small label="개인정보처리방침" onPress={() => router.push('/legal/privacy')} />
         </View>
       </View>
     </Screen>

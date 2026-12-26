@@ -6,7 +6,7 @@ import {
   toggleGoal,
   type Completable,
   type ToastAction,
-} from '../lib/goal-saves';
+} from '../src/goals/saves.js';
 
 /** A server whose answers arrive when the test says so, and a screen. */
 function setup() {

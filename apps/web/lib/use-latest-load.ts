@@ -1,7 +1,7 @@
 'use client';
 
+import { createLatestLoad } from '@blueprint/client';
 import { useEffect, useRef, useState } from 'react';
-import { createLatestLoad } from './latest-load';
 
 /**
  * Reads what a screen shows: at first, whenever `read` changes (another

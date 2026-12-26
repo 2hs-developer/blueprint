@@ -1,6 +1,6 @@
 'use client';
 
-import { COPY } from '@blueprint/client';
+import { COPY, type ToastAction } from '@blueprint/client';
 import Image from 'next/image';
 import Link from 'next/link';
 import {
@@ -15,7 +15,6 @@ import {
   type ReactNode,
   type TextareaHTMLAttributes,
 } from 'react';
-import type { ToastAction } from '../lib/goal-saves';
 import { focusGoal, openerOf, returnFocus, watchPresses } from '../lib/sheet-focus';
 import { CloseIcon, LeftIcon } from './icons';
 

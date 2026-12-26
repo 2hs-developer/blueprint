@@ -9,6 +9,7 @@ import {
   profileFromAnswers,
   progressOf,
   reopenStep,
+  spacing,
   startOnboarding,
   toAppError,
   type Option,
@@ -18,18 +19,9 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useAccount } from './account';
-import {
-  AppButton,
-  Chip,
-  ErrorBanner,
-  Header,
-  LinkText,
-  OptionCard,
-  ProgressBar,
-  Screen,
-  T,
-  layout,
-} from './ui';
+import { useBack } from './lib/use-back';
+import { OfflineBanner, QuietNav, Screen } from './screen';
+import { AppButton, Chip, ErrorBanner, LinkText, OptionCard, ProgressBar, T, layout } from './ui';
 
 /**
  * Profile questions (S-08), used right after the first login and again from
@@ -60,7 +52,8 @@ export function ProfileForm({ mode }: { mode: 'onboarding' | 'edit' }) {
     setError(null);
     try {
       setProfile(await api.saveProfile(profileFromAnswers(flow.answers)));
-      router.replace(mode === 'edit' ? '/settings' : '/');
+      if (mode === 'edit') router.dismissTo('/settings');
+      else router.replace('/');
     } catch (cause) {
       // The chosen answers stay on screen so nothing is lost.
       setError(toAppError(cause).message);
@@ -70,40 +63,64 @@ export function ProfileForm({ mode }: { mode: 'onboarding' | 'edit' }) {
 
   const options: readonly Option<string>[] = step ? ONBOARDING_OPTIONS[step] : [];
 
+  const leave = () => router.dismissTo('/settings');
+  // Nothing is behind the first questions; "skip" is the way past them.
+  useBack(mode === 'onboarding', () => undefined);
+
   return (
-    <Screen>
-      <Header
-        title="내 정보"
-        onBack={mode === 'edit' ? () => router.back() : undefined}
-        right={
-          mode === 'onboarding' ? (
-            <LinkText label="건너뛰기" disabled={busy !== null} onPress={() => void save('skip')} />
-          ) : null
-        }
-      />
-      <View style={layout.gapSm}>
-        <T size="caption">{progress.label}</T>
+    <Screen
+      gap={spacing.lg}
+      swipeBack={mode === 'edit'}
+      nav={
+        <QuietNav
+          title="내 정보"
+          onBack={mode === 'edit' ? leave : undefined}
+          right={
+            mode === 'onboarding' ? (
+              <LinkText
+                label="건너뛰기"
+                disabled={busy !== null}
+                onPress={() => void save('skip')}
+              />
+            ) : null
+          }
+        />
+      }
+    >
+      <View style={layout.gapMd}>
+        <T size="caption" tone="muted">
+          {progress.label}
+        </T>
         <ProgressBar value={progress.ratio * 100} label={`진행 ${progress.label}`} />
       </View>
+      <OfflineBanner />
 
       {folded.length > 0 ? (
         <View style={layout.wrap}>
-          {folded.map((item) => (
-            <Chip
-              key={item}
-              label={labelFor(item, flow.answers[item] ?? '')}
-              onPress={() => setFlow((current) => reopenStep(current, item))}
-            />
-          ))}
+          {folded.map((item) => {
+            const answer = labelFor(item, flow.answers[item] ?? '');
+            return (
+              <Chip
+                key={item}
+                label={answer}
+                accessibilityLabel={`${answer} 수정`}
+                onPress={() => setFlow((current) => reopenStep(current, item))}
+              />
+            );
+          })}
         </View>
       ) : null}
 
       {step ? (
-        <View style={layout.gapXl}>
-          <T size="title" accessibilityRole="header">
+        <View style={layout.gapLg}>
+          <T size="title" accessibilityRole="header" accessibilityLiveRegion="polite">
             {ONBOARDING_QUESTIONS[step]}
           </T>
-          <View accessibilityRole="radiogroup" style={layout.gapMd}>
+          <View
+            accessibilityRole="radiogroup"
+            accessibilityLabel={ONBOARDING_QUESTIONS[step]}
+            style={layout.gapSm}
+          >
             {options.map((option) => (
               <OptionCard
                 key={option.value}
@@ -116,8 +133,8 @@ export function ProfileForm({ mode }: { mode: 'onboarding' | 'edit' }) {
           </View>
         </View>
       ) : (
-        <View style={layout.gapSm}>
-          <T size="title" accessibilityRole="header">
+        <View style={layout.gapMd}>
+          <T size="title" accessibilityRole="header" accessibilityLiveRegion="polite">
             {mode === 'edit' ? '이대로 저장할까요?' : '준비됐어요'}
           </T>
           <T tone="muted">위 답을 누르면 다시 고를 수 있어요.</T>
@@ -127,8 +144,8 @@ export function ProfileForm({ mode }: { mode: 'onboarding' | 'edit' }) {
       {error ? <ErrorBanner message={error} /> : null}
 
       <View style={layout.bottom}>
-        <T size="caption">
-          ⓘ 이 정보는 설정에서 바꿀 수 있고, 포맷 추천과 리마인드 맥락으로만 써요.
+        <T size="caption" tone="muted">
+          이 정보는 설정에서 바꿀 수 있고, 포맷 추천과 리마인드 맥락으로만 써요.
         </T>
         {isComplete(flow) ? (
           <AppButton

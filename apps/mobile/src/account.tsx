@@ -43,7 +43,13 @@ interface AccountState {
   setThemeMode(mode: ThemeMode): Promise<void>;
   setProfile(profile: Profile): void;
   reloadProfile(): Promise<void>;
+  /** True once the user chose to leave (signed out or deleted the account). */
+  leaving: boolean;
+  /** True after the account was deleted in this visit: the guest home says so. */
+  deleted: boolean;
   signOut(): Promise<void>;
+  /** Deletes the account for good (issue #12). Throws and changes nothing on failure. */
+  deleteAccount(): Promise<void>;
 }
 
 const AccountContext = createContext<AccountState | null>(null);
@@ -56,7 +62,12 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const [profileError, setProfileError] = useState<AppError | null>(null);
   const [expired, setExpired] = useState(false);
   const [themeMode, setThemeModeState] = useState<ThemeMode>('system');
+  const [leaving, setLeaving] = useState(false);
+  const [deleted, setDeleted] = useState(false);
   const signingOut = useRef(false);
+  /** The newest profile read wins; signing out ends them all. */
+  const profileRun = useRef(0);
+  const themeSave = useRef<Promise<unknown>>(Promise.resolve());
   const systemDark = useColorScheme() === 'dark';
 
   const api = useMemo(() => {
@@ -71,14 +82,18 @@ export function AccountProvider({ children }: { children: ReactNode }) {
 
   const reloadProfile = useCallback(async () => {
     if (!api) return;
+    profileRun.current += 1;
+    const mine = profileRun.current;
     setProfileError(null);
     try {
       const loaded = await api.getProfile();
+      if (mine !== profileRun.current) return;
       setProfileState(loaded);
       setProfileLoaded(true);
+      // The saved choice wins over this device's, so the theme follows the account.
       if (loaded) adoptTheme(loaded.theme_mode);
     } catch (error) {
-      setProfileError(toAppError(error));
+      if (mine === profileRun.current) setProfileError(toAppError(error));
     }
   }, [api, adoptTheme]);
 
@@ -111,6 +126,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       if (event === 'SIGNED_OUT' || !session) {
         if (event === 'SIGNED_OUT' && !signingOut.current) setExpired(true);
         signingOut.current = false;
+        profileRun.current += 1;
         setUser(null);
         setProfileState(null);
         setProfileLoaded(false);
@@ -124,6 +140,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         name: typeof name === 'string' ? name : '',
       });
       setExpired(false);
+      if (!signingOut.current) setLeaving(false);
+      setDeleted(false);
       setStatus('signed_in');
     });
 
@@ -145,6 +163,19 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     if (userId) void reloadProfile();
   }, [userId, reloadProfile]);
 
+  const leave = useCallback(async (action: () => Promise<void>) => {
+    signingOut.current = true;
+    setLeaving(true);
+    try {
+      await action();
+    } catch (error) {
+      setLeaving(false);
+      throw error;
+    } finally {
+      signingOut.current = false;
+    }
+  }, []);
+
   const themeName = resolveTheme(themeMode, systemDark);
 
   const value = useMemo<AccountState>(
@@ -161,22 +192,25 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       colors: colors[themeName],
       async setThemeMode(mode) {
         adoptTheme(mode);
-        if (api && user) await api.saveThemeMode(mode);
+        if (!api || !user) return;
+        // One after the other, so the choice made last is the one that stays.
+        const save = themeSave.current.then(() => api.saveThemeMode(mode));
+        themeSave.current = save.catch(() => undefined);
+        await save;
       },
       setProfile(next) {
         setProfileState(next);
         setProfileLoaded(true);
       },
       reloadProfile,
-      async signOut() {
-        if (!api) return;
-        signingOut.current = true;
-        try {
-          await api.signOut();
-        } finally {
-          signingOut.current = false;
-        }
-      },
+      leaving,
+      deleted,
+      signOut: () => leave(async () => api?.signOut()),
+      deleteAccount: () =>
+        leave(async () => {
+          await api?.deleteAccount(true);
+          setDeleted(true);
+        }),
     }),
     [
       status,
@@ -190,6 +224,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       themeName,
       adoptTheme,
       reloadProfile,
+      leaving,
+      deleted,
+      leave,
     ],
   );
 

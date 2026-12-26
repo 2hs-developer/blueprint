@@ -1,274 +1,318 @@
 import {
-  DRAFT_FALLBACK_MESSAGES,
-  VIEW_LABELS,
+  COPY,
+  deviceClock,
   openBoard,
-  toAppError,
+  spacing,
+  targetOfSquare,
+  withShown,
   type BoardDetail,
   type BoardSquare,
+  type HabitWeek,
 } from '@blueprint/client';
-import { findMandalartCell } from '@blueprint/core';
-import type { GoalLevel } from '@blueprint/shared-types';
+import { summarizeHabits } from '@blueprint/core';
+import type { GoalNode } from '@blueprint/shared-types';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View } from 'react-native';
-import { BoardMenu, type BoardMenuResult } from '../../src/board-menu';
-import { FormatSheet, Pill, Skeleton } from '../../src/board-ui';
-import { registry, useBoardsApi } from '../../src/boards';
-import { GoalSheet } from '../../src/goal-sheet';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { View, type ScrollView } from 'react-native';
+import { BoardMenu } from '../../src/board-menu';
+import { AreaScreen, NineSquares, SummaryCard } from '../../src/board-parts';
+import { usePlanApis, viewRegistry } from '../../src/boards';
+import { useCompletion } from '../../src/completion';
+import { GoalSheet, type SheetTarget } from '../../src/goal-sheet';
 import { useRequireUser } from '../../src/guard';
-import {
-  AppButton,
-  Badge,
-  Card,
-  ErrorBanner,
-  Header,
-  IconButton,
-  InfoBanner,
-  LoadingScreen,
-  ProgressBar,
-  Screen,
-  T,
-  layout,
-  useToast,
-} from '../../src/ui';
+import { DotsIcon } from '../../src/icons';
+import { useBack } from '../../src/lib/use-back';
+import { useLatestLoad } from '../../src/lib/use-latest-load';
+import { FormatButton, FormatSheet, useBoardFormat, withDefaultView } from '../../src/plan-formats';
+import { BackButton, LoadNotice, LoadingScreen, Screen, useToast } from '../../src/screen';
+import { AppButton, IconButton, Late, Lead, Message, Skeleton, T } from '../../src/ui';
 
-/** Address of a square; survives a reload, unlike the square object. */
-interface SquareAddress {
-  level: GoalLevel;
-  position_index: number;
-  parent_position: number | null;
+interface Loaded {
+  detail: BoardDetail;
+  week: HabitWeek;
+  /** The local date the week was read for. */
+  today: string;
 }
 
-type Load =
-  | { state: 'loading' }
-  | { state: 'missing' }
-  | { state: 'error'; message: string }
-  | { state: 'ready'; detail: BoardDetail };
-
-/** S-03: one board through its active view, plus the goal sheet (S-04). */
+/** S-03: one board through its view, the hub for editing goals. */
 export default function BoardScreen() {
   const ready = useRequireUser();
+  const apis = usePlanApis();
   const router = useRouter();
-  const api = useBoardsApi();
-  const params = useLocalSearchParams<{ boardId: string; goal?: string; notice?: string }>();
-  const draftNotice =
-    params.notice && params.notice in DRAFT_FALLBACK_MESSAGES
-      ? DRAFT_FALLBACK_MESSAGES[params.notice as keyof typeof DRAFT_FALLBACK_MESSAGES]
-      : null;
-  const boardId = params.boardId;
+  const { boardId, goal: linkedGoal } = useLocalSearchParams<{ boardId: string; goal?: string }>();
   const { toast, show } = useToast();
-
-  const [load, setLoad] = useState<Load>({ state: 'loading' });
-  const [refreshError, setRefreshError] = useState<string | null>(null);
-  const [focus, setFocus] = useState<number | null>(null);
-  const [selected, setSelected] = useState<SquareAddress | null>(null);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [target, setTarget] = useState<SheetTarget | null>(null);
   const [menu, setMenu] = useState(false);
   const [formats, setFormats] = useState(false);
-  const openedGoal = useRef<string | null>(null);
+  /** The area on screen (its square); null for the whole board. */
+  const [focused, setFocused] = useState<number | null>(null);
+  /** Mind map: the area whose actions are shown. */
+  const [openAreaId, setOpenAreaId] = useState<string | null>(null);
+  const deepLinked = useRef(false);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scrollY = useRef(0);
+  /** Where the overview was scrolled to when an area was opened. */
+  const overviewScroll = useRef<number | null>(null);
 
-  const reload = useCallback(async () => {
-    if (!api || !boardId) return;
-    setRefreshError(null);
-    try {
-      const detail = await api.getBoard(boardId);
-      setLoad(detail ? { state: 'ready', detail } : { state: 'missing' });
-    } catch (cause) {
-      const message = toAppError(cause).message;
-      // Keep showing the board when only a refresh failed.
-      setLoad((current) => (current.state === 'ready' ? current : { state: 'error', message }));
-      setRefreshError(message);
+  const readBoard = useCallback(async () => {
+    const { today } = deviceClock();
+    const detail = apis && boardId ? await apis.boards.getBoard(boardId) : null;
+    return detail && apis
+      ? { detail, week: await apis.habits.listWeek(boardId, today), today }
+      : null;
+  }, [apis, boardId]);
+  const load = useLatestLoad(ready && apis ? readBoard : null, {
+    loaded(value) {
+      if (value) setLoaded(value);
+      setMissing(!value);
+      setFailed(false);
+    },
+    failed: () => setFailed(true),
+  });
+
+  // Deep link: /b/<id>?goal=<goal id> opens that goal's sheet once (S-03 Must 7).
+  useEffect(() => {
+    if (!loaded || deepLinked.current) return;
+    deepLinked.current = true;
+    if (linkedGoal && loaded.detail.goals.some((goal) => goal.id === linkedGoal)) {
+      setTarget({ kind: 'goal', goalId: linkedGoal });
     }
-  }, [api, boardId]);
+  }, [loaded, linkedGoal]);
 
-  useEffect(() => {
-    if (ready) void reload();
-  }, [ready, reload]);
+  const { format, choose } = useBoardFormat(
+    loaded?.detail ?? null,
+    apis?.formats ?? null,
+    (id, view) => {
+      setLoaded((current) =>
+        current?.detail.board.id === id
+          ? {
+              ...current,
+              detail: { ...current.detail, views: withDefaultView(current.detail.views, view) },
+            }
+          : current,
+      );
+      // A read that began before the save still has the old format: replace it.
+      void load();
+    },
+    show,
+  );
+  const habits = useMemo(
+    () =>
+      loaded
+        ? summarizeHabits(loaded.week.rules, loaded.week.checks, loaded.detail.board, loaded.today)
+        : new Map(),
+    [loaded],
+  );
+  const { pending, shown, toggle } = useCompletion(apis?.today ?? null, load, show, loaded?.today);
+  const open = useMemo(() => {
+    if (!loaded) return null;
+    const goals = loaded.detail.goals.map((goal) => withShown(goal, shown.get(goal.id)));
+    return openBoard({ ...loaded.detail, goals }, viewRegistry, format);
+  }, [loaded, shown, format]);
 
-  const detail = load.state === 'ready' ? load.detail : null;
-  const open = useMemo(() => (detail ? openBoard(detail, registry) : null), [detail]);
-  const projection = open?.projection ?? null;
+  const area = open?.projection.areas.find((item) => item.position_index === focused) ?? null;
+  const areaGoal = area?.sub.goal ?? null;
+  useBack(areaGoal !== null, () => onFocus(null));
 
-  // Deep link `?goal=<goalNodeId>`: open that goal's sheet once the board is in.
-  const goalParam = typeof params.goal === 'string' ? params.goal : null;
-  useEffect(() => {
-    if (!projection || !goalParam || openedGoal.current === goalParam) return;
-    openedGoal.current = goalParam;
-    const square = projection.cells.find((cell) => cell.goal?.id === goalParam);
-    if (!square) return;
-    if (square.level !== 'core') {
-      setFocus(square.level === 'sub' ? square.position_index : square.parent_position);
-    }
-    setSelected(addressOf(square));
-  }, [projection, goalParam]);
+  const goHome = (boardToShow?: string) =>
+    router.dismissTo({ pathname: '/', params: boardToShow ? { board: boardToShow } : {} });
+  const leave = () =>
+    goHome(loaded && !loaded.detail.board.is_archived ? loaded.detail.board.id : undefined);
 
-  // A focused area can lose its sub goal (deleted): go back to the whole board.
-  useEffect(() => {
-    if (focus === null || !projection) return;
-    const area = projection.areas.find((item) => item.position_index === focus);
-    if (!area?.sub.goal) setFocus(null);
-  }, [focus, projection]);
+  if (!ready || !apis) return <LoadingScreen />;
 
-  if (!ready) return <LoadingScreen />;
-
-  function home() {
-    if (router.canGoBack()) router.back();
-    else router.replace('/');
+  if (missing) {
+    return (
+      <Screen
+        nav={<BackButton onPress={() => goHome()} />}
+        footer={<AppButton label={COPY.board.goHome} onPress={() => goHome()} />}
+      >
+        <Message title={COPY.board.missing} help={COPY.board.missingHelp} />
+      </Screen>
+    );
   }
 
-  const square =
-    projection && selected
-      ? (findMandalartCell(
-          projection,
-          selected.level,
-          selected.position_index,
-          selected.parent_position,
-        ) ?? null)
-      : null;
+  if (!loaded) {
+    return failed ? (
+      <Screen
+        nav={<BackButton onPress={() => goHome()} />}
+        footer={<AppButton label={COPY.common.retry} onPress={() => void load()} />}
+      >
+        <Message title={COPY.board.loadFailed} help={COPY.common.loadFailedHelp} />
+      </Screen>
+    ) : (
+      <Screen nav={<BackButton onPress={() => goHome()} />}>
+        <Late>
+          <View style={{ paddingTop: spacing.lg, paddingBottom: spacing.md }}>
+            <Skeleton width={240} height={32} />
+          </View>
+          <NineSquares square={() => <Skeleton height={104} round={16} />} />
+        </Late>
+      </Screen>
+    );
+  }
 
-  function menuDone(result: BoardMenuResult) {
-    setMenu(false);
-    if (result.kind === 'deleted') {
-      router.replace('/');
+  const { detail, week } = loaded;
+  const { board } = detail;
+  const BoardView = open?.renderer.component;
+  const empty = open?.projection.areas.every((item) => !item.sub.goal) ?? true;
+
+  function onFocus(position: number | null) {
+    if (position !== null && !areaGoal) overviewScroll.current = scrollY.current;
+    setFocused(position);
+    if (position !== null) scroll.current?.scrollTo({ y: 0, animated: false });
+  }
+
+  /** Back from an area: the overview is where it was left, once it is tall enough. */
+  function restoreScroll() {
+    if (focused !== null || overviewScroll.current === null) return;
+    scroll.current?.scrollTo({ y: overviewScroll.current, animated: false });
+    overviewScroll.current = null;
+  }
+
+  function onSquare(square: BoardSquare) {
+    if (!open) return;
+    const next = targetOfSquare(detail, open.projection, square);
+    if (next.kind === 'blocked') show(next.reason);
+    else setTarget(next.kind === 'edit' ? { kind: 'goal', goalId: next.goal.id } : next);
+  }
+
+  function onToggle(goalId: string, cellId: string | null, done: boolean) {
+    const habit = habits.get(goalId);
+    if (habit && !habit.scheduled) {
+      show(COPY.toast.notToday);
       return;
     }
-    show(
-      {
-        renamed: '이름을 바꿨어요',
-        duplicated: '복제했어요. 홈에서 볼 수 있어요',
-        archived: '보관했어요',
-        restored: '복원했어요',
-      }[result.kind],
-    );
-    void reload();
-  }
-
-  if (load.state !== 'ready' || !detail) {
-    return (
-      <Screen>
-        <Header title="" onBack={home} />
-        {load.state === 'missing' ? (
-          <Card>
-            <T bold>보드를 찾을 수 없어요</T>
-            <T size="small" tone="muted">
-              이미 지워졌거나 주소가 달라졌을 수 있어요.
-            </T>
-            <AppButton label="홈으로" onPress={() => router.replace('/')} />
-          </Card>
-        ) : load.state === 'error' ? (
-          <Card>
-            <T bold>⚠ 보드를 불러오지 못했어요</T>
-            <T size="small" tone="muted">
-              {load.message}
-            </T>
-            <AppButton
-              label="다시 시도"
-              variant="secondary"
-              onPress={() => {
-                setLoad({ state: 'loading' });
-                void reload();
-              }}
-            />
-          </Card>
-        ) : (
-          <View accessibilityLabel="불러오는 중" style={layout.gapMd}>
-            <Skeleton height={44} />
-            <Skeleton height={320} />
-          </View>
-        )}
-      </Screen>
+    const progress_pct = detail.goals.find((goal) => goal.id === goalId)?.progress_pct;
+    toggle(
+      { kind: habit ? 'habit' : 'goal', goal_id: goalId, cell_id: cellId, progress_pct },
+      done,
     );
   }
 
-  const { board } = detail;
-  const ViewComponent = open?.renderer.component;
-  const currentView = open?.renderer.viewType ?? 'mandalart';
+  function onGoal(goal: GoalNode) {
+    const square = open?.projection.cells.find((item) => item.goal?.id === goal.id);
+    if (square) onSquare(square);
+  }
+
+  const shared = {
+    habits,
+    pending,
+    openAreaId,
+    onOpenArea: setOpenAreaId,
+    onFocus,
+    onGoal,
+    onEmpty: onSquare,
+    onToggle: (goal: GoalNode, done: boolean) => {
+      const cell = detail.cells.find((item) => item.goal_node_id === goal.id);
+      onToggle(goal.id, cell?.id ?? null, done);
+    },
+  };
 
   return (
-    <>
-      <Screen>
-        <Header
-          title={board.title}
-          onBack={home}
-          right={<IconButton icon="⋯" label="보드 관리" onPress={() => setMenu(true)} />}
-        />
-
-        <View style={layout.gapSm}>
-          <View style={layout.spread}>
-            <T size="small" tone="muted">
-              {board.year} · 전체 달성률 {projection?.achievement_pct ?? 0}%
-            </T>
-            {board.is_archived ? <Badge label="보관됨" /> : null}
-          </View>
-          <ProgressBar value={projection?.achievement_pct ?? 0} label="전체 달성률" />
-        </View>
-
-        {refreshError ? <ErrorBanner message={refreshError} onRetry={() => void reload()} /> : null}
-        {draftNotice ? <InfoBanner message={draftNotice} /> : null}
-
-        <View style={layout.centerItems}>
-          <Pill
-            role="button"
-            label={`${VIEW_LABELS[currentView].name} ▾`}
-            accessibilityLabel={`보기: ${VIEW_LABELS[currentView].name}, 바꾸기`}
-            onPress={() => setFormats(true)}
+    <Screen
+      // Not the screen that said "loading": the scroll view takes its ref only when it is made.
+      key="board"
+      scrollRef={scroll}
+      onScroll={(event) => {
+        scrollY.current = event.nativeEvent.contentOffset.y;
+      }}
+      onContentSizeChange={restoreScroll}
+      // From an area, "back" is the board and not the screen before it.
+      swipeBack={!areaGoal}
+      nav={
+        <>
+          <BackButton onPress={() => (areaGoal ? onFocus(null) : leave())} />
+          {areaGoal ? null : <FormatButton value={format} onPress={() => setFormats(true)} />}
+          <IconButton
+            label={areaGoal ? COPY.board.areaMenu : COPY.board.menu}
+            end
+            onPress={() => {
+              if (areaGoal) setTarget({ kind: 'goal', goalId: areaGoal.id, start: 'more' });
+              else setMenu(true);
+            }}
+          >
+            <DotsIcon />
+          </IconButton>
+        </>
+      }
+      footer={
+        open && !areaGoal && !empty ? <SummaryCard projection={open.projection} /> : undefined
+      }
+      overlay={
+        <>
+          <GoalSheet
+            target={target}
+            detail={detail}
+            week={week}
+            habitDays={habits}
+            apis={apis}
+            say={show}
+            onSaved={load}
+            onToggle={(item, done) => onToggle(item.goal_id, item.cell_id, done)}
+            onAdded={(place) => {
+              // A new area opens, ready for its first goals.
+              if (place.level === 'sub') onFocus(place.position);
+            }}
+            onClose={() => setTarget(null)}
           />
-        </View>
-
-        {ViewComponent && projection ? (
-          <ViewComponent
-            projection={projection}
-            focus={focus}
-            onFocus={setFocus}
-            onSquare={(item) => setSelected(addressOf(item))}
+          <FormatSheet
+            open={formats}
+            value={format}
+            onChoose={(next) => {
+              choose(next);
+              scroll.current?.scrollTo({ y: 0, animated: false });
+            }}
+            onClose={() => setFormats(false)}
           />
-        ) : (
-          <InfoBanner message="이 보기는 아직 준비 중이에요. 목표 데이터는 그대로 있어요." />
-        )}
-      </Screen>
-
-      {projection ? (
-        <GoalSheet
-          api={api}
-          detail={detail}
-          projection={projection}
-          square={square}
-          onClose={() => setSelected(null)}
-          onChanged={reload}
-          onDone={(message) => {
-            setSelected(null);
-            show(message);
-            void reload();
-          }}
-        />
+          {menu ? (
+            <BoardMenu
+              board={board}
+              api={apis.boards}
+              onClose={() => setMenu(false)}
+              onChanged={(message) => {
+                setMenu(false);
+                show(message);
+                void load();
+              }}
+              onDeleted={() => goHome()}
+              onDuplicated={(id) => {
+                setMenu(false);
+                router.push(`/b/${id}`);
+              }}
+            />
+          ) : null}
+          {toast}
+        </>
+      }
+    >
+      <LoadNotice failed={failed} onRetry={load} />
+      {board.is_archived ? (
+        <T size="caption" tone="muted">
+          {COPY.board.archived}
+        </T>
       ) : null}
-      <BoardMenu
-        api={api}
-        board={menu ? board : null}
-        onClose={() => setMenu(false)}
-        onDone={menuDone}
-        onSettings={() => {
-          setMenu(false);
-          router.push('/settings');
-        }}
-      />
-      <FormatSheet
-        open={formats}
-        onClose={() => setFormats(false)}
-        title="보기 바꾸기"
-        note="보기를 바꿔도 목표 데이터는 그대로예요"
-        catalog={registry.catalog()}
-        current={currentView}
-        onSelect={() => setFormats(false)}
-      />
-      {toast}
-    </>
-  );
-}
 
-function addressOf(square: BoardSquare): SquareAddress {
-  return {
-    level: square.level,
-    position_index: square.position_index,
-    parent_position: square.parent_position,
-  };
+      {area && areaGoal ? (
+        <AreaScreen area={area} {...shared} />
+      ) : open && BoardView ? (
+        <>
+          <Lead
+            title={open.projection.core.goal?.title ?? ''}
+            help={
+              empty
+                ? format === 'mandalart'
+                  ? COPY.board.emptyHelp
+                  : COPY.board.emptyHelpOutline
+                : null
+            }
+          />
+          <BoardView layout={open.layout} board={open.projection} {...shared} />
+        </>
+      ) : null}
+    </Screen>
+  );
 }

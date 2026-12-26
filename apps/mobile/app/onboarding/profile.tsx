@@ -3,7 +3,8 @@ import { useEffect } from 'react';
 import { useAccount } from '../../src/account';
 import { useRequireUser } from '../../src/guard';
 import { ProfileForm } from '../../src/profile-form';
-import { ErrorBanner, LoadingScreen, Screen } from '../../src/ui';
+import { LoadingScreen, Screen } from '../../src/screen';
+import { ErrorBanner } from '../../src/ui';
 
 /** S-08: shown once, right after the first login. Can be skipped. */
 export default function OnboardingProfileScreen() {

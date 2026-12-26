@@ -1,213 +1,165 @@
-import { toAppError, type BoardsApi } from '@blueprint/client';
+import { COPY, TITLE_LIMITS, titleProblem, toAppError, type BoardsApi } from '@blueprint/client';
 import type { Board } from '@blueprint/shared-types';
-import { useEffect, useState } from 'react';
-import { View } from 'react-native';
-import {
-  AppButton,
-  Check,
-  ConfirmSheet,
-  ErrorBanner,
-  Field,
-  List,
-  ListRow,
-  Sheet,
-  T,
-  layout,
-} from './ui';
-
-export type BoardMenuResult =
-  | { kind: 'renamed' | 'archived' | 'restored' | 'deleted' }
-  | { kind: 'duplicated'; boardId: string };
+import { useState } from 'react';
+import { SheetRow, useMounted } from './goal-sheet';
+import { ConfirmDialog, Sheet, SheetContent } from './screen';
+import { AppButton, Check, ErrorBanner, T, TitleField } from './ui';
 
 type Mode = 'menu' | 'rename' | 'duplicate' | 'delete';
 
-const TITLE_MAX = 200;
+interface BoardMenuProps {
+  board: Board;
+  api: BoardsApi;
+  onClose(): void;
+  /** Called after a change, with a short message for a toast. */
+  onChanged(message: string): void;
+  onDeleted(): void;
+  onDuplicated(newBoardId: string): void;
+}
+
+/** The name of a copy, within the length a board title may have. */
+function copyTitle(title: string): string {
+  const copy = `${title} 복사본`;
+  return copy.length <= TITLE_LIMITS.board ? copy : title;
+}
 
 /**
- * Board management behind `⋯` (S-01, S-03): rename, duplicate, archive or
- * restore, and delete with a second confirmation.
+ * Board management (S-03 `⋯`): rename, duplicate, archive or restore, delete
+ * with a second confirmation. Render it only while it is open.
  */
 export function BoardMenu({
-  api,
   board,
+  api,
   onClose,
-  onDone,
-  onSettings,
-}: {
-  api: BoardsApi | null;
-  /** The board the menu is for; null keeps the menu closed. */
-  board: Board | null;
-  onClose: () => void;
-  onDone: (result: BoardMenuResult) => void;
-  /** Adds a "설정" row (board screen only). */
-  onSettings?: () => void;
-}) {
+  onChanged,
+  onDeleted,
+  onDuplicated,
+}: BoardMenuProps) {
   const [mode, setMode] = useState<Mode>('menu');
-  const [title, setTitle] = useState('');
-  const [resetProgress, setResetProgress] = useState(false);
+  const [title, setTitle] = useState(board.title);
+  const [reset, setReset] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const boardId = board?.id;
-  useEffect(() => {
-    // A newly opened menu always starts from the list of actions.
-    setMode('menu');
-    setError(null);
-    setBusy(false);
-    setResetProgress(false);
-  }, [boardId]);
-
-  if (!board) return null;
-  const current = board;
+  const problem = titleProblem('board', title, board.title);
+  // What follows a change is for the screen that asked: not after leaving it.
+  const mounted = useMounted();
 
   function go(next: Mode) {
+    if (busy) return;
     setError(null);
-    if (next === 'rename') setTitle(current.title);
     setMode(next);
   }
+  /** Nothing closes the menu while its change is being carried out. */
+  const close = () => !busy && onClose();
 
-  async function run(action: () => Promise<BoardMenuResult>) {
-    if (!api) return;
+  async function run<T>(action: () => Promise<T>, then: (result: T) => void) {
     setBusy(true);
     setError(null);
     try {
-      onDone(await action());
+      const result = await action();
+      if (mounted.current) then(result);
     } catch (cause) {
-      setError(toAppError(cause).message);
-    } finally {
+      const { code, message } = toAppError(cause);
+      setError(code === 'unknown' ? COPY.toast.saveFailed : message);
       setBusy(false);
     }
   }
 
-  const rename = () =>
-    run(async () => {
-      await api!.updateBoard(current.id, { title: title.trim() });
-      return { kind: 'renamed' };
-    });
-  const duplicate = () =>
-    run(async () => ({
-      kind: 'duplicated',
-      boardId: await api!.duplicateBoard(current.id, { resetProgress }),
-    }));
-  const toggleArchive = () =>
-    run(async () => {
-      await api!.updateBoard(current.id, { is_archived: !current.is_archived });
-      return { kind: current.is_archived ? 'restored' : 'archived' };
-    });
-  const remove = () =>
-    run(async () => {
-      await api!.deleteBoard(current.id);
-      return { kind: 'deleted' };
-    });
-
-  const titleError =
-    title.trim().length === 0
-      ? '보드 이름을 입력해 주세요.'
-      : title.trim().length > TITLE_MAX
-        ? `보드 이름은 ${TITLE_MAX}자까지 적을 수 있어요.`
-        : null;
-
-  return (
-    <>
-      <Sheet
-        open={mode !== 'delete'}
-        onClose={onClose}
-        title={mode === 'rename' ? '이름 변경' : mode === 'duplicate' ? '보드 복제' : current.title}
-      >
-        {mode === 'menu' ? (
-          <>
-            {error ? <ErrorBanner message={error} /> : null}
-            <List>
-              <ListRow first onPress={() => go('rename')} accessibilityLabel="이름 변경">
-                <T bold style={layout.grow}>
-                  이름 변경
-                </T>
-                <T tone="muted">›</T>
-              </ListRow>
-              <ListRow onPress={() => go('duplicate')} accessibilityLabel="복제">
-                <T bold style={layout.grow}>
-                  복제
-                </T>
-                <T tone="muted">›</T>
-              </ListRow>
-              <ListRow
-                onPress={() => void toggleArchive()}
-                accessibilityLabel={current.is_archived ? '복원' : '보관'}
-              >
-                <View style={layout.grow}>
-                  <T bold>{current.is_archived ? '복원' : '보관'}</T>
-                  <T size="small" tone="muted">
-                    {current.is_archived
-                      ? '다시 목록에 보여요.'
-                      : '목록에서 숨겨요. 언제든 복원할 수 있어요.'}
-                  </T>
-                </View>
-              </ListRow>
-              {onSettings ? (
-                <ListRow onPress={onSettings} accessibilityLabel="설정">
-                  <T bold style={layout.grow}>
-                    설정
-                  </T>
-                  <T tone="muted">›</T>
-                </ListRow>
-              ) : null}
-              <ListRow onPress={() => go('delete')} accessibilityLabel="삭제">
-                <T bold tone="danger" style={layout.grow}>
-                  삭제
-                </T>
-              </ListRow>
-            </List>
-            <AppButton label="닫기" variant="ghost" disabled={busy} onPress={onClose} />
-          </>
-        ) : mode === 'rename' ? (
-          <>
-            <Field
-              label="보드 이름"
-              value={title}
-              maxLength={TITLE_MAX}
-              autoFocus
-              error={title === current.title ? null : titleError}
-              onChangeText={setTitle}
-              returnKeyType="done"
-            />
-            {error ? <ErrorBanner message={error} onRetry={() => void rename()} /> : null}
-            <View style={layout.gapMd}>
-              <AppButton
-                label="저장"
-                busy={busy}
-                disabled={titleError !== null || title.trim() === current.title}
-                onPress={() => void rename()}
-              />
-              <AppButton label="취소" variant="ghost" onPress={() => go('menu')} />
-            </View>
-          </>
-        ) : (
-          <>
-            <T tone="muted">목표와 구성을 그대로 담은 새 보드를 만들어요.</T>
-            <Check
-              label="진행률을 0%로 시작하기"
-              checked={resetProgress}
-              onChange={setResetProgress}
-            />
-            {error ? <ErrorBanner message={error} onRetry={() => void duplicate()} /> : null}
-            <View style={layout.gapMd}>
-              <AppButton label="복제" busy={busy} onPress={() => void duplicate()} />
-              <AppButton label="취소" variant="ghost" onPress={() => go('menu')} />
-            </View>
-          </>
-        )}
-      </Sheet>
-      <ConfirmSheet
-        open={mode === 'delete'}
-        title="이 보드를 삭제할까요?"
-        message={`"${current.title}" 보드와 그 안의 목표가 모두 지워져요. 되돌릴 수 없어요.`}
-        confirmLabel="삭제"
+  if (mode === 'delete') {
+    return (
+      <ConfirmDialog
+        open
+        title={COPY.boardMenu.removeTitle}
+        message={COPY.boardMenu.removeHelp}
+        confirmLabel={COPY.boardMenu.remove}
         danger
         busy={busy}
         error={error}
-        onConfirm={() => void remove()}
+        onConfirm={() => void run(() => api.deleteBoard(board.id), onDeleted)}
         onClose={() => go('menu')}
       />
-    </>
+    );
+  }
+
+  if (mode === 'rename') {
+    const submit = () => {
+      if (problem || busy) return;
+      void run(
+        () => api.updateBoard(board.id, { title: title.trim() }),
+        () => onChanged(COPY.boardMenu.renamed),
+      );
+    };
+    return (
+      <Sheet open onClose={close} title={COPY.boardMenu.rename} onBack={() => go('menu')}>
+        <SheetContent>
+          <TitleField
+            label={COPY.boardMenu.renameLabel}
+            value={title}
+            error={problem}
+            maxLength={Math.max(TITLE_LIMITS.board, board.title.length) + 40}
+            onChange={setTitle}
+            onSubmit={submit}
+          />
+          {error ? <ErrorBanner message={error} /> : null}
+          <AppButton
+            label={COPY.common.save}
+            busy={busy}
+            disabled={problem !== null}
+            onPress={submit}
+          />
+        </SheetContent>
+      </Sheet>
+    );
+  }
+
+  if (mode === 'duplicate') {
+    return (
+      <Sheet open onClose={close} title={COPY.boardMenu.duplicate} onBack={() => go('menu')}>
+        <SheetContent>
+          <T tone="muted">{COPY.boardMenu.duplicateHelp}</T>
+          <Check label={COPY.boardMenu.duplicateReset} checked={reset} onChange={setReset} />
+          {error ? <ErrorBanner message={error} /> : null}
+          <AppButton
+            label={COPY.boardMenu.duplicate}
+            busy={busy}
+            onPress={() =>
+              void run(
+                () =>
+                  api.duplicateBoard(board.id, {
+                    title: copyTitle(board.title),
+                    resetProgress: reset,
+                  }),
+                onDuplicated,
+              )
+            }
+          />
+        </SheetContent>
+      </Sheet>
+    );
+  }
+
+  return (
+    <Sheet open onClose={close} title={board.title}>
+      {error ? <ErrorBanner message={error} /> : null}
+      <SheetContent tight>
+        <SheetRow label={COPY.boardMenu.rename} onPress={() => go('rename')} />
+        <SheetRow label={COPY.boardMenu.duplicate} onPress={() => go('duplicate')} />
+        <SheetRow
+          label={board.is_archived ? COPY.boardMenu.restore : COPY.boardMenu.archive}
+          arrow={false}
+          disabled={busy}
+          onPress={() =>
+            void run(
+              () => api.updateBoard(board.id, { is_archived: !board.is_archived }),
+              () =>
+                onChanged(
+                  board.is_archived ? COPY.boardMenu.restoredToast : COPY.boardMenu.archivedToast,
+                ),
+            )
+          }
+        />
+        <SheetRow danger label={COPY.boardMenu.remove} onPress={() => go('delete')} />
+      </SheetContent>
+    </Sheet>
   );
 }
