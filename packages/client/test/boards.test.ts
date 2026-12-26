@@ -1,4 +1,4 @@
-import { mandalartProjector } from '@blueprint/core';
+import { mandalartProjector, mindmapProjector } from '@blueprint/core';
 import type { Board, BoardView, Cell, GoalLevel, GoalNode } from '@blueprint/shared-types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
@@ -132,7 +132,7 @@ describe('view renderer registry', () => {
       'task_list',
     ]);
     expect(catalog.filter((entry) => entry.available).map((entry) => entry.name)).toEqual([
-      '만다라트',
+      '9칸 표',
     ]);
   });
 
@@ -176,11 +176,32 @@ describe('board model', () => {
     );
   });
 
-  it('returns null for a view that has no renderer yet, leaving the goals alone', () => {
+  it('opens a view that has no renderer yet as 9칸 표, leaving the goals alone', () => {
     const data = detail();
     data.views = [{ ...data.views[0]!, view_type: 'okr' }];
-    expect(openBoard(data, registry())).toBeNull();
+    const open = openBoard(data, registry())!;
+    expect(open.renderer.viewType).toBe('mandalart');
+    expect(open.projection.filled_cells).toBe(5);
     expect(data.goals).toHaveLength(5);
+  });
+
+  it('opens the default or a requested format, always with the 73 squares beside it', () => {
+    const made = registry();
+    made.register({ viewType: 'mindmap', projector: mindmapProjector, component: 'Mindmap' });
+    const data = detail();
+    data.views = [
+      { ...data.views[0]!, is_default: false },
+      { ...data.views[0]!, id: uuid(701), view_type: 'mindmap' },
+    ];
+    const map = openBoard(data, made)!;
+    expect(map.renderer.component).toBe('Mindmap');
+    expect(map.layout).toMatchObject({ open_area: { goal: { id: uuid(11) } } });
+    expect(map.projection.total_cells).toBe(73);
+    // The goals are referenced, not copied.
+    expect(map.projection.core.goal).toBe(data.goals[0]);
+    const table = openBoard(data, made, 'mandalart')!;
+    expect(table.renderer.component).toBe('Mandalart');
+    expect(table.layout).toBe(table.projection);
   });
 
   it('turns a tap on a square into edit, add or a reason', () => {
@@ -373,6 +394,21 @@ describe('boards api', () => {
       cells: { data: [{ board_id: BOARD, progress_pct: 42 }], error: null },
     });
     expect((await api.listBoards()).map((item) => item.achievement_pct)).toEqual([42, 0]);
+  });
+
+  it('leaves out a view this version does not know instead of failing', async () => {
+    const [known] = detail().views;
+    const { api } = fake({
+      boards: { data: board(), error: null },
+      board_views: {
+        data: [
+          { ...known, is_default: false },
+          { ...known, id: uuid(701), view_type: 'timeline' },
+        ],
+        error: null,
+      },
+    });
+    expect((await api.getBoard(BOARD))?.views.map((item) => item.view_type)).toEqual(['mandalart']);
   });
 
   it('records where a progress change was made and never sends empty notes', async () => {

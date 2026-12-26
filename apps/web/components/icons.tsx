@@ -28,8 +28,8 @@ export const RightIcon = ({ small }: IconProps) => (
     <path d="M9 5l7 7-7 7" />
   </Icon>
 );
-export const DownIcon = () => (
-  <Icon>
+export const DownIcon = ({ small }: IconProps) => (
+  <Icon small={small}>
     <path d="M6 9l6 6 6-6" />
   </Icon>
 );
@@ -53,6 +53,28 @@ export const DotsIcon = () => (
     <circle cx="5" cy="12" r="1" />
     <circle cx="12" cy="12" r="1" />
     <circle cx="19" cy="12" r="1" />
+  </Icon>
+);
+
+/** The three formats of a plan: nine squares, lines, branches. */
+export const NineIcon = () => (
+  <Icon>
+    {[3, 10, 17].flatMap((y) =>
+      [3, 10, 17].map((x) => (
+        <rect key={`${x}-${y}`} x={x} y={y} width="4" height="4" rx="1" className="is-solid" />
+      )),
+    )}
+  </Icon>
+);
+export const ListIcon = () => (
+  <Icon>
+    <path d="M4 6h.01M4 12h.01M4 18h.01M9 6h11M9 12h11M9 18h11" />
+  </Icon>
+);
+export const MindmapIcon = () => (
+  <Icon>
+    <circle cx="5" cy="12" r="2" />
+    <path d="M7 12h11M8 12c4 0 3-7 7-7h3M8 12c4 0 3 7 7 7h3" />
   </Icon>
 );
 

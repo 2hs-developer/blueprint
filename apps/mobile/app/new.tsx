@@ -230,7 +230,7 @@ export default function NewPlanScreen() {
         open={formats}
         onClose={() => setFormats(false)}
         title="다른 포맷 보기"
-        note="지금은 만다라트로 시작해요. 다른 포맷은 준비되는 대로 열려요."
+        note="지금은 9칸 표로 시작해요. 다른 포맷은 준비되는 대로 열려요."
         catalog={registry.catalog()}
         current="mandalart"
         onSelect={() => setFormats(false)}

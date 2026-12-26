@@ -43,7 +43,8 @@ describe('new plan flow', () => {
     const answers: ((draft: PlanDraft) => void)[] = [];
     const boards: { resolve(id: string): void; reject(cause: unknown): void }[] = [];
     const create = vi.fn(
-      () => new Promise<string>((resolve, reject) => void boards.push({ resolve, reject })),
+      (..._args: unknown[]) =>
+        new Promise<string>((resolve, reject) => void boards.push({ resolve, reject })),
     );
     const flow = createNewPlanFlow({
       draft: () => new Promise((resolve) => void answers.push(resolve)),
@@ -68,6 +69,34 @@ describe('new plan flow', () => {
     expect(flow.getState()).toEqual({ step: 'created', boardId: uuid(1), drafted: true });
     flow.accept();
     expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('switches the format of one draft, and creates one board in the chosen one', async () => {
+    const { flow, answers, boards, create, settle } = setup();
+    flow.start(TEXT, 2027);
+    flow.chooseFormat('mindmap');
+    expect(flow.getState().step).toBe('waiting');
+    answers[0]!({ ok: true, plan: PLAN });
+    await settle();
+    expect(flow.getState()).toMatchObject({ format: 'mandalart' });
+    flow.chooseFormat('task_list');
+    flow.chooseFormat('mindmap');
+    expect(answers).toHaveLength(1);
+    flow.accept();
+    // Too late: the board on its way opens as what was on screen.
+    flow.chooseFormat('task_list');
+    flow.accept();
+    expect(flow.getState()).toMatchObject({ format: 'mindmap', creating: true });
+    boards[0]!.reject(new Error('Failed to fetch'));
+    await settle();
+    expect(flow.getState()).toMatchObject({ step: 'preview', format: 'mindmap', creating: false });
+    flow.accept();
+    boards[1]!.resolve(uuid(1));
+    await settle();
+    expect(create.mock.calls).toEqual([
+      [expect.objectContaining(PLAN), 'mindmap'],
+      [create.mock.calls[0]![0], 'mindmap'],
+    ]);
   });
 
   it('offers to skip after five seconds, and a late draft cannot make a second board', async () => {
