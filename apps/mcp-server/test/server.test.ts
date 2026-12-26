@@ -418,6 +418,35 @@ describe('a plan with a start day', () => {
     ]);
     expect(data.board.achievement_pct).toBe(33);
   });
+
+  it('suggests items below the board, with cell_id null', async () => {
+    const board_id = await startPlan();
+    await h.db.query(
+      `with area as (
+         insert into public.goal_nodes (user_id, board_id, parent_goal_id, level, title, position_index)
+         select user_id, board_id, id, 'sub', '직접 적은 일', 100 from public.goal_nodes
+         where board_id = $1 and level = 'core'
+         returning id, user_id, board_id
+       )
+       insert into public.goal_nodes
+         (user_id, board_id, parent_goal_id, level, title, position_index, stage)
+       select a.user_id, a.board_id, a.id, 'action', t.title, t.n, t.stage
+       from area a, (values ('이사하기', 0, 'doing'), ('나중 일', 1, 'later')) as t (title, n, stage)`,
+      [board_id],
+    );
+    const { data } = await h.call(other, 'get_stale_or_focus_goals', {
+      board_id,
+      timeframe: 'week',
+      limit: 5,
+    });
+    const goals = data.goals as { title: string; cell_id: string | null; area: string }[];
+    expect(goals.map((goal) => goal.title).sort()).toEqual(['걷기', '이사하기']);
+    expect(goals.find((goal) => goal.title === '이사하기')).toMatchObject({
+      cell_id: null,
+      area: '직접 적은 일',
+    });
+    expect(goals.find((goal) => goal.title === '걷기')!.cell_id).not.toBeNull();
+  });
 });
 
 describe('isolation and scopes', () => {

@@ -160,6 +160,7 @@ export function startPlanInput(options: StartPlanOptions): StartPlanInput {
     end_day,
     areas: draft.areas.map((area) => ({
       title: area.title,
+      ...(area.items.length > 0 ? { by_hand: area.items.every(isHandItem) } : {}),
       items: area.items.map((item) => ({
         title: item.title,
         repeat: item.repeat,

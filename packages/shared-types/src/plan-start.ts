@@ -163,6 +163,8 @@ export const StartPlanInputSchema = z
       .array(
         z.object({
           title: TitleSchema,
+          /** Written by the person, not by the AI. */
+          by_hand: z.boolean().optional(),
           items: z
             .array(
               z.object({

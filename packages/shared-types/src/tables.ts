@@ -76,6 +76,11 @@ export const GoalNodeSchema = z.object({
    * read or cached before migration 20261226001100 still parse.
    */
   stage: ItemStageSchema.nullable().optional(),
+  /**
+   * Area goals only: true for one the person wrote by hand, whatever it is
+   * called now. Null or missing: not known (made before 20261226001200).
+   */
+  by_hand: z.boolean().nullable().optional(),
   /** Missing means `any`. */
   time_of_day: TimeOfDaySchema.optional(),
   /** The database's own memory of a repeat that was turned off. Not for screens. */

@@ -360,6 +360,7 @@ describe('starting', () => {
       end_day: '2027-12-31',
     });
     expect(StartPlanInputSchema.parse(input)).toEqual(input);
+    expect(input.areas[0]!.by_hand).toBe(false);
     expect(input.areas[0]!.items).toEqual([
       { title: '걷기', repeat: daily.repeat, time_of_day: 'evening', due_date: null, doing: true },
       {

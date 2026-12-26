@@ -276,14 +276,20 @@ export const TOOLS: readonly ToolDefinition[] = [
     name: 'get_stale_or_focus_goals',
     title: '집중할 목표 찾기',
     description:
-      'Suggest the goals that most need attention this week or month: overdue, due soon, never started or untouched for the timeframe. Returns up to limit goals (default 2) with the reason.',
+      'Suggest the goals that most need attention this week or month: overdue, due soon, never started or untouched for the timeframe. Returns up to limit goals (default 2) with the reason. A goal with cell_id null is one the user wrote below the board: it can be talked about, but no tool here can change it or set a reminder for it. Tell the user to do that in the app.',
     scope: 'read',
     inputShape: GetStaleOrFocusGoalsInputSchema.shape,
     schema: GetStaleOrFocusGoalsInputSchema,
     execute: async (input, context) => {
       const { bundle, projection, cellIdByGoal } = await loadBoard(context, input.board_id);
-      // Only goals that are visible on the board can be suggested.
-      const visible = new Set(projection.cells.flatMap((cell) => cell.goal?.id ?? []));
+      // Only goals the user sees: on the board, or in the areas below it.
+      const visible = new Set([
+        ...projection.cells.flatMap((cell) => cell.goal?.id ?? []),
+        ...projection.more_areas.flatMap((area) => [
+          area.goal.id,
+          ...area.actions.map((action) => action.id),
+        ]),
+      ]);
       const picked = pickFocusGoals(
         bundle.goal_nodes.filter((node) => visible.has(node.id)),
         bundle.last_activity,

@@ -131,6 +131,9 @@ describe('starting a plan with more than eight areas', () => {
         [expect.stringContaining('책'), expect.stringContaining('이사')],
       ]);
       expect(map.more_areas[0]!.goal.position_index).toBe(BELOW_BOARD_POSITION);
+      expect(map.more_areas[0]!.goal.by_hand).toBe(true);
+      const areas = goals.filter((row) => row.level === 'sub' && row.position_index <= 8);
+      expect(areas.map((row) => row.by_hand)).toEqual(Array(8).fill(false));
       const book = map.more_areas[0]!.actions[0]!;
       expect(book.stage).toBe('doing');
       expect(await rowsOf(tx, 'goal_repeat_rules', 'goal_node_id = $1', [book.id])).toMatchObject([
@@ -168,6 +171,27 @@ describe('starting a plan with more than eight areas', () => {
     });
   });
 
+  it('marks areas written by hand among the first eight too, and only when told', async () => {
+    const small = plan();
+    const input = { ...small, areas: [small.areas[0]!, small.areas[8]!] };
+    const marks = (value: unknown) =>
+      asUser(db, DEMO_USER, async (tx) => {
+        await start(tx, value);
+        const rows = await rowsOf<GoalNode>(
+          tx,
+          'goal_nodes',
+          `level = 'sub' order by position_index`,
+        );
+        expect(await rowsOf(tx, 'goal_nodes', `level <> 'sub' and by_hand is not null`)).toEqual(
+          [],
+        );
+        return rows.map((row) => row.by_hand);
+      });
+    expect(await marks(input)).toEqual([false, true]);
+    const older = input.areas.map(({ title, items }) => ({ title, items }));
+    expect(await marks({ ...input, areas: older })).toEqual([null, null]);
+  });
+
   it('refuses what it cannot keep, and leaves nothing behind', async () => {
     await asUser(db, DEMO_USER, async (tx) => {
       const attempt = (change: (input: Loose) => void) =>
@@ -191,6 +215,12 @@ describe('starting a plan with more than eight areas', () => {
       expect(await attempt((input) => void (below(input).items = 'x'))).toBe('invalid_plan');
       expect(await attempt((input) => void (below(input).items = ['x']))).toBe('invalid_plan');
       expect(await attempt((input) => void (input.areas[8] = null))).toBe('invalid_plan');
+      expect(await attempt((input) => void (below(input).by_hand = 'yes'))).toBe('invalid_plan');
+      expect(
+        await attempt((input) => {
+          for (const area of input.areas.slice(0, 8)) area.items = [];
+        }),
+      ).toBe('invalid_plan');
       expect(await attempt((input) => void (row(input).time_of_day = 'noon'))).toBe('invalid_plan');
       expect(await attempt((input) => void (row(input).doing = 'yes'))).toBe('invalid_plan');
       expect(await attempt((input) => void (row(input).title = ' '))).toBe('title_required');
@@ -248,6 +278,7 @@ describe('items below the board', () => {
       const below = () =>
         rowsOf<GoalNode>(tx, 'goal_nodes', 'position_index >= $1', [BELOW_BOARD_POSITION]);
       expect(await below()).toHaveLength(2);
+      expect((await below()).map((row) => row.by_hand)).toEqual([true, true]);
       expect(await rowsOf(tx, 'cells')).toHaveLength(146);
       await tx.query('delete from public.boards where id = $1', [board_id]);
       expect(await below()).toHaveLength(1);
@@ -288,6 +319,18 @@ describe('update_item_progress', () => {
       );
       expect(byGoal, args).toEqual(byCell);
     }
+  });
+
+  it('leaves the order of the refusals of update_progress as it was', async () => {
+    await asUser(db, DEMO_USER, async (tx) => {
+      const code = (args: string) =>
+        refused(tx, () => tx.query(`select public.update_progress($1, ${args})`, [ID2]));
+      expect(await code(`p_note => 'x'`)).toBe('progress_required');
+      expect(await code('p_progress_pct => 101')).toBe('invalid_progress');
+      expect(await code(`p_status => 'x'`)).toBe('invalid_status');
+      expect(await code(`p_status => 'done', p_source => 'x'`)).toBe('invalid_source');
+      expect(await code(`p_status => 'done'`)).toBe('cell_not_found');
+    });
   });
 
   it('applies one change id once and notices a change made elsewhere', async () => {
@@ -341,7 +384,12 @@ describe('update_item_progress', () => {
         asRole(db, 'anon', null, (tx) => progress(tx, kept, `p_status => 'done'${more}`)),
       ).rejects.toThrow(/permission denied/);
     }
-    for (const fn of ['start_plan_with_more', 'set_item_progress']) {
+    for (const fn of [
+      'start_plan_with_more',
+      'mark_hand_areas',
+      'set_item_progress',
+      'assert_progress_input',
+    ]) {
       const { n } = await one<{ n: number }>(
         db,
         `select count(*)::int as n from pg_proc p, lateral aclexplode(p.proacl) a

@@ -18,6 +18,7 @@
 | `migrations/20261226000900_shared_limits.sql` | 공통 한도: 진행 기록 한도를 기록을 쓰는 모든 함수에 적용, AI 초안 전체 횟수를 개인정보 없는 시간별 숫자(`app.ai_draft_totals`)로 집계, MCP · REST 요청과 칸 수정 횟수를 사용자별로 집계(`app.mcp_usage`), 토큰 10개 한도를 한 번에 하나씩 확인 |
 | `migrations/20261226001000_plan_starts.sql` | 시작 전 보관함 `plan_starts`(한 사람에 한 줄, 7일), 동의 기록 `agree_to_terms`, AI로 만들기의 앞뒤 `plan_make_begin` · `plan_make_end`(서버만) |
 | `migrations/20261226001100_start_plan.sql` | 계획 시작 `start_plan`, 할 일 시작 · 그만하기 `update_item`, 하는 중/나중에(`stage`) · 때(`time_of_day`), 시작 전날 체크, 새 계획의 진행률(할 일 평균). 약속은 `docs/design/flows/1-start-build.md` |
+| `migrations/20261226001200_areas_below.sql` | 아홉 칸 아래의 영역: `start_plan`이 영역을 16개까지 받는다(아홉 번째부터는 칸 없는 목표), 직접 적은 영역 표시 `by_hand`, 할 일 번호로 진행률을 바꾸는 `update_item_progress` |
 | `functions/generate-board-draft/` | AI 보드 초안 Edge Function. 로직은 `functions/_shared/`(프롬프트 · 응답 검증 · 제공자 어댑터 · 요청 처리)에 있고 `tests/draft.test.ts`가 검증한다 |
 | `tests/` | 내장 PostgreSQL(PGlite)로 마이그레이션·시드·RLS·쓰기 함수를 검증하는 테스트 |
 
