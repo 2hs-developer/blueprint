@@ -1,6 +1,6 @@
 import type { PGlite, Transaction } from '@electric-sql/pglite';
 import { checkStarters, planItems } from '@blueprint/core';
-import { PlanDraftSchema, type MakePlanInput } from '@blueprint/shared-types';
+import { PlanDraftSchema, TERMS_VERSION, type MakePlanInput } from '@blueprint/shared-types';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { DraftProvider } from '../functions/_shared/draft.ts';
 import { createGeminiProvider } from '../functions/_shared/gemini.ts';
@@ -350,6 +350,8 @@ function setup(overrides: Partial<MakePlanDeps> = {}, begun: MakeBegin['result']
   const answer = overrides.provider;
   const deps: MakePlanDeps = {
     userId: 'user-1',
+    agreedVersion: async () => TERMS_VERSION,
+    signUpVersion: undefined,
     begin: async () => {
       calls.begun += 1;
       return begun === 'go'
@@ -409,6 +411,32 @@ describe('making a plan', () => {
     const { deps, calls } = setup({ provider: provider(async () => '{"care":true}') });
     expect((await handleMakePlan(INPUT, deps)).body).toEqual({ result: 'care' });
     expect(calls.ended).toEqual([{ result: 'care' }]);
+  });
+
+  it.each([
+    ['the current version in the database', TERMS_VERSION, undefined, true],
+    ['the current version at sign-up', null, TERMS_VERSION, true],
+    ['an old version, then the current one at sign-up', '2026-01-01', TERMS_VERSION, true],
+    ['nothing', null, undefined, false],
+    ['an old version in the database', '2026-01-01', undefined, false],
+    ['an old version at sign-up', null, '2026-01-01', false],
+    ['a made-up later version', '9999-12-31', '9999-12-31', false],
+    ['something that is no version', null, true, false],
+  ])('needs the current terms: %s', async (_name, stored, signUpVersion, agreed) => {
+    const { deps, calls } = setup({ agreedVersion: async () => stored, signUpVersion });
+    const { body } = await handleMakePlan(INPUT, deps);
+    expect(body).toEqual({ result: agreed ? 'ready' : 'no_consent' });
+    expect([calls.begun, calls.ai]).toEqual(agreed ? [1, 1] : [0, 0]);
+  });
+
+  it('does not call the AI when the agreement cannot be read', async () => {
+    const { deps, calls } = setup({
+      agreedVersion: async () => {
+        throw new Error('database down');
+      },
+    });
+    expect((await handleMakePlan(INPUT, deps)).body).toEqual({ result: 'failed' });
+    expect(calls.ai).toBe(0);
   });
 
   it.each(['ready', 'making', 'limited', 'no_consent', 'too_many_boards'] as const)(
@@ -517,15 +545,23 @@ describe('with the database', () => {
   });
 
   /** The calls of make-plan/index.ts, on the test database. */
-  const store = (tx: Transaction, agreed: boolean): Partial<MakePlanDeps> => ({
+  const store = (tx: Transaction): Partial<MakePlanDeps> => ({
     userId: OTHER_USER,
+    agreedVersion: async (userId) =>
+      (
+        await one<{ v: string | null }>(
+          tx,
+          'select (select agreed_version from public.profiles where user_id = $1) as v',
+          [userId],
+        )
+      ).v,
     begin: async (userId, input) =>
       (
         await one<{ r: MakeBegin }>(tx, 'select public.plan_make_begin($1, $2, $3, $4) as r', [
           userId,
           input.line,
           input.year,
-          agreed,
+          true,
         ])
       ).r,
     end: async (userId, makeId, end) => {
@@ -546,9 +582,15 @@ describe('with the database', () => {
     },
   });
 
+  const agree = async (tx: Transaction, version: string) => {
+    await tx.query(`select set_config('request.jwt.claim.sub', $1, true)`, [OTHER_USER]);
+    await tx.query('select public.agree_to_terms($1)', [version]);
+  };
+
   it('keeps the plan once, and the same line again costs no call', async () => {
     await asRole(db, 'service_role', null, async (tx) => {
-      const { deps, calls } = setup(store(tx, true));
+      await agree(tx, TERMS_VERSION);
+      const { deps, calls } = setup(store(tx));
       expect((await handleMakePlan(INPUT, deps)).body).toEqual({ result: 'ready' });
       expect((await handleMakePlan(INPUT, deps)).body).toEqual({ result: 'ready' });
       expect(calls.ai).toBe(1);
@@ -560,9 +602,10 @@ describe('with the database', () => {
     });
   });
 
-  it('keeps nothing without consent', async () => {
+  it('keeps nothing for someone who agreed to an old text only', async () => {
     await asRole(db, 'service_role', null, async (tx) => {
-      const { deps, calls } = setup(store(tx, false));
+      await agree(tx, '2026-01-01');
+      const { deps, calls } = setup(store(tx));
       expect((await handleMakePlan(INPUT, deps)).body).toEqual({ result: 'no_consent' });
       expect(calls.ai).toBe(0);
       expect(await rowsOf(tx, 'plan_starts')).toEqual([]);

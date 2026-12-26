@@ -371,6 +371,7 @@ describe('account api', () => {
     expect(agreedAtSignUp(data)).toBe(true);
     expect(agreedAtSignUp({ terms_agreed_at: data.terms_agreed_at })).toBe(false);
     expect(agreedAtSignUp({ terms_version: '2026-01-01' })).toBe(false);
+    expect(agreedAtSignUp({ terms_version: '9999-12-31' })).toBe(false);
     expect(agreedAtSignUp(null)).toBe(false);
   });
 

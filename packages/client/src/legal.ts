@@ -1,3 +1,5 @@
+import { isCurrentTerms, TERMS_VERSION } from '@blueprint/shared-types';
+
 /**
  * Draft notices shown where the terms and the privacy policy will be.
  * The final legal text is the owner's decision and is written before the
@@ -32,11 +34,8 @@ export const LEGAL: LegalNotices = {
   },
 };
 
-/**
- * The version of the text agreed to in the new sign-up. Change it together with
- * `NEW_LEGAL`: whoever agreed to an older one is asked again.
- */
-export const TERMS_VERSION = '2026-12-26';
+/** Change it together with `NEW_LEGAL`. The server checks the same constant. */
+export { TERMS_VERSION };
 
 /**
  * For the new sign-up (D-59: e-mail, password, consent; no name, no answers).
@@ -94,6 +93,5 @@ export const LEGAL_TO_CHECK = [
  * down without asking. An account of the old sign-up agreed to other words.
  */
 export function agreedAtSignUp(metadata: Record<string, unknown> | null | undefined): boolean {
-  const version = metadata?.terms_version;
-  return typeof version === 'string' && version >= TERMS_VERSION;
+  return isCurrentTerms(metadata?.terms_version);
 }

@@ -40,13 +40,23 @@ Deno.serve(async (request: Request) => {
   const result = await handleMakePlan(await request.json().catch(() => null), {
     userId: data.user?.id ?? null,
     provider: providerFromEnv((name) => Deno.env.get(name)),
+    agreedVersion: async (userId) => {
+      const profile = await admin
+        .from('profiles')
+        .select('agreed_version')
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (profile.error) throw new Error(profile.error.message);
+      return (profile.data?.agreed_version as string | null | undefined) ?? null;
+    },
+    signUpVersion: data.user?.user_metadata?.terms_version,
     begin: async (userId, input) => {
       const begun = await admin.rpc('plan_make_begin', {
         p_user_id: userId,
         p_line: input.line,
         p_year: input.year,
-        // People who signed up before profiles.agreed_at existed.
-        p_agreed: Boolean(data.user?.user_metadata?.terms_agreed_at),
+        // Checked before this call, with the version (plan-handler.ts).
+        p_agreed: true,
         p_limit: limit,
         p_global_limit: globalLimit,
       });

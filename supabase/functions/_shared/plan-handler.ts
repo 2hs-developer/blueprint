@@ -1,5 +1,6 @@
 import { checkPlanText } from '@blueprint/core';
 import {
+  isCurrentTerms,
   MakePlanInputSchema,
   type MakePlanInput,
   type MakePlanResult,
@@ -24,6 +25,11 @@ export interface MakePlanDeps {
   userId: string | null;
   /** Null when no provider is configured. */
   provider: DraftProvider | null;
+  /** `profiles.agreed_version`, written by `agree_to_terms` only. */
+  agreedVersion(userId: string): Promise<string | null>;
+  /** `terms_version` of the sign-up data. The person can edit it. */
+  signUpVersion: unknown;
+  /** Called only for someone who agreed to the current terms. */
   begin(userId: string, input: MakePlanInput): Promise<MakeBegin>;
   /** False when a later line took over meanwhile. */
   end(userId: string, makeId: string, end: MakeEnd): Promise<boolean>;
@@ -96,6 +102,11 @@ export async function handleMakePlan(body: unknown, deps: MakePlanDeps): Promise
 
   const make = async (): Promise<MakePlanResponse> => {
     try {
+      // The database first. Sign-up data counts by the same rule: editing it says
+      // no more than pressing "agree" does. `plan_make_begin` takes any version.
+      const agreed =
+        isCurrentTerms(await deps.agreedVersion(userId)) || isCurrentTerms(deps.signUpVersion);
+      if (!agreed) return answer('no_consent');
       const begun = await deps.begin(userId, input.data);
       if (begun.result !== 'go') return answer(begun.result);
       const end = await askForPlan(input.data, begun.last_ask, deps);

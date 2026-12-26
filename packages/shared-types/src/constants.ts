@@ -48,3 +48,17 @@ export type McpToolName = (typeof MCP_TOOL_NAMES)[number];
  * mandalart cell. `start_plan` writes it from the ninth area on.
  */
 export const BELOW_BOARD_POSITION = 100;
+
+/**
+ * The version of the text agreed to in the new sign-up (`NEW_LEGAL` in
+ * packages/client). Change the two together, and deploy `make-plan` with the
+ * screens: whoever agreed to another version is asked again.
+ */
+export const TERMS_VERSION = '2026-12-26';
+
+/**
+ * Whether a recorded version is the current text. Exactly that one: people can
+ * write the record themselves, and a made-up later version must not count as an
+ * agreement to a text that does not exist yet.
+ */
+export const isCurrentTerms = (version: unknown): boolean => version === TERMS_VERSION;
