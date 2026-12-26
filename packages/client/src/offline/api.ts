@@ -2,6 +2,7 @@ import { applyProgressInput, clampPct } from '@blueprint/core';
 import { GoalNodeSchema, IdSchema, type GoalNode, type GoalStatus } from '@blueprint/shared-types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError, toAppError } from '../account/errors.js';
+import { newChangeId } from '../change-id.js';
 import type {
   BoardDetail,
   BoardsApi,
@@ -22,7 +23,6 @@ import {
 } from '../today/model.js';
 import {
   applyChange,
-  decideHabit,
   decideProgress,
   parseQueue,
   parseSavedBoards,
@@ -32,6 +32,7 @@ import {
   type ProgressQueueChange,
   type QueuedChange,
   type RefusalReason,
+  type ReplayDecision,
   type SavedPlan,
   type SendAttempt,
   type SyncNotice,
@@ -57,6 +58,8 @@ const QUEUE = 'queue';
 const BOARDS = 'boards';
 /** Re-reads when changes were saved while a read was under way. */
 const MAX_READS = 3;
+/** Sends of one change in a row while the goal keeps changing elsewhere. */
+const MAX_SENDS = 3;
 
 export interface OfflineApiOptions {
   client: SupabaseClient;
@@ -112,14 +115,6 @@ type Outcome =
 interface Session {
   userId: string;
   store: UserStore;
-}
-
-/** An id for this device's own records. Not a secret, so Math.random is enough. */
-function newId(): string {
-  const hex = (length: number) =>
-    Array.from({ length }, () => Math.floor(Math.random() * 16).toString(16)).join('');
-  const variant = '89ab'[Math.floor(Math.random() * 4)];
-  return `${hex(8)}-${hex(4)}-4${hex(3)}-${variant}${hex(3)}-${hex(12)}`;
 }
 
 // In every browser and in React Native; this package builds without their types.
@@ -201,11 +196,11 @@ export function createOfflineApi(options: OfflineApiOptions) {
   // --- Queue ------------------------------------------------------------------
 
   async function readQueue(at: Session): Promise<ChangeQueue> {
-    const result = await at.store.read(QUEUE, (data) => parseQueue(data, newId));
+    const result = await at.store.read(QUEUE, (data) => parseQueue(data, newChangeId));
     if (result.state === 'ok') return result.record.data;
     return {
       changes: [],
-      notices: result.state === 'damaged' ? [{ id: newId(), kind: 'damaged' }] : [],
+      notices: result.state === 'damaged' ? [{ id: newChangeId(), kind: 'damaged' }] : [],
     };
   }
 
@@ -348,6 +343,8 @@ export function createOfflineApi(options: OfflineApiOptions) {
         if (!plan) return at.store.removeCache(planRecord(boardId));
         if (plan.detail.board.user_id !== at.userId) throw new AppError('session_expired');
         await at.store.writeCache(planRecord(boardId), plan, now().toISOString());
+        // The screen gets the server's values now, own saves included.
+        for (const goal of plan.detail.goals) ownSaves.delete(goal.id);
       },
     );
     let plan: SavedPlan;
@@ -396,10 +393,41 @@ export function createOfflineApi(options: OfflineApiOptions) {
     return data ? GoalNodeSchema.parse(data) : null;
   }
 
+  /** Looks at the goal on the server. Null: there is no such goal. */
+  async function decide(change: ProgressQueueChange): Promise<ReplayDecision | null> {
+    const [goal, logs] = await withTimeout(
+      Promise.all([readGoal(change.goal_id), boards.listLogs(change.goal_id)]),
+      readTimeoutMs,
+    );
+    return goal && decideProgress(change, goal, logs);
+  }
+
+  function send(change: QueuedChange, attempt: SendAttempt): Promise<unknown> {
+    const options = { changeId: change.id };
+    if (change.kind === 'habit') {
+      return change.checked
+        ? habits.check(change.goal_id, change.date, options)
+        : habits.uncheck(change.goal_id, change.date, options);
+    }
+    return boards.saveProgress(
+      change.cell_id,
+      {
+        progress_pct: change.target_pct,
+        status: change.target_status,
+        ...(change.note === null ? {} : { note: change.note }),
+      },
+      { ...options, undo: change.is_undo, expectedPct: attempt.expected_pct ?? undefined },
+    );
+  }
+
   /**
-   * Brings one change to the server. Looks before it writes, so a change whose
-   * reply was lost is recognised instead of made again. Throws when it should
-   * be tried again later.
+   * Brings one change to the server. The server applies a change id once and
+   * only on the progress the decision was made on, so:
+   *   - a change that was sent before is sent again as it was, without looking:
+   *     either the server has it and says so, or it is applied now;
+   *   - `progress_changed` means it was not applied and something else was, so
+   *     look and decide again.
+   * Throws when it should be tried again later.
    */
   async function deliver(
     at: Session,
@@ -408,64 +436,43 @@ export function createOfflineApi(options: OfflineApiOptions) {
     saveAttempt: (attempt: SendAttempt) => Promise<boolean>,
   ): Promise<Outcome> {
     await assertSameUser(at);
-    const [goal, logs, checks] = await withTimeout(
-      Promise.all([
-        readGoal(change.goal_id),
-        boards.listLogs(change.goal_id),
-        change.kind === 'habit' ? habits.getHabit(change.goal_id).then((h) => h.checks) : [],
-      ]),
-      readTimeoutMs,
-    );
-    if (!goal) {
-      // Another account's login also sees nothing; that is not a deleted goal.
-      await assertSameUser(at);
-      return { kind: 'refused', reason: 'goal_gone' };
+    let attempt = change.attempt;
+    for (let sends = 1; ; sends += 1) {
+      if (!attempt) {
+        // A check is a yes or no for one date: there is nothing to compare.
+        const decision: ReplayDecision | null =
+          change.kind === 'habit'
+            ? { action: 'send', attempt: { expected_pct: null, replaces_pct: null } }
+            : await decide(change);
+        // Another account's login also sees no goal; that is not a deleted one.
+        await assertSameUser(at);
+        if (!decision) return { kind: 'refused', reason: 'goal_gone' };
+        if (decision.action === 'already_saved') return { kind: 'saved', replaced_pct: null };
+        if (decision.action === 'keep_other') {
+          return { kind: 'kept_other', other_pct: decision.other_pct };
+        }
+        attempt = decision.attempt;
+        if (!(await saveAttempt(attempt))) return { kind: 'withdrawn' };
+        await assertSameUser(at);
+      }
+      try {
+        await withTimeout(send(change, attempt), writeTimeoutMs);
+        return { kind: 'saved', replaced_pct: attempt.replaces_pct };
+      } catch (error) {
+        const { code } = toAppError(error);
+        if (code === 'progress_changed' && sends < MAX_SENDS) {
+          attempt = null;
+          continue;
+        }
+        if (code !== 'not_found' && code !== 'invalid_input') throw error;
+        await assertSameUser(at);
+        return { kind: 'refused', reason: code === 'not_found' ? 'goal_gone' : 'goal_changed' };
+      }
     }
-    const decision =
-      change.kind === 'habit'
-        ? decideHabit(change, checks, logs, source)
-        : decideProgress(change, goal, logs, source);
-    if (decision.action === 'already_saved') {
-      return { kind: 'saved', replaced_pct: change.attempt?.replaces_pct ?? null };
-    }
-    if (decision.action === 'keep_other') {
-      return { kind: 'kept_other', other_pct: decision.other_pct };
-    }
-    const attempt: SendAttempt = {
-      // The first marker stays: an earlier try may still arrive late.
-      last_log_id: change.attempt ? change.attempt.last_log_id : (logs[0]?.id ?? null),
-      replaces_pct: decision.replaces_pct,
-    };
-    if (!(await saveAttempt(attempt))) return { kind: 'withdrawn' };
-    await assertSameUser(at);
-    try {
-      await withTimeout<unknown>(
-        change.kind === 'habit'
-          ? change.checked
-            ? habits.check(change.goal_id, change.date)
-            : habits.uncheck(change.goal_id, change.date)
-          : boards.saveProgress(
-              change.cell_id,
-              {
-                progress_pct: change.target_pct,
-                status: change.target_status,
-                ...(change.note === null ? {} : { note: change.note }),
-              },
-              { undo: change.is_undo },
-            ),
-        writeTimeoutMs,
-      );
-    } catch (error) {
-      const { code } = toAppError(error);
-      if (code !== 'not_found' && code !== 'invalid_input') throw error;
-      await assertSameUser(at);
-      return { kind: 'refused', reason: code === 'not_found' ? 'goal_gone' : 'goal_changed' };
-    }
-    return { kind: 'saved', replaced_pct: decision.replaces_pct };
   }
 
   function noticeOf(change: QueuedChange, outcome: Outcome): SyncNotice | null {
-    const id = newId();
+    const id = newChangeId();
     if (outcome.kind === 'refused') return { id, kind: 'refused', change, reason: outcome.reason };
     if (change.kind !== 'progress') return null;
     if (outcome.kind === 'kept_other') {
@@ -596,7 +603,7 @@ export function createOfflineApi(options: OfflineApiOptions) {
 
   async function change(input: NewChange): Promise<ChangeResult> {
     const at = current();
-    const id = newId();
+    const id = newChangeId();
     let withdrawn = false;
     const next: QueuedChange = {
       ...input,
@@ -861,8 +868,20 @@ export function createOfflineApi(options: OfflineApiOptions) {
         if (!notice) return null;
         const notices = stored.notices.filter((item) => item !== notice);
         if (answer === 'dismiss' || notice.kind === 'damaged') return { ...stored, notices };
-        const again = { id: newId(), made_at: now().toISOString(), attempt: null, failures: 0 };
+        const again = {
+          id: newChangeId(),
+          made_at: now().toISOString(),
+          attempt: null,
+          failures: 0,
+        };
         const old = notice.change;
+        if (notice.kind === 'refused' && notice.reason === 'server_error') {
+          // Nobody knows whether it was applied, so it stays the same change.
+          return {
+            changes: [...stored.changes, { ...old, made_at: again.made_at, failures: 0 }],
+            notices,
+          };
+        }
         let next: QueuedChange;
         if (old.kind === 'habit') {
           next = { ...old, ...again };

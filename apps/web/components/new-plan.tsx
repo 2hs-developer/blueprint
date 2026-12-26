@@ -5,7 +5,7 @@ import {
   NEW_PLAN_CHIPS,
   NEW_PLAN_MAX_LENGTH,
   createNewPlanFlow,
-  createPlan,
+  createPlanInFormat,
   defaultPlanYear,
   draftPlan,
   newPlanBlocker,
@@ -19,7 +19,7 @@ import type { PlanApis } from '../lib/boards';
 import { CloseIcon, LeftIcon } from './icons';
 import { FormatPicker } from './plan-formats';
 import { LivePreview, PlanPreview } from './plan-preview';
-import { Button, ConfirmDialog, Message, useToast } from './ui';
+import { Button, ConfirmDialog, ErrorBanner, Message, useToast } from './ui';
 
 /**
  * S-02: write a line or two, look at the draft, start. Used by `/new` and by
@@ -35,13 +35,7 @@ export function NewPlan({ apis, nav }: { apis: PlanApis; nav?: ReactNode }) {
   const [flow] = useState<NewPlanFlow>(() =>
     createNewPlanFlow({
       draft: (input, year) => draftPlan(apis.client, input, year),
-      create: (plan, format) =>
-        createPlan(
-          format && format !== 'mandalart'
-            ? { ...apis.boards, createBoard: (input) => apis.formats.createBoard(input, format) }
-            : apis.boards,
-          plan,
-        ),
+      create: createPlanInFormat(apis.boards, apis.formats),
     }),
   );
   const state = useSyncExternalStore(flow.subscribe, flow.getState, flow.getState);
@@ -56,9 +50,12 @@ export function NewPlan({ apis, nav }: { apis: PlanApis; nav?: ReactNode }) {
   }, [state, router]);
 
   const createError = 'createError' in state ? state.createError : null;
+  /** The board is made: only saving the text again is offered, never another plan. */
+  const textNotSaved = 'textNotSaved' in state && state.textNotSaved === true;
   useEffect(() => {
-    if (createError) show(createError);
-  }, [createError, state, show]);
+    // That message stays on the screen; the others are told once.
+    if (createError && !textNotSaved) show(createError);
+  }, [createError, textNotSaved, state, show]);
 
   function start() {
     if (blocker) {
@@ -116,7 +113,7 @@ export function NewPlan({ apis, nav }: { apis: PlanApis; nav?: ReactNode }) {
         type="button"
         className="icon-btn"
         aria-label={COPY.common.back}
-        disabled={state.step !== 'input' && state.creating}
+        disabled={state.step !== 'input' && (state.creating || textNotSaved)}
         onClick={flow.backToInput}
       >
         <LeftIcon />
@@ -134,13 +131,14 @@ export function NewPlan({ apis, nav }: { apis: PlanApis; nav?: ReactNode }) {
           help={limited ? COPY.newPlan.limitedHelp : COPY.newPlan.failedHelp}
         />
         <div className="bottom">
-          {limited ? null : (
+          {textNotSaved && createError ? <ErrorBanner message={createError} /> : null}
+          {limited || textNotSaved ? null : (
             <Button disabled={state.creating} onClick={start}>
               {COPY.newPlan.again}
             </Button>
           )}
           <Button
-            variant={limited ? 'primary' : 'ghost'}
+            variant={limited || textNotSaved ? 'primary' : 'ghost'}
             busy={state.creating}
             onClick={flow.startBlank}
           >
@@ -166,6 +164,7 @@ export function NewPlan({ apis, nav }: { apis: PlanApis; nav?: ReactNode }) {
         </div>
         <PlanPreview draft={state.plan} format={state.format} onChoose={choose} />
         <div className="bottom is-sticky">
+          {textNotSaved && createError ? <ErrorBanner message={createError} /> : null}
           <FormatPicker value={state.format} disabled={state.creating} onChoose={choose} />
           <Button busy={state.creating} onClick={flow.accept}>
             {COPY.newPlan.accept}
