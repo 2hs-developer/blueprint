@@ -15,7 +15,7 @@ import type { ThemeMode } from '@blueprint/shared-types';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { syncNow, useOfflineStatus } from '../../lib/offline';
+import { recountWaiting, syncNow, useOfflineStatus } from '../../lib/offline';
 import { useAccount, useRequireUser } from '../../components/account';
 import { RightIcon } from '../../components/icons';
 import {
@@ -184,8 +184,11 @@ export default function SettingsPage() {
               variant="secondary"
               block={false}
               onClick={() => {
-                void syncNow();
-                setConfirm('signout');
+                // Another tab may have changes waiting that this one does not know.
+                void recountWaiting().then(() => {
+                  void syncNow();
+                  setConfirm('signout');
+                });
               }}
             >
               로그아웃

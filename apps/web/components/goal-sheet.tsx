@@ -24,6 +24,7 @@ import type { HabitDay } from '@blueprint/core';
 import type { Cell, GoalNode, GoalRepeatRule } from '@blueprint/shared-types';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { PlanApis } from '../lib/boards';
+import { memoDrafts } from '../lib/memo-drafts';
 import { isOnline, useOfflineStatus, type GoalChanges } from '../lib/offline';
 import type { Completable } from './completion';
 import {
@@ -36,6 +37,7 @@ import {
   RepeatView,
   StatusView,
   TitleView,
+  saveMemo,
 } from './goal-views';
 import { RightIcon } from './icons';
 import { ProgressReadOnly, ProgressSlider } from './progress-slider';
@@ -262,6 +264,22 @@ function EditGoal({
   };
   const back = () => setView('more');
 
+  /** Closes the sheet or goes back, after saving a memo that was typed. */
+  const leaves = useRef(0);
+  async function leaveMemo(leave: () => void) {
+    const mine = (leaves.current += 1);
+    const memo = memoDrafts.leave(goal.id);
+    if (memo !== null && !(await saveMemo(context, memo))) return;
+    // Pressed again meanwhile: that press has left already.
+    if (mounted.current && mine === leaves.current) leave();
+  }
+  // The page can also take the sheet away, as the browser's back button does.
+  const saveTyped = useRef(() => undefined as void);
+  useEffect(() => {
+    saveTyped.current = () => void leaveMemo(() => undefined);
+  });
+  useEffect(() => () => saveTyped.current(), []);
+
   const row = (target: View, label: string, value?: string) => (
     <li>
       <button type="button" className="sheet-row" onClick={() => setView(target)}>
@@ -387,12 +405,14 @@ function EditGoal({
   const undoEntry = (entry: GoalHistoryEntry) =>
     context.save(() => changes.undoChange(entry.undo!), COPY.toast.undone);
 
+  const goBack = view === 'due' || (view === 'repeat' && action) ? () => setView('main') : back;
+
   return (
     <Sheet
       open
-      onClose={onClose}
+      onClose={view === 'memo' ? () => void leaveMemo(onClose) : onClose}
       title={VIEW_TITLES[view]}
-      onBack={view === 'due' || (view === 'repeat' && action) ? () => setView('main') : back}
+      onBack={view === 'memo' ? () => void leaveMemo(back) : goBack}
     >
       {view === 'status' ? (
         <StatusView context={context} onDone={back} />

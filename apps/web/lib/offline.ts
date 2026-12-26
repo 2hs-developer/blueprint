@@ -2,7 +2,6 @@
 
 import {
   AppError,
-  clearOfflineData,
   createBoardsApi,
   createHabitsApi,
   createOfflineApi,
@@ -31,6 +30,7 @@ import {
 import { useSyncExternalStore } from 'react';
 import { holdsLogin, opensOffline, retryDelay, sentInBackground } from './offline-rules';
 import { createBrowserStorage } from './offline-storage';
+import { isLeftover } from './session';
 import { getSupabase } from './supabase';
 
 /** Screens read again on this: waiting changes were sent, or it is time to retry. */
@@ -111,11 +111,39 @@ function watch(api: OfflineApi) {
 
 let opened: { userId: string; ready: Promise<void> } | null = null;
 
+/** Set while someone signs out: a page closed halfway is finished by the next. */
+const LEAVING_KEY = 'blueprint.signed-out';
+
+function isMarked(): boolean {
+  try {
+    return window.localStorage.getItem(LEAVING_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+export function markLeaving(on: boolean): void {
+  try {
+    if (on) window.localStorage.setItem(LEAVING_KEY, '1');
+    else window.localStorage.removeItem(LEAVING_KEY);
+  } catch {
+    // Without it the removal still runs, only not after a page closed halfway.
+  }
+}
+
+/** After a sign-out a screen that is still there must not start again. */
+let left = false;
+
 /** The module for the signed-in user, ready to read. */
 export async function openOffline(userId: string): Promise<OfflineApi> {
   const offline = getOffline();
   if (!offline) throw new AppError('unknown');
-  if (opened?.userId !== userId) opened = { userId, ready: offline.api.open(userId) };
+  if (opened?.userId !== userId) {
+    if (left && !holdsLogin(document.cookie)) throw new AppError('session_expired');
+    left = false;
+    const cleaned = isMarked() ? removeAll(offline).catch(() => undefined) : Promise.resolve();
+    opened = { userId, ready: cleaned.then(() => offline.api.open(userId)) };
+  }
   await opened.ready;
   return offline.api;
 }
@@ -127,15 +155,37 @@ export async function closeOffline(): Promise<void> {
   if (!offline) return;
   offline.api.close();
   // Signed out in another tab: also drop what this one wrote meanwhile.
-  if ((await readOfflineOwner(offline.storage)) === null) {
-    await clearOfflineData(offline.storage).catch(() => undefined);
-  }
+  await clearLeftovers();
 }
+
+/** Without a login: removes what a sign-out that was cut off left behind. */
+export async function clearLeftovers(): Promise<void> {
+  const offline = getOffline();
+  if (!offline) return;
+  const owner = await readOfflineOwner(offline.storage);
+  if (opened || !isLeftover(isMarked(), owner)) return;
+  await removeAll(offline).catch(() => undefined);
+}
+
+async function removeAll(offline: Offline): Promise<void> {
+  await offline.api.wipe();
+  markLeaving(false);
+}
+
+/** Another tab can hold the data; signing out does not wait for it forever. */
+const WIPE_WAIT_MS = 5000;
 
 /** After signing out or deleting the account: nothing stays on this device. */
 export async function wipeOffline(): Promise<void> {
   opened = null;
-  await getOffline()?.api.wipe();
+  left = true;
+  const offline = getOffline();
+  if (!offline) return;
+  const removed = removeAll(offline);
+  await Promise.race([
+    removed,
+    new Promise<void>((resolve) => window.setTimeout(resolve, WIPE_WAIT_MS)),
+  ]);
 }
 
 const noStatus = () => null;
@@ -261,6 +311,13 @@ export const resolveNotice = (id: string, answer: 'switch' | 'dismiss') =>
   getOffline()?.api.resolveNotice(id, answer);
 
 export const syncNow = () => getOffline()?.api.sync();
+
+/** Brings the number of waiting changes up to date, other tabs included. */
+export const recountWaiting = async () => {
+  await getOffline()
+    ?.api.recount()
+    .catch(() => undefined);
+};
 
 // --- The app shell ---------------------------------------------------------------
 

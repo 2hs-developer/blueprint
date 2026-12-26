@@ -74,6 +74,9 @@ function refreshOnce() {
   return refreshing;
 }
 
+/** The cache is a help, never a condition: broken, it counts as empty. */
+const orNothing = (task) => task.catch(() => undefined);
+
 async function savedPage(pathname) {
   const cache = await caches.open(CACHE);
   const board = BOARD_PATH.exec(pathname)?.[1];
@@ -91,24 +94,25 @@ async function openPage(event, pathname) {
   const noAnswer = new Promise((resolve) => setTimeout(resolve, NO_ANSWER_MS, null));
   try {
     const answer = await Promise.race([network, noAnswer]);
-    if (!answer) return (await savedPage(pathname)) ?? (await network);
+    if (!answer) return (await orNothing(savedPage(pathname))) ?? (await network);
     event.waitUntil(refreshOnce());
     return answer;
   } catch (error) {
-    const saved = await savedPage(pathname);
+    const saved = await orNothing(savedPage(pathname));
     if (saved) return saved;
     throw error;
   }
 }
 
 async function openFile(event) {
-  const cache = await caches.open(CACHE);
-  const saved = await cache.match(event.request, MATCH);
+  const saved = await orNothing(
+    (async () => (await caches.open(CACHE)).match(event.request, MATCH))(),
+  );
   if (saved) return saved;
   const response = await fetch(event.request);
   if (response.ok) {
     const copy = response.clone();
-    event.waitUntil(cache.put(event.request, copy).catch(() => undefined));
+    event.waitUntil(orNothing((async () => (await caches.open(CACHE)).put(event.request, copy))()));
   }
   return response;
 }
@@ -121,9 +125,13 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
-      for (const name of await caches.keys()) {
-        if (name.startsWith(PREFIX) && name !== CACHE) await caches.delete(name);
-      }
+      await orNothing(
+        (async () => {
+          for (const name of await caches.keys()) {
+            if (name.startsWith(PREFIX) && name !== CACHE) await caches.delete(name);
+          }
+        })(),
+      );
       await self.clients.claim();
     })(),
   );
@@ -135,9 +143,12 @@ self.addEventListener('message', (event) => {
     .map((file) => new URL(file, self.location.origin))
     .filter((url) => url.origin === self.location.origin && url.pathname.startsWith(STATIC));
   event.waitUntil(
-    caches
-      .open(CACHE)
-      .then((cache) => Promise.allSettled(files.map((url) => keep(cache, url.pathname)))),
+    orNothing(
+      (async () => {
+        const cache = await caches.open(CACHE);
+        await Promise.allSettled(files.map((url) => keep(cache, url.pathname)));
+      })(),
+    ),
   );
 });
 

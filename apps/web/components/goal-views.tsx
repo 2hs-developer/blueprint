@@ -22,6 +22,7 @@ import {
 } from '@blueprint/client';
 import type { CellFields, GoalPeriod, ProgressLog } from '@blueprint/shared-types';
 import { useEffect, useState } from 'react';
+import { memoDrafts } from '../lib/memo-drafts';
 import { isOnline } from '../lib/offline';
 import type { GoalContext } from './goal-sheet';
 import { Button, ErrorBanner, TextField, TitleField } from './ui';
@@ -111,15 +112,27 @@ export function TitleView(props: ViewProps) {
   );
 }
 
-export function MemoView(props: ViewProps) {
-  const { goal, busy } = props.context;
-  const [memo, setMemo] = useState(goal.memo ?? '');
+/** Saves the memo of this goal; true when the server has it. */
+export async function saveMemo(context: GoalContext, memo: string): Promise<boolean> {
+  const { apis, detail, cell, goal } = context;
+  return context.save(async () => {
+    await apis.boards.saveGoal(detail.board.id, cell.id, { memo: memo.trim() ? memo : null });
+    memoDrafts.saved(goal.id, memo);
+  });
+}
+
+/** What was typed is also saved when the sheet is closed: see `EditGoal`. */
+export function MemoView({ context, onDone }: ViewProps) {
+  const { goal, busy } = context;
+  const [memo, setMemo] = useState(() => memoDrafts.open(goal.id, goal.memo));
   return (
     <form
       className="sheet-content"
       onSubmit={(event) => {
         event.preventDefault();
-        void saveFields(props, { memo: memo.trim() ? memo : null });
+        void saveMemo(context, memo).then((ok) => {
+          if (ok) onDone();
+        });
       }}
     >
       <textarea
@@ -128,7 +141,10 @@ export function MemoView(props: ViewProps) {
         placeholder={COPY.goal.memoPlaceholder}
         value={memo}
         maxLength={5000}
-        onChange={(event) => setMemo(event.target.value)}
+        onChange={(event) => {
+          setMemo(event.target.value);
+          memoDrafts.type(goal.id, event.target.value, goal.memo);
+        }}
       />
       <Button type="submit" busy={busy}>
         {COPY.common.save}

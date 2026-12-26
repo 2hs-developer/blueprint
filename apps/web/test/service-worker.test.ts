@@ -14,7 +14,7 @@ function createBrowser() {
   const handlers: Record<string, Handler> = {};
   const stores = new Map<string, Map<string, Response>>();
   const requests: { path: string; credentials?: string }[] = [];
-  const net = { offline: false, silent: false, build: 'one', broken: '' };
+  const net = { offline: false, silent: false, build: 'one', broken: '', noCache: false };
 
   const pathOf = (request: string | { url: string }) =>
     new URL(typeof request === 'string' ? request : request.url, ORIGIN).pathname;
@@ -34,6 +34,7 @@ function createBrowser() {
 
   const caches = {
     async open(name: string) {
+      if (net.noCache) throw new Error('UnknownError');
       const store = stores.get(name) ?? new Map<string, Response>();
       stores.set(name, store);
       return {
@@ -44,7 +45,10 @@ function createBrowser() {
         keys: async () => [...store.keys()].map((path) => ({ url: ORIGIN + path })),
       };
     },
-    keys: async () => [...stores.keys()],
+    keys: async () => {
+      if (net.noCache) throw new Error('UnknownError');
+      return [...stores.keys()];
+    },
     delete: async (name: string) => stores.delete(name),
   };
 
@@ -100,6 +104,16 @@ describe('service worker', () => {
     expect(await browser.text('/?board=1')).toMatch(/one\.js.*\/$/);
     expect(await browser.text(`/b/${BOARD}?area=2`)).toContain(`/b/${BOARD}`);
     expect(await browser.text('/_next/static/chunks/one.js', 'cors')).toContain('one.js');
+  });
+
+  it('is as if it were not there when the cache is broken', async () => {
+    browser.net.noCache = true;
+    await browser.send('activate');
+    await browser.send('message', { data: { type: 'keep', files: ['/_next/static/a.js'] } });
+    expect(await browser.text('/_next/static/chunks/one.js', 'cors')).toContain('one.js');
+    expect(await browser.text('/')).toContain('one.js');
+    browser.net.offline = true;
+    expect(await browser.text('/')).toBe('network error');
   });
 
   it('asks for the shell without cookies', () => {

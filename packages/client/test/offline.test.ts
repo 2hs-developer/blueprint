@@ -138,6 +138,8 @@ function createServer(time: ReturnType<typeof createTime>) {
     /** Writes that were applied; repeats of a change id are not. */
     writes: [] as string[],
     late: [] as (() => unknown)[],
+    /** The day after: no change was made today, only each goal's last one is given. */
+    lastLogsOnly: false,
     beforeWrite: null as null | (() => void),
     beforeRead: null as null | (() => Promise<void>),
   };
@@ -243,8 +245,11 @@ function createServer(time: ReturnType<typeof createTime>) {
     from(table: string) {
       const filters: [string, unknown][] = [];
       let single = false;
+      let since = false;
       const run = async () => {
         if (state.offline) return networkError;
+        if (state.lastLogsOnly && table === 'progress_logs' && since)
+          return { data: [], error: null };
         const source = table === 'cells' ? cells() : db[table as keyof typeof db];
         const rows = structuredClone(
           (source as unknown as Record<string, unknown>[]).filter(
@@ -261,6 +266,10 @@ function createServer(time: ReturnType<typeof createTime>) {
           if (!column.includes('.')) filters.push([column, value]);
           return chain;
         },
+        gte: () => {
+          since = true;
+          return chain;
+        },
         maybeSingle: () => {
           single = true;
           return chain;
@@ -268,12 +277,17 @@ function createServer(time: ReturnType<typeof createTime>) {
         then: (resolve: (value: unknown) => unknown, reject: (error: unknown) => unknown) =>
           run().then(resolve, reject),
       };
-      for (const method of ['select', 'order', 'gte', 'lte', 'limit']) chain[method] = () => chain;
+      for (const method of ['select', 'order', 'lte', 'limit']) chain[method] = () => chain;
       return chain;
     },
     rpc: async (fn: string, args: Record<string, unknown>) => {
       if (fn === 'goal_last_progress_logs') {
-        return state.offline ? networkError : { data: [], error: null };
+        if (state.offline) return networkError;
+        const last = db.progress_logs.filter(
+          (log, index, all) =>
+            all.findIndex((item) => item.goal_node_id === log.goal_node_id) === index,
+        );
+        return { data: state.lastLogsOnly ? structuredClone(last) : [], error: null };
       }
       const fault = state.offline ? 'offline' : state.faults.shift();
       if (fault === 'offline') return networkError;
@@ -901,6 +915,135 @@ describe('replay', () => {
     const plan = await reading;
     expect(plan!.data.detail.goals.find((g) => g.id === uuid(RUN))!.progress_pct).toBe(40);
   });
+});
+
+describe('own changes before the screen has read them', () => {
+  /** Three quick slider changes, all from the 0% the screen still shows. */
+  async function quickChanges(options: { slowBySeconds?: number; broken?: boolean } = {}) {
+    const time = createTime();
+    const server = createServer(time);
+    const storage = createMemoryStorage();
+    if (options.broken) storage.setItem = () => Promise.reject(new Error('full'));
+    const slow = (options.slowBySeconds ?? 0) * 1000;
+    const api = device(server, storage, time, {
+      now: () => new Date(time.now().getTime() - slow),
+    });
+    await api.open(USER);
+    const before = await shown(api, RUN);
+    const results = [];
+    for (const progress_pct of [10, 20, 30]) {
+      results.push(await api.setProgress(before, cellId(RUN), { progress_pct }));
+    }
+    return { api, server, before, results };
+  }
+
+  for (const slowBySeconds of [0, 90]) {
+    it(`are no conflict, with a clock ${slowBySeconds} seconds slow`, async () => {
+      const { api, server, results } = await quickChanges({ slowBySeconds });
+      expect(results).toEqual(['saved', 'saved', 'saved']);
+      expect(server.goal(RUN).progress_pct).toBe(30);
+      expect(api.getStatus().notices).toEqual([]);
+    });
+  }
+
+  it('are no conflict on a device that cannot store them', async () => {
+    const { api, server } = await quickChanges({ slowBySeconds: 90, broken: true });
+    expect(server.goal(RUN).progress_pct).toBe(30);
+    expect(api.getStatus().notices).toEqual([]);
+  });
+
+  it('are no conflict when the first is saved while the second is being made', async () => {
+    const { api, server } = await setup();
+    const before = await shown(api, RUN);
+    let second: Promise<unknown> | undefined;
+    server.state.beforeWrite = () => {
+      second ??= api.setProgress(before, cellId(RUN), { progress_pct: 20 });
+    };
+    await api.setProgress(before, cellId(RUN), { progress_pct: 10 });
+    await second;
+    expect(server.goal(RUN).progress_pct).toBe(20);
+    expect(api.getStatus().notices).toEqual([]);
+  });
+
+  it('still tell about a value that was set elsewhere in between', async () => {
+    const { api, server, before } = await quickChanges();
+    server.elsewhere(RUN, 70);
+    await api.setProgress(before, cellId(RUN), { progress_pct: 40 });
+    expect(api.getStatus().notices).toMatchObject([{ kind: 'replaced_other', other_pct: 70 }]);
+  });
+});
+
+describe('taking a completion back the day after', () => {
+  const pick = {
+    kind: 'goal' as const,
+    goal_id: uuid(RUN),
+    cell_id: cellId(RUN),
+    title: '달리기',
+  };
+  const NEXT_DAY = { ...CLOCK, now: '2027-03-16T03:00:00.000Z', today: '2027-03-16' };
+
+  /** 60 → 100 → 80 → undo yesterday: the saved history has the undo only. */
+  async function undoneYesterday() {
+    const all = await setup();
+    const { api, server } = all;
+    await set(api, RUN, 60);
+    await set(api, RUN, 100);
+    await set(api, RUN, 80);
+    await api.setProgress(
+      await shown(api, RUN),
+      cellId(RUN),
+      { progress_pct: 100 },
+      { undo: true },
+    );
+    server.state.lastLogsOnly = true;
+    await api.readPlan(BOARD, NEXT_DAY);
+    return all;
+  }
+
+  it('reads the whole history with a connection', async () => {
+    const { api, server } = await undoneYesterday();
+    expect(await api.uncompleteGoal(BOARD, pick, NEXT_DAY)).toBe('saved');
+    expect(server.goal(RUN).progress_pct).toBe(60);
+  });
+
+  it('does not guess without one', async () => {
+    const { api, server, goOffline, goOnline } = await undoneYesterday();
+    goOffline();
+    await expect(api.uncompleteGoal(BOARD, pick, NEXT_DAY)).rejects.toMatchObject({
+      code: 'offline',
+    });
+    expect(api.getStatus().waiting).toBe(0);
+    await goOnline();
+    expect(server.goal(RUN).progress_pct).toBe(100);
+  });
+
+  it('asks the server when a connection came back unnoticed', async () => {
+    const { api, server } = await undoneYesterday();
+    server.state.offline = true;
+    await api.readPlan(BOARD, NEXT_DAY);
+    server.state.offline = false;
+    await api.uncompleteGoal(BOARD, pick, NEXT_DAY);
+    expect(server.goal(RUN).progress_pct).toBe(60);
+  });
+});
+
+it('counts what another tab left waiting, before signing out', async () => {
+  const { api, server, storage, time, goOffline, goOnline } = await setup();
+  const other = device(server, storage, time);
+  await other.open(USER);
+  other.setOnline(false);
+  goOffline();
+  await other.setHabitCheck(BOARD, { goal_id: uuid(HABIT), title: '스트레칭' }, CLOCK.today, true);
+  expect(api.getStatus().waiting).toBe(0);
+  expect(await api.recount()).toBe(1);
+  expect(describeLogoutLoss(api.getStatus().waiting)).not.toBeNull();
+
+  // And forgets them again when the other tab has sent them.
+  server.state.offline = false;
+  other.setOnline(true);
+  await other.sync();
+  await goOnline();
+  expect(api.getStatus().waiting).toBe(0);
 });
 
 describe('device storage', () => {

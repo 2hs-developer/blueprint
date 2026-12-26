@@ -15,7 +15,9 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  clearLeftovers,
   closeOffline,
+  markLeaving,
   openOffline,
   readOfflineAccount,
   readSavedAccount,
@@ -25,6 +27,7 @@ import {
 } from '../lib/offline';
 import { holdsLogin } from '../lib/offline-rules';
 import { loginPath } from '../lib/paths';
+import { leaveDevice, startSession } from '../lib/session';
 import { getSupabase } from '../lib/supabase';
 import { applyTheme, readStoredTheme, storeTheme } from '../lib/theme';
 
@@ -113,6 +116,14 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     }
   }, [api, userId, adoptTheme]);
 
+  const showGuest = useCallback(() => {
+    profileRun.current += 1;
+    setUser(null);
+    setProfileState(null);
+    setProfileLoaded(false);
+    setStatus('guest');
+  }, []);
+
   useEffect(() => {
     setThemeModeState(readStoredTheme(window.localStorage));
     const client = getSupabase();
@@ -120,61 +131,50 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       setStatus('unconfigured');
       return;
     }
-    let active = true;
-    let known = false;
+    if (!holdsLogin(document.cookie)) void clearLeftovers();
     const signIn = (current: AccountUser) => {
-      known = true;
       setUser(current);
       setStatus('signed_in');
     };
-    /**
-     * Without a connection an expired login cannot be renewed, so nobody says
-     * who is signed in. The plans of the user this browser still holds a
-     * login for can be shown; writing waits for the real login.
-     */
-    const signInOffline = async () => {
-      const saved = await readOfflineAccount();
-      if (!active || known) return;
-      if (!saved) return setStatus('guest');
-      setProfileState(saved.profile);
-      setProfileLoaded(true);
-      signIn(saved.user);
-    };
-    if (!navigator.onLine) void signInOffline();
-    const slow = window.setTimeout(() => {
-      if (!known && holdsLogin(document.cookie)) void signInOffline();
-    }, LOGIN_WAIT_MS);
-    void api
-      .getUser()
-      .then((current) => {
-        if (!active) return;
-        window.clearTimeout(slow);
-        if (current) signIn(current);
-        else return signInOffline();
-      })
-      .catch(signInOffline);
+    const session = startSession({
+      getUser: () => api.getUser(),
+      /**
+       * Without a connection an expired login cannot be renewed, so nobody says
+       * who is signed in. The plans of the user this browser still holds a
+       * login for can be shown; writing waits for the real login.
+       */
+      readSaved: readOfflineAccount,
+      holdsLogin: () => holdsLogin(document.cookie),
+      offline: !navigator.onLine,
+      waitMs: LOGIN_WAIT_MS,
+      onUser: signIn,
+      onSaved(saved) {
+        setProfileState(saved.profile);
+        setProfileLoaded(true);
+        signIn(saved.user);
+      },
+      onGuest: () => setStatus('guest'),
+    });
 
-    const { data } = client.auth.onAuthStateChange((event, session) => {
+    const { data } = client.auth.onAuthStateChange((event, login) => {
       // Keep this callback synchronous: Supabase holds a lock while it runs.
-      if (!session && event !== 'SIGNED_OUT') return void signInOffline();
-      if (event === 'SIGNED_OUT' || !session) {
-        known = false;
+      if (!login && event !== 'SIGNED_OUT') return session.noLogin();
+      if (event === 'SIGNED_OUT' || !login) {
+        session.setKnown(false);
+        // `leave` shows the guest screen, once this device is clean.
+        if (signingOut.current) return;
         void closeOffline();
-        if (event === 'SIGNED_OUT' && !signingOut.current) setExpired(true);
-        signingOut.current = false;
-        profileRun.current += 1;
-        setUser(null);
-        setProfileState(null);
-        setProfileLoaded(false);
-        setStatus('guest');
+        setExpired(true);
+        showGuest();
         return;
       }
       if (event === 'PASSWORD_RECOVERY') setRecovery(true);
       if (event === 'USER_UPDATED') setRecovery(false);
-      const name = session.user.user_metadata?.name;
+      const name = login.user.user_metadata?.name;
+      session.setKnown(true);
       signIn({
-        id: session.user.id,
-        email: session.user.email ?? '',
+        id: login.user.id,
+        email: login.user.email ?? '',
         name: typeof name === 'string' ? name : '',
       });
       setExpired(false);
@@ -182,11 +182,10 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       setDeleted(false);
     });
     return () => {
-      active = false;
-      window.clearTimeout(slow);
+      session.stop();
       data.subscription.unsubscribe();
     };
-  }, [api]);
+  }, [api, showGuest]);
 
   useEffect(() => {
     if (!userId) return;
@@ -205,18 +204,33 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     }
   }, [user, profile]);
 
-  const leave = useCallback(async (action: () => Promise<void>) => {
-    signingOut.current = true;
-    setLeaving(true);
-    try {
-      await action();
-    } catch (error) {
-      setLeaving(false);
-      throw error;
-    } finally {
-      signingOut.current = false;
-    }
-  }, []);
+  const leave = useCallback(
+    async (action: () => Promise<unknown>) => {
+      signingOut.current = true;
+      setLeaving(true);
+      try {
+        await leaveDevice({
+          action,
+          holdsLogin: () => holdsLogin(document.cookie),
+          mark: () => markLeaving(true),
+          unmark: () => markLeaving(false),
+          wipe: wipeOffline,
+        });
+        showGuest();
+      } catch (error) {
+        setLeaving(false);
+        // The login was no longer valid and is gone, so is what was kept here.
+        if (!holdsLogin(document.cookie)) {
+          setExpired(true);
+          showGuest();
+        }
+        throw error;
+      } finally {
+        signingOut.current = false;
+      }
+    },
+    [showGuest],
+  );
 
   const value = useMemo<AccountState>(
     () => ({
@@ -250,12 +264,10 @@ export function AccountProvider({ children }: { children: ReactNode }) {
             // Without a connection the login is still gone from this device.
             if (holdsLogin(document.cookie)) throw error;
           });
-          await wipeOffline().catch(() => undefined);
         }),
       deleteAccount: () =>
         leave(async () => {
           await api?.deleteAccount(true);
-          await wipeOffline().catch(() => undefined);
           setDeleted(true);
         }),
     }),
@@ -305,7 +317,9 @@ export function useRequireUser(options: { allowWithoutProfile?: boolean } = {}):
     if (account.status === 'guest') {
       // Someone who chose to leave goes to the guest home, not to the login.
       router.replace(
-        account.leaving ? '/' : loginPath(pathname, account.expired ? 'expired' : undefined),
+        account.leaving
+          ? '/'
+          : loginPath(pathname + window.location.search, account.expired ? 'expired' : undefined),
       );
     } else if (needsOnboarding) {
       router.replace('/onboarding/profile');
