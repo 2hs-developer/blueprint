@@ -88,8 +88,6 @@ export const colors: Record<ThemeName, ThemeColors> = {
  * inside a group 8, between groups 16-24, between large areas 40.
  */
 export const spacing = {
-  /** @deprecated Same as `sm`; kept until the mobile screens are rebuilt. */
-  xs: 8,
   sm: 8,
   md: 16,
   lg: 24,
@@ -111,10 +109,6 @@ export const fontSize = {
   heading: 20,
   title: 24,
   display: 40,
-  /** @deprecated Use `caption`. Kept until the mobile screens are rebuilt. */
-  label: 13,
-  /** @deprecated Use `title`. Kept until the mobile screens are rebuilt. */
-  hero: 24,
 } as const;
 
 /** `bold` is only for 20px and up (taste rule T-9); emphasis below that is colour. */
