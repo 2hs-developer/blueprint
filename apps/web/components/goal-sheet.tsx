@@ -10,6 +10,7 @@ import {
   goalSaves,
   periodLabel,
   repeatLabel,
+  repeatOffer,
   saveGoalProgress,
   titleProblem,
   toAppError,
@@ -23,7 +24,6 @@ import type { HabitDay } from '@blueprint/core';
 import type { Cell, GoalNode, GoalRepeatRule } from '@blueprint/shared-types';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { PlanApis } from '../lib/boards';
-import { repeatOffer } from '../lib/repeat-offer';
 import type { Completable } from './completion';
 import {
   ColorView,

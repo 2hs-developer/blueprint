@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { repeatOffer } from '../lib/repeat-offer';
+import { repeatOffer } from '../src/index.js';
 
 const goal = { level: 'action', title: '매일 걷기', repeats: false, progress_pct: 0 } as const;
 

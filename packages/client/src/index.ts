@@ -21,6 +21,7 @@ export * from './boards/model.js';
 export * from './boards/draft.js';
 export * from './goals/progress-input.js';
 export * from './goals/repeat.js';
+export * from './goals/repeat-offer.js';
 export * from './goals/history.js';
 export * from './goals/saves.js';
 export * from './latest-load.js';
