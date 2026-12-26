@@ -17,7 +17,9 @@ import {
 } from 'react';
 import { useBackClosesSheets, useSheetBack } from '../lib/sheet-back';
 import { focusGoal, openerOf, returnFocus, watchPresses } from '../lib/sheet-focus';
+import { useSlow } from '../lib/use-slow';
 import { CloseIcon, LeftIcon } from './icons';
+import { SlowScreen } from './slow-screen';
 
 export type { ToastAction };
 
@@ -603,8 +605,9 @@ export function LoadNotice({
 }
 
 export function LoadingScreen() {
+  if (useSlow()) return <SlowScreen />;
   return (
-    <main className="screen" aria-busy="true" aria-label="불러오는 중">
+    <main className="screen is-loading" aria-busy="true" aria-label="불러오는 중">
       <div className="nav" />
       <div className="skeleton" style={{ width: 240, height: 32 }} />
       <div className="skeleton" style={{ height: 24 }} />

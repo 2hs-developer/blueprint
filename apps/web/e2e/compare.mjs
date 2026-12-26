@@ -1,6 +1,7 @@
 /* global process */
 // Today and Plan of a plan that has just started, laid over the approved page
 // (docs/design/flows/start.html): node apps/web/e2e/compare.mjs [folder]
+// The app for it listens on this computer only (-H 127.0.0.1): see world.mjs.
 import { openApproved } from './approved.mjs';
 import { wait } from './browser.mjs';
 import { APP, open } from './world.mjs';

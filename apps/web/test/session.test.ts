@@ -17,6 +17,7 @@ describe('who uses this page', () => {
       readSaved: async () => saved,
       holdsLogin: () => login,
       offline,
+      unreachable: (error) => (error as Error).message === 'away',
       waitMs: 3000,
       onUser: () => void seen.push('user'),
       onSaved: () => void seen.push('saved'),
@@ -50,6 +51,25 @@ describe('who uses this page', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(none.seen).toEqual(['guest']);
     expect(broken.seen).toEqual(['guest']);
+  });
+
+  it('is no guest while the server is away, whichever part says so first', async () => {
+    const { session, seen, fail } = start();
+    session.noLogin();
+    await vi.advanceTimersByTimeAsync(5000);
+    fail(new Error('away'));
+    await vi.advanceTimersByTimeAsync(0);
+    session.noLogin();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(seen).toEqual([]);
+    const saved = start({ saved: 'plans' });
+    saved.fail(new Error('away'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(saved.seen).toEqual(['saved']);
+    const guest = start({ login: false });
+    guest.fail(new Error('away'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(guest.seen).toEqual(['guest']);
   });
 
   it('decides at once without a connection, unless a login is held', async () => {

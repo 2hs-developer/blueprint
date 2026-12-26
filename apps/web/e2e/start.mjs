@@ -2,7 +2,8 @@
 // The first flow, from one line to a plan that has started, and what can go
 // wrong on the way: node apps/web/e2e/start.mjs [folder for pictures]
 // Needs a web app built or started with NEXT_PUBLIC_START_FLOW=1 against
-// http://127.0.0.1:54399 (see world.mjs).
+// http://127.0.0.1:54399, listening on this computer only: next dev -H 127.0.0.1
+// (see world.mjs).
 import { openApproved } from './approved.mjs';
 import { wait } from './browser.mjs';
 import { PASSWORD } from './server.mjs';

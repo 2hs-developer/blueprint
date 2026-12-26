@@ -111,11 +111,12 @@
 
 /* The place of a screen that is still being read: seen only when that is slow. */
 .st-waiting {
-  animation: st-late 0.2s 0.4s both;
+  animation: st-late 0.1s 0.1s both;
 }
 
 .st-waiting .skeleton {
   border-radius: 16px;
+  background: var(--bp-border);
 }
 
 @keyframes st-late {

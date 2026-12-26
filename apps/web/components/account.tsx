@@ -138,7 +138,13 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       setStatus('signed_in');
     };
     const session = startSession({
-      getUser: () => api.getUser(),
+      async getUser() {
+        const { error } = await client.auth.getSession();
+        if (error) throw error;
+        return api.getUser();
+      },
+      // No connection, or a server that is down (5xx); not a login it refused.
+      unreachable: (error) => (error as Error | null)?.name === 'AuthRetryableFetchError',
       /**
        * Without a connection an expired login cannot be renewed, so nobody says
        * who is signed in. The plans of the user this browser still holds a

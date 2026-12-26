@@ -1,6 +1,7 @@
 /* global process, console */
 // The other ways through the first flow: members, writing by hand, logging in,
 // and every way it can fail. node apps/web/e2e/start-ways.mjs [folder]
+// The app for it listens on this computer only (-H 127.0.0.1): see world.mjs.
 import { wait } from './browser.mjs';
 import { PASSWORD } from './server.mjs';
 import { APP, open } from './world.mjs';

@@ -30,6 +30,8 @@ export async function startServer() {
     /** Paths (part of them) that fail, with a 500 or without an answer. */
     broken: [],
     cut: [],
+    /** Functions that say no to what they were given. */
+    refused: [],
     /** Functions that do their work while the answer gets lost. */
     lost: [],
     users: new Map(),
@@ -322,6 +324,9 @@ export async function startServer() {
         return send(200, { result: await makePlan(userOf(userId), body) });
       }
       if (path.startsWith('rpc/')) {
+        if (state.refused.includes(path.slice(4))) {
+          return send(400, { code: '22023', message: 'invalid_plan' });
+        }
         const value = await rpc(userId, path.slice(4), body);
         if (state.lost.includes(path.slice(4))) return response.destroy();
         return send(200, value);

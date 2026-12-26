@@ -43,11 +43,13 @@ import {
 } from '../../lib/offline';
 import { BackClosesSheets, afterSheets, pushStep } from '../../lib/sheet-back';
 import { useLatestLoad } from '../../lib/use-latest-load';
+import { useSlow } from '../../lib/use-slow';
 import { useAccount } from '../account';
 import { BoardMenu } from '../board-menu';
 import { GoalSheet, type SheetTarget } from '../goal-sheet';
 import { useBoardFormat, withDefaultView } from '../plan-formats';
 import { BottomTabs, Card, MainButton, Screen, Title, focusHeading, type StartTab } from '../start';
+import { SlowScreen } from '../slow-screen';
 import { useToast } from '../ui';
 import { AddSheet, AreaSheet, EditSheet, WishSheet } from './item-sheets';
 import './plan.css';
@@ -637,8 +639,9 @@ function Failed({ onRetry }: { onRetry(): Promise<void> }) {
   );
 }
 
-/** Where things will stand. Nothing is drawn unless the wait is long. */
+/** Where things will stand, in grey; after a long wait the way to try again. */
 export function Waiting({ tab = 'today' }: { tab?: StartTab }) {
+  if (useSlow()) return <SlowScreen />;
   return (
     <Screen>
       <div className="st-waiting" aria-busy="true" role="status" aria-label={COPY.common.loading}>

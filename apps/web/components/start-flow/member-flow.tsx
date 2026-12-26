@@ -35,7 +35,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isOnline } from '../../lib/offline';
 import { afterSheets } from '../../lib/sheet-back';
-import { clearStartDraft, startDrafts } from '../../lib/start-flow';
+import { clearStartDraft, handSent, startDrafts } from '../../lib/start-flow';
 import { getSupabase } from '../../lib/supabase';
 import { loginPath } from '../../lib/paths';
 import { useAccount } from '../account';
@@ -363,7 +363,6 @@ export function MemberFlow({
       setBusy(true);
       const { text: lines, items } = from;
       const picks = picksOf(from);
-      const before = await startDrafts.read(viewer);
       await save({ hand: { text: lines, items, picks }, sent: true });
       const read = await startDrafts.read(viewer);
       const kept = read.state === 'own' && read.draft.hand?.text === lines ? read.draft : null;
@@ -375,23 +374,20 @@ export function MemberFlow({
         lineOver(line),
         startChoice(localClock()).start_day,
       );
+      const client = getSupabase();
+      const plans = client && createBoardsApi(client, 'web');
+      const sent = await handSent.read(change_id);
+      if (!sent && plans) {
+        // The first press: remember which plans are not the one of these lines.
+        const list = await plans.listBoards().catch(() => null);
+        if (list) await handSent.write({ change_id, boards: list.map(({ board }) => board.id) });
+      }
       let result = await start(plan, { leftover });
       // The same lines were sent before, perhaps for another first day. If that
       // worked and only its answer was lost, the plan is there already.
-      const sentBefore =
-        before.state === 'own' &&
-        before.draft.hand?.sent === true &&
-        before.draft.hand.change_id === change_id;
-      if (result === 'refused' && sentBefore) {
-        const client = getSupabase();
-        const made =
-          client &&
-          (await madeFromHand(
-            createBoardsApi(client, 'web'),
-            items.map(({ title }) => title),
-            before.draft.saved_at,
-          ).catch(() => false));
-        if (made) result = 'started';
+      if (result === 'refused' && sent && plans) {
+        const titles = planItems(plan.draft).map(({ title }) => title);
+        if (await madeFromHand(plans, titles, sent.boards).catch(() => false)) result = 'started';
       }
       if (result === 'started') {
         // Lines written while it was starting are not in that plan: they stay.

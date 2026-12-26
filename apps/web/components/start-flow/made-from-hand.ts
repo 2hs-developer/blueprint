@@ -1,22 +1,22 @@
 import type { BoardsApi } from '@blueprint/client';
 
-/** Clocks of a device and a server differ a little. */
-const CLOCKS_MS = 10 * 60 * 1000;
+const sorted = (titles: readonly string[]) => JSON.stringify([...titles].sort());
 
 /**
- * Whether these lines became a plan already: one made after they were last
- * changed, with every one of them in it.
+ * Whether these lines became a plan already: one that was not there before
+ * they were first sent, with exactly these items. Anything less is not
+ * certain, and the lines must stay.
  */
 export async function madeFromHand(
   boards: Pick<BoardsApi, 'listBoards' | 'getBoard'>,
   titles: readonly string[],
-  savedAt: string,
+  before: readonly string[],
 ): Promise<boolean> {
-  const since = Date.parse(savedAt) - CLOCKS_MS;
   for (const { board } of await boards.listBoards()) {
-    if (Date.parse(board.created_at) < since) continue;
+    if (before.includes(board.id)) continue;
     const goals = (await boards.getBoard(board.id))?.goals ?? [];
-    if (titles.every((title) => goals.some((goal) => goal.title === title))) return true;
+    const items = goals.filter(({ level }) => level === 'action').map(({ title }) => title);
+    if (sorted(items) === sorted(titles)) return true;
   }
   return false;
 }

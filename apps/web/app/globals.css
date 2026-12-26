@@ -693,6 +693,11 @@ fieldset:disabled .chip {
   animation: pulse 1.6s ease-in-out infinite;
 }
 
+/* A whole page of it: grey enough not to look empty. */
+.is-loading > .skeleton {
+  background: var(--bp-border);
+}
+
 @keyframes pulse {
   50% {
     opacity: 0.45;

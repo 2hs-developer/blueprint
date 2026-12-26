@@ -4,6 +4,7 @@ import {
   type StartProvider,
   type StartViewer,
 } from '@blueprint/client';
+import { createHandSent } from './hand-sent';
 
 /** The new first flow. Off until `make-plan` and `start_plan` are deployed. */
 export const START_FLOW = process.env.NEXT_PUBLIC_START_FLOW === '1';
@@ -24,8 +25,13 @@ const storage: OfflineStorage = {
 /** What is typed and not a plan yet, on this device. */
 export const startDrafts = createStartDraftStore(storage);
 
+export const handSent = createHandSent(storage);
+
 /** On every sign-out, after deleting the account, and once a plan started. */
-export const clearStartDraft = (): Promise<void> => startDrafts.clear();
+export async function clearStartDraft(): Promise<void> {
+  await handSent.clear();
+  await startDrafts.clear();
+}
 
 /** Someone who pressed the button before signing in: go on by itself. */
 export async function wantsPlan(viewer: StartViewer): Promise<boolean> {

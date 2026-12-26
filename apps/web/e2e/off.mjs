@@ -1,6 +1,7 @@
 /* global process */
 // The switch off (the default): the first screens stay as they were, and the
 // new tabs are there. Needs a build without NEXT_PUBLIC_START_FLOW:
+// pnpm exec next start -H 127.0.0.1 -p 3124 (never without -H: see world.mjs)
 // APP=http://localhost:3124 node apps/web/e2e/off.mjs [folder]
 import { wait } from './browser.mjs';
 import { APP, open } from './world.mjs';

@@ -12,6 +12,8 @@ interface StartOptions<Saved> {
   offline: boolean;
   /** How long to wait before what is on this device is shown. */
   waitMs: number;
+  /** The error says that the server was not reached: no answer about the login. */
+  unreachable(error: unknown): boolean;
   onUser(user: AccountUser): void;
   onSaved(saved: Saved): void;
   onGuest(): void;
@@ -26,6 +28,8 @@ export function startSession<Saved>(options: StartOptions<Saved>) {
   const { getUser, readSaved, holdsLogin, onUser, onSaved, onGuest } = options;
   let active = true;
   let known = false;
+  /** `getUser` is not through, or did not reach the server. */
+  let open = true;
 
   const useSaved = async (answered: boolean) => {
     const saved = await readSaved().catch(() => null);
@@ -43,20 +47,24 @@ export function startSession<Saved>(options: StartOptions<Saved>) {
   void getUser()
     .then((user) => {
       if (!active) return;
+      open = false;
       clearTimeout(timer);
       if (!user) return useSaved(true);
       known = true;
       onUser(user);
     })
-    .catch(() => useSaved(true));
+    .catch((error: unknown) => {
+      open = holdsLogin() && options.unreachable(error);
+      return useSaved(!open);
+    });
 
   return {
     /** The login says who it is, or that it ended. */
     setKnown(value: boolean) {
       known = value;
     },
-    /** Supabase could not give a login; see `useSaved`. */
-    noLogin: () => void useSaved(true),
+    /** Supabase gives no login (yet): while it is `open`, that is no answer. */
+    noLogin: () => void (open && holdsLogin() ? undefined : useSaved(true)),
     stop() {
       active = false;
       clearTimeout(timer);

@@ -1,5 +1,13 @@
 /* global process, console */
 // The people and plans the tests start from.
+//
+// The app for the tests, from apps/web, with NEXT_PUBLIC_START_FLOW=1 for all
+// but off.mjs, and stopped again afterwards:
+//   NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54399
+//   NEXT_PUBLIC_SUPABASE_ANON_KEY=local-test-key
+//   pnpm exec next dev -H 127.0.0.1 -p 3123
+// Always with `-H 127.0.0.1`: without it Next.js listens on every address of
+// the computer, which can be reachable from the internet.
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { startPlanInput } from '@blueprint/core';
@@ -38,7 +46,7 @@ export async function open(folder) {
     }
     checking -= 1;
     // What a failed check left broken is not the next one's trouble.
-    if (!checking) Object.assign(server.state, { broken: [], cut: [], lost: [] });
+    if (!checking) Object.assign(server.state, { broken: [], cut: [], lost: [], refused: [] });
     if (!checking) {
       await Promise.all(opened.map((person) => person.close().catch(() => undefined)));
       opened = [];

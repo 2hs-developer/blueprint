@@ -1,6 +1,7 @@
 /* global console, process */
 // Today and Plan, for a plan from before and for the new kind, with nothing
 // that people can do now left out: node apps/web/e2e/plan.mjs [folder]
+// The app for it listens on this computer only (-H 127.0.0.1): see world.mjs.
 import { wait } from './browser.mjs';
 import { APP, open } from './world.mjs';
 

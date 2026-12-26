@@ -2,6 +2,7 @@
 // Every screen in the dark, small, with double text, and wide: nothing sticks
 // out, nothing is cut, everything can be pressed.
 // node apps/web/e2e/looks.mjs [folder for pictures]
+// The app for it listens on this computer only (-H 127.0.0.1): see world.mjs.
 import { wait } from './browser.mjs';
 import { APP, open } from './world.mjs';
 

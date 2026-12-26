@@ -2,6 +2,7 @@
 // What must never get lost or reach the wrong person in the first flow: answers
 // that do not arrive, two tabs, another account, an old agreement.
 // node apps/web/e2e/start-kept.mjs [folder]
+// The app for it listens on this computer only (-H 127.0.0.1): see world.mjs.
 import { wait } from './browser.mjs';
 import { PASSWORD } from './server.mjs';
 import { APP, open } from './world.mjs';
@@ -89,6 +90,53 @@ await check('... and other lines afterwards are a plan of their own', async () =
   expect((await boards(user)).length === 2, `${(await boards(user)).length} plans`);
   const found = await titles(user);
   expect(found.includes('그림 그리기') && found.includes('책 읽기'), found.join());
+});
+await check('refused twice next to an older plan with the same item: the lines stay', async () => {
+  const user = await someone();
+  const person = await browser.person();
+  await signIn(person, user);
+  await person.press('AI 없이 직접 적기');
+  await person.type(HAND, '물 한 잔 매일\n책 읽기');
+  await start(person);
+  await person.until(`!!document.querySelector('.st-tabs')`);
+  await person.go(`${APP}/new?step=manual`);
+  await person.until(`!!document.querySelector('main textarea')`);
+  await wait(300);
+  await person.type(HAND, '책 읽기');
+  state.refused = ['start_plan'];
+  for (let turn = 0; turn < 3; turn += 1) {
+    await start(person);
+    await person.sees('시작하지 못했어요.');
+    await wait(500);
+    expect((await field(person)) === '책 읽기', 'the lines are gone');
+  }
+  // Also after a reload, and then they do become a plan.
+  await person.go(`${APP}/new?step=manual`);
+  await person.until(`document.querySelector('main textarea')?.value === '책 읽기'`);
+  await start(person);
+  await person.sees('시작하지 못했어요.');
+  expect((await field(person)) === '책 읽기', 'the lines are gone after a reload');
+  state.refused = [];
+  await start(person);
+  await person.until(`!!document.querySelector('.st-tabs')`);
+  expect((await boards(user)).length === 2, 'not two plans');
+});
+await check('the answer is lost, then a refusal: the plan that was made is found', async () => {
+  const user = await someone();
+  const person = await browser.person();
+  await signIn(person, user);
+  await person.press('AI 없이 직접 적기');
+  await person.type(HAND, '물 한 잔 매일\n책 읽기');
+  state.lost = ['start_plan'];
+  await start(person);
+  await person.sees('시작하지 못했어요.');
+  state.lost = [];
+  // As on the next day: the same number with another first day.
+  state.refused = ['start_plan'];
+  await start(person);
+  await person.until(`!!document.querySelector('.st-tabs')`);
+  expect((await boards(user)).length === 1, 'not one plan');
+  expect(!(await person.run(`localStorage.getItem('blueprint.start')`)), 'the lines are left');
 });
 await check('the AI plan, the answer is lost: again leads to the one plan', async () => {
   const { user, person } = await withDraft();

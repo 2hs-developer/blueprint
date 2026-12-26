@@ -2,6 +2,7 @@ import { AppError } from '@blueprint/client';
 import type { PlanDraft, PlanStart } from '@blueprint/shared-types';
 import { describe, expect, it } from 'vitest';
 import { madeFromHand } from '../components/start-flow/made-from-hand';
+import { createHandSent } from '../lib/hand-sent';
 import { createRowSaver } from '../components/start-flow/row-saver';
 
 const item = (id: string, title: string) => ({
@@ -112,18 +113,38 @@ describe('saving a plan before it starts', () => {
 });
 
 describe('lines whose start got no answer', () => {
-  const board = (id: string, created_at: string) => ({ board: { id, created_at } });
+  const plans: Record<string, string[]> = { old: ['물 한 잔', '책 읽기'], new: ['책 읽기'] };
   const boards = {
-    listBoards: async () => [
-      board('old', '2026-12-01T00:00:00Z'),
-      board('new', '2026-12-26T03:00:05Z'),
-    ],
-    getBoard: async () => ({ goals: [{ title: '산책' }, { title: '물' }] }),
+    listBoards: async () => Object.keys(plans).map((id) => ({ board: { id } })),
+    getBoard: async (id: string) => ({
+      goals: [
+        { level: 'core', title: '2027년' },
+        ...plans[id]!.map((title) => ({ level: 'action', title })),
+      ],
+    }),
   } as unknown as Parameters<typeof madeFromHand>[0];
-  it('finds the plan with all of them, made since then', async () => {
-    const at = '2026-12-26T03:00:00Z';
-    expect(await madeFromHand(boards, ['산책', '물'], at)).toBe(true);
-    expect(await madeFromHand(boards, ['산책', '책'], at)).toBe(false);
-    expect(await madeFromHand(boards, ['산책'], '2026-12-27T03:00:00Z')).toBe(false);
+
+  it('finds only a plan that was not there before, with exactly these items', async () => {
+    expect(await madeFromHand(boards, ['책 읽기'], ['old'])).toBe(true);
+    expect(await madeFromHand(boards, ['책 읽기'], ['old', 'new'])).toBe(false);
+    // The older plan has it too, among others.
+    expect(await madeFromHand(boards, ['물 한 잔'], [])).toBe(false);
+    expect(await madeFromHand(boards, ['책 읽기', '책 읽기'], ['old'])).toBe(false);
+    expect(await madeFromHand(boards, ['책 읽기', '물 한 잔'], [])).toBe(true);
+  });
+
+  it('remembers the plans from before for these lines only', async () => {
+    const map = new Map<string, string>();
+    const storage = {
+      getItem: async (key: string) => map.get(key) ?? null,
+      setItem: async (key: string, value: string) => void map.set(key, value),
+      removeItem: async (key: string) => void map.delete(key),
+    };
+    await createHandSent(storage).write({ change_id: 'a', boards: ['old'] });
+    const reopened = createHandSent(storage);
+    expect(await reopened.read('a')).toEqual({ change_id: 'a', boards: ['old'] });
+    expect(await reopened.read('b')).toBeNull();
+    await reopened.clear();
+    expect(await reopened.read('a')).toBeNull();
   });
 });
