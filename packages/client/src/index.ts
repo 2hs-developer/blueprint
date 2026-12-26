@@ -34,3 +34,4 @@ export * from './reminders/api.js';
 export * from './widgets/model.js';
 export * from './widgets/api.js';
 export * from './offline/index.js';
+export * from './start/index.js';

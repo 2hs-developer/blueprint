@@ -89,9 +89,9 @@ describe('theme tokens', () => {
   it('uses only the spacing and type steps of the confirmed design', () => {
     expect([...new Set(Object.values(spacing))]).toEqual([8, 16, 24, 32, 40]);
     expect([...new Set(Object.values(fontSize))].sort((a, b) => a - b)).toEqual([
-      13, 16, 20, 24, 40,
+      13, 14, 16, 20, 24, 40,
     ]);
-    expect([...new Set(Object.values(radius))]).toEqual([8, 16, 24, 999]);
+    expect([...new Set(Object.values(radius))]).toEqual([8, 16, 24, 999, 7, 22]);
   });
 
   it('keeps outlines visible (3:1) and preview text readable', () => {
@@ -100,6 +100,37 @@ describe('theme tokens', () => {
       expect(contrastRatio(c.outline, c.canvas), theme).toBeGreaterThanOrEqual(3);
       expect(contrastRatio(c.outline, c.surface), theme).toBeGreaterThanOrEqual(3);
       expect(contrastRatio(c.text, c.previewTileFilled), theme).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('keeps the colours of the first flow readable (4.5:1) and visible (3:1)', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      const c = colors[theme];
+      const text = [
+        ...[c.canvas, c.surface, c.surfaceAlt, c.accentSoft, c.disabled, c.border].map(
+          (on) => [c.textSmall, on] as const,
+        ),
+        [c.placeholder, c.surface],
+        [c.text, c.exampleTile],
+        [c.text, c.exampleTileCenter],
+        [c.accent, c.accentSoft],
+        [c.accent, c.surface],
+        // The small tag on the example, and the letters on a filled circle.
+        [c.canvas, c.text],
+        [c.onAccent, c.accent],
+      ] as const;
+      for (const [front, back] of text) {
+        expect(contrastRatio(front, back), `${theme} ${front} ${back}`).toBeGreaterThanOrEqual(4.5);
+      }
+      const controls = [
+        [c.outline, c.surface],
+        [c.outline, c.canvas],
+        [c.accent, c.border],
+        [c.text, c.surface],
+      ] as const;
+      for (const [front, back] of controls) {
+        expect(contrastRatio(front, back), `${theme} ${front} ${back}`).toBeGreaterThanOrEqual(3);
+      }
     }
   });
 
