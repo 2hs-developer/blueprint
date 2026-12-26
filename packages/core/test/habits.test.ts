@@ -394,6 +394,8 @@ describe('one date of a habit', () => {
       checked: false,
       week_done: null,
       week_target: null,
+      week_days_left: null,
+      week_shortened: false,
       due: true,
     });
     expect(habitDay(rules, period(4, 31), days(5), jan(5))).toMatchObject({

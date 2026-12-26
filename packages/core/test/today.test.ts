@@ -500,7 +500,12 @@ describe('today picks: edge cases', () => {
     const fixture = board(2, [2, 2], () => 100);
     const earlier = fixture.actions.flat().map((node) => log(node, 0, 100, at('2027-03-10')));
     const finished = run(fixture.nodes, earlier);
-    expect(finished).toEqual({ state: 'all_done', picks: [], done_count: 0 });
+    expect(finished).toEqual({
+      state: 'all_done',
+      picks: [],
+      done_count: 0,
+      due_habits_not_shown: 0,
+    });
 
     const last = fixture.actions[1]![1]!;
     const today = run(fixture.nodes, [
@@ -514,8 +519,18 @@ describe('today picks: edge cases', () => {
 
   it('returns nothing for a board without action goals', () => {
     const fixture = board(3, [0, 0, 0]);
-    expect(run(fixture.nodes)).toEqual({ state: 'no_actions', picks: [], done_count: 0 });
-    expect(run([])).toEqual({ state: 'no_actions', picks: [], done_count: 0 });
+    expect(run(fixture.nodes)).toEqual({
+      state: 'no_actions',
+      picks: [],
+      done_count: 0,
+      due_habits_not_shown: 0,
+    });
+    expect(run([])).toEqual({
+      state: 'no_actions',
+      picks: [],
+      done_count: 0,
+      due_habits_not_shown: 0,
+    });
   });
 
   it('returns nothing for an archived board', () => {
@@ -524,6 +539,7 @@ describe('today picks: edge cases', () => {
       state: 'archived',
       picks: [],
       done_count: 0,
+      due_habits_not_shown: 0,
     });
   });
 

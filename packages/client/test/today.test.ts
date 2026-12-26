@@ -330,6 +330,32 @@ describe('habits on the home', () => {
     expect(dueToday.picks.map((pick) => pick.reason).slice(0, 2)).toEqual(['overdue', 'habit_due']);
   });
 
+  it('orders habits by urgency, counts the ones not shown and notes a short first week', () => {
+    const { detail, logs } = sample();
+    // Tuesday: 31 has its fixed day. 32 began today, seven times a week.
+    const tuesday: TodayClock = { ...CLOCK, now: '2027-03-16T03:00:00.000Z', today: '2027-03-16' };
+    const week = habits();
+    week.rules[2] = rule(32, '2027-03-16', { kind: 'weekly_count', times_per_week: 7 });
+    const home = buildHomeModel(detail, logs, tuesday, 2, week);
+    // 21 is a goal due today and keeps its place.
+    expect(home.picks.map((pick) => pick.goal_id)).toEqual([uuid(21), uuid(31)]);
+    expect(home.due_habits_not_shown).toBe(2);
+    const all = buildHomeModel(detail, logs, tuesday, 10, week);
+    expect(all.due_habits_not_shown).toBe(0);
+    const notes = all.picks.filter((pick) => pick.week_note !== null);
+    expect(notes.map((pick) => [pick.goal_id, pick.week_note])).toEqual([
+      [uuid(32), '이번 주는 6번만 하면 돼요'],
+    ]);
+    // The order of the shown picks survives a check.
+    const checked = log(31, 20, 21, at('2027-03-16', '08:00:00'), {
+      habit_date: '2027-03-16',
+      habit_checked: true,
+    });
+    week.checks = [check(31, '2027-03-16')];
+    const after = buildHomeModel(detail, [...logs, checked], tuesday, 2, week);
+    expect(after.picks.map((pick) => pick.goal_id)).toEqual(home.picks.map((pick) => pick.goal_id));
+  });
+
   it('never offers +10% for a habit, and not for a finished pick', () => {
     const { detail, logs } = sample();
     const home = buildHomeModel(detail, logs, CLOCK, undefined, habits());
@@ -695,7 +721,7 @@ describe('today api', () => {
       goal_nodes: { board_id: BOARD, boards: { is_archived: false } },
     };
     const some = fake({ progress_logs: { data: [row], error: null } });
-    expect(await some.api.lastWorkedOnBoard()).toBe(BOARD);
+    expect(await some.api.lastWorkedOnBoard()).toEqual({ board_id: BOARD, logged_at: CLOCK.now });
     expect(await fake().api.lastWorkedOnBoard()).toBeNull();
   });
 

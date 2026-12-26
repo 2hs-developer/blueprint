@@ -1,6 +1,7 @@
 import {
   localDateOf,
   pickTodayGoals,
+  rankHabits,
   summarizeActivity,
   summarizeHabits,
   type HabitDay,
@@ -53,6 +54,8 @@ export interface HomePick {
   can_add_progress: boolean;
   /** N-per-week habits only: checks so far and the target for this week. */
   habit_week: { done: number; target: number } | null;
+  /** `shortWeekNote` of the habit: set only in a first week that began late. */
+  week_note: string | null;
   title: string;
   /** Title of the sub goal the action belongs to. */
   area_title: string | null;
@@ -96,6 +99,8 @@ export interface HomeModel {
   picks: HomePick[];
   /** How many picks are done today. */
   done_count: number;
+  /** Habits still to be done today that are not among `picks`. */
+  due_habits_not_shown: number;
   recent: RecentChange[];
 }
 
@@ -126,6 +131,18 @@ export function describeReason(
     case 'first_step':
       return '여기서부터 시작해 봐요';
   }
+}
+
+/**
+ * Why this week asks for fewer times than the title says: the repeat began in
+ * the middle of the week. Null in every other case.
+ */
+export function shortWeekNote(
+  day: Pick<HabitDay, 'week_shortened' | 'week_target'>,
+): string | null {
+  return day.week_shortened && day.week_target !== null
+    ? `이번 주는 ${day.week_target}번만 하면 돼요`
+    : null;
 }
 
 export const DONE_TODAY_TEXT = '오늘 끝냈어요';
@@ -240,6 +257,14 @@ export function buildHomeModel(
     utcOffsetMinutes: clock.utcOffsetMinutes,
     archived: detail.board.is_archived,
     habits: habitDays,
+    habitRanks: rankHabits(
+      habits.rules,
+      habits.checks,
+      detail.board,
+      logs,
+      clock.today,
+      clock.utcOffsetMinutes,
+    ),
     ...(limit === undefined ? {} : { limit }),
   });
   const core = detail.goals.find((goal) => goal.level === 'core' && goal.parent_goal_id === null);
@@ -259,6 +284,7 @@ export function buildHomeModel(
           habit && habit.week_target !== null
             ? { done: habit.week_done ?? 0, target: habit.week_target }
             : null,
+        week_note: habit ? shortWeekNote(habit) : null,
         title: pick.goal.title,
         area_title: pick.area?.title ?? null,
         progress_pct: pick.goal.progress_pct,
@@ -274,6 +300,7 @@ export function buildHomeModel(
       };
     }),
     done_count: today.done_count,
+    due_habits_not_shown: today.due_habits_not_shown,
     recent: recentChanges(
       detail,
       logs,

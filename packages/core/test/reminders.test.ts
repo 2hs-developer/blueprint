@@ -299,6 +299,12 @@ describe('order', () => {
     expect(order).toEqual([actions[3]!.id, actions[2]!.id, actions[1]!.id, actions[0].id]);
   });
 
+  it('names the most urgent habit first, as the home does', () => {
+    const { goals, actions } = plan({}, {});
+    const monday = { ...daily(actions[1]!), kind: 'weekdays' as const, weekdays: [1] };
+    expect(run(goals, { rules: [daily(actions[0]), monday] })?.goal_id).toBe(actions[1]!.id);
+  });
+
   it('does not let a daily habit crowd out a stale goal', () => {
     const { goals, actions } = plan({}, { progress_pct: 30 });
     const kinds = planReminders(input(goals, { rules: [daily(actions[0])] })).map((r) => r.kind);

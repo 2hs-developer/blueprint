@@ -30,8 +30,19 @@
  *    (`due`) or after it was checked today (then `done_today`). On other days
  *    — not a chosen weekday, outside its period, or this week's count already
  *    reached — it is not in the list. Its reason is `habit_due` and it ranks
- *    with the `due_soon` group as "due today" (key 0), so by board position
- *    among goals due today. The caps of rules 4 and 4h apply to it.
+ *    with the `due_soon` group as "due today" (key 0). The caps of rules 4 and
+ *    4h apply to it.
+ *
+ * 1o. Order among habits (`habitRanks`, from `rankHabits`). Goals due today
+ *    keep their place among the habits by board position; the places of the
+ *    habits are filled in this order:
+ *      1. fixed weekdays (not all seven): today's chance does not come back;
+ *      2. N per week with at most `TIGHT_SPARE_DAYS` days to spare for what is
+ *         left of this week's target, fewest spare days first;
+ *      3. every other habit.
+ *    Inside each: longest unchecked first (never checked counts as longest),
+ *    then board position. All of it is the state at the start of today: a check
+ *    or uncheck made today, for whichever date, does not change the order.
  *
  * 2. Reason and order. Each candidate gets the first reason that applies; the
  *    list is ordered by reason, then by the key given, then by board position
@@ -106,7 +117,8 @@ import type {
   ProgressLog,
 } from '@blueprint/shared-types';
 import { buildGoalTree, type GoalLike } from '../goal-graph/tree.js';
-import { habitDay, habitPeriod, type HabitDay, type HabitRule } from '../habits/rules.js';
+import { weekStart } from '../habits/dates.js';
+import { habitDay, habitPeriod, ruleOn, type HabitDay, type HabitRule } from '../habits/rules.js';
 
 export const TODAY_PICK_LIMIT = 5;
 export const FIRST_STEP_PICKS = 3;
@@ -115,6 +127,8 @@ export const OVERDUE_MAX_DAYS = 14;
 export const MAX_OVERDUE_PICKS = 2;
 export const MAX_PICKS_PER_AREA = 2;
 export const DEFAULT_STALE_DAYS = 7;
+/** An N-per-week habit is tight with this many days to spare, or fewer. */
+export const TIGHT_SPARE_DAYS = 1;
 
 const STALE_DAYS_BY_PERIOD: Record<GoalPeriod, number> = {
   day: 2,
@@ -146,6 +160,9 @@ export type TodayLog = Pick<
 > & {
   /** An undo is not a touch: it never moves "last touched". */
   is_undo?: boolean | null;
+  /** Set for a habit check or uncheck: the date it is about, and which. */
+  habit_date?: string | null;
+  habit_checked?: boolean | null;
 };
 
 /** How a habit stands today: the fields of `habitDay(...)` the rule needs. */
@@ -155,6 +172,19 @@ export interface TodayHabit {
   checked: boolean;
   /** Something is still left to do today. */
   due: boolean;
+}
+
+/** What orders a habit among the habits due today (rule 1o), as of the start of today. */
+export interface HabitRank {
+  /** Repeats on fixed weekdays, not on all seven. */
+  fixed_weekday: boolean;
+  /**
+   * N per week: days left this week, today included, minus checks still
+   * needed; never below 0. Null for other rules.
+   */
+  spare_days: number | null;
+  /** Latest checked date before today. Null when none is known. */
+  last_checked: string | null;
 }
 
 /** Progress history split around the start of the user's day. */
@@ -179,6 +209,8 @@ export interface TodayInput<T extends TodayGoalLike> {
    * an entry is an ordinary goal.
    */
   habits?: ReadonlyMap<string, TodayHabit>;
+  /** Order among habits (rule 1o), from `rankHabits`. Without it: board position. */
+  habitRanks?: ReadonlyMap<string, HabitRank>;
   /** Default 5. */
   limit?: number;
   /** An archived board has no list. */
@@ -213,6 +245,8 @@ export interface TodayPicks<T> {
   picks: TodayPick<T>[];
   /** How many of the picks are done today. */
   done_count: number;
+  /** Habits still to be done today that are not among the picks. */
+  due_habits_not_shown: number;
 }
 
 /** The local calendar date (YYYY-MM-DD) of an instant for a UTC offset. */
@@ -300,6 +334,40 @@ function compareRank<T>(a: Candidate<T>, b: Candidate<T>): number {
   return a.boardIndex - b.boardIndex;
 }
 
+/** Rule 1o, for two habits. */
+function compareHabits<T extends TodayGoalLike>(
+  a: Candidate<T>,
+  b: Candidate<T>,
+  ranks: ReadonlyMap<string, HabitRank>,
+): number {
+  // [group, spare days]
+  const urgency = (rank: HabitRank | undefined): [number, number] => {
+    if (rank?.fixed_weekday) return [0, 0];
+    const spare = rank?.spare_days ?? null;
+    return spare !== null && spare <= TIGHT_SPARE_DAYS ? [1, spare] : [2, 0];
+  };
+  const [rankA, rankB] = [ranks.get(a.goal.id), ranks.get(b.goal.id)];
+  const [groupA, spareA] = urgency(rankA);
+  const [groupB, spareB] = urgency(rankB);
+  if (groupA !== groupB) return groupA - groupB;
+  if (spareA !== spareB) return spareA - spareB;
+  // YYYY-MM-DD sorts as text; never checked ('') comes first.
+  const [lastA, lastB] = [rankA?.last_checked ?? '', rankB?.last_checked ?? ''];
+  if (lastA !== lastB) return lastA < lastB ? -1 : 1;
+  return a.boardIndex - b.boardIndex;
+}
+
+/** All candidates in the order of rule 2, the habits among them in that of rule 1o. */
+function rankAll<T extends TodayGoalLike>(
+  all: readonly Candidate<T>[],
+  ranks: ReadonlyMap<string, HabitRank>,
+): Candidate<T>[] {
+  const ranked = [...all].sort(compareRank);
+  const habits = ranked.filter((item) => item.habit).sort((a, b) => compareHabits(a, b, ranks));
+  let next = 0;
+  return ranked.map((item) => (item.habit ? habits[next++]! : item));
+}
+
 /** How many of `limit` places are kept for goals that are not habits (rule 4h). */
 export function placesForGoals(limit: number): number {
   return Math.max(1, Math.floor((limit * 2) / 5));
@@ -364,7 +432,8 @@ export function pickTodayGoals<T extends TodayGoalLike>(input: TodayInput<T>): T
   const { goals, activity, today, utcOffsetMinutes } = input;
   const todayNumber = dayNumber(today);
   const limit = Math.max(0, Math.floor(input.limit ?? TODAY_PICK_LIMIT));
-  if (input.archived) return { state: 'archived', picks: [], done_count: 0 };
+  if (input.archived)
+    return { state: 'archived', picks: [], done_count: 0, due_habits_not_shown: 0 };
 
   const tree = buildGoalTree(goals);
 
@@ -475,7 +544,9 @@ export function pickTodayGoals<T extends TodayGoalLike>(input: TodayInput<T>): T
   };
   for (const root of tree.roots) walk(root, null);
 
-  if (actionCount === 0) return { state: 'no_actions', picks: [], done_count: 0 };
+  if (actionCount === 0) {
+    return { state: 'no_actions', picks: [], done_count: 0, due_habits_not_shown: 0 };
+  }
 
   const brandNew =
     habitCount === 0 &&
@@ -495,7 +566,7 @@ export function pickTodayGoals<T extends TodayGoalLike>(input: TodayInput<T>): T
       .sort(compareRank);
     chosen = select(ranked, Math.min(limit, FIRST_STEP_PICKS), 1);
   } else {
-    chosen = select([...all].sort(compareRank), limit, MAX_PICKS_PER_AREA);
+    chosen = select(rankAll(all, input.habitRanks ?? new Map()), limit, MAX_PICKS_PER_AREA);
   }
 
   const picks = chosen.map((item): TodayPick<T> => ({
@@ -510,7 +581,15 @@ export function pickTodayGoals<T extends TodayGoalLike>(input: TodayInput<T>): T
     habit: item.habit,
   }));
   const state: TodayState = openCount === 0 ? 'all_done' : brandNew ? 'first_steps' : 'active';
-  return { state, picks, done_count: picks.filter((pick) => pick.done_today).length };
+  const shown = new Set(chosen.map((item) => item.goal.id));
+  return {
+    state,
+    picks,
+    done_count: picks.filter((pick) => pick.done_today).length,
+    due_habits_not_shown: all.filter(
+      (item) => item.habit && !item.done_today && !shown.has(item.goal.id),
+    ).length,
+  };
 }
 
 /**
@@ -543,4 +622,67 @@ export function summarizeHabits(
       days.set(goalId, habitDay(goalRules, period, checksByGoal.get(goalId) ?? [], today));
   }
   return days;
+}
+
+/**
+ * How every habit of a board ranks today (rule 1o), for `TodayInput.habitRanks`.
+ * `rules` and `checks` as for `summarizeHabits`. `logs` are those given to
+ * `summarizeActivity`: today's take today's checks and unchecks back out, the
+ * ones before today tell when a habit was last checked before this week. A
+ * check of an earlier week that was taken back later still counts there.
+ */
+export function rankHabits(
+  rules: readonly (HabitRule & Pick<GoalRepeatRule, 'goal_node_id'>)[],
+  checks: readonly Pick<HabitCheck, 'goal_node_id' | 'check_date'>[],
+  board: Pick<Board, 'year' | 'period_end'>,
+  logs: readonly TodayLog[],
+  today: string,
+  utcOffsetMinutes: number,
+): Map<string, HabitRank> {
+  const datesByGoal = new Map<string, Set<string>>();
+  const datesOf = (goalId: string): Set<string> => {
+    const dates = datesByGoal.get(goalId) ?? new Set<string>();
+    datesByGoal.set(goalId, dates);
+    return dates;
+  };
+  for (const check of checks) datesOf(check.goal_node_id).add(check.check_date);
+
+  // Newest first, so the first change of today to a date decides last: a date
+  // checked then was not checked before, and the other way round.
+  const earlier: TodayLog[] = [];
+  const newestFirst = [...logs].sort((a, b) => Date.parse(b.logged_at) - Date.parse(a.logged_at));
+  for (const log of newestFirst) {
+    if (!log.habit_date) continue;
+    if (localDateOf(log.logged_at, utcOffsetMinutes) < today) earlier.push(log);
+    else if (log.habit_checked) datesOf(log.goal_node_id).delete(log.habit_date);
+    else datesOf(log.goal_node_id).add(log.habit_date);
+  }
+  // For this week the checks themselves say what is still checked.
+  const monday = weekStart(today);
+  for (const log of earlier) {
+    if (log.habit_checked && log.habit_date! < monday) {
+      datesOf(log.goal_node_id).add(log.habit_date!);
+    }
+  }
+
+  const startChecks = [...datesByGoal].flatMap(([goal_node_id, dates]) =>
+    [...dates].map((check_date) => ({ goal_node_id, check_date })),
+  );
+  const ranks = new Map<string, HabitRank>();
+  for (const [goalId, day] of summarizeHabits(rules, startChecks, board, today)) {
+    const rule = ruleOn(
+      rules.filter((item) => item.goal_node_id === goalId),
+      today,
+    );
+    const before = [...datesOf(goalId)].filter((date) => date < today).sort();
+    ranks.set(goalId, {
+      fixed_weekday: rule?.kind === 'weekdays' && (rule.weekdays ?? []).length < 7,
+      spare_days:
+        day.week_target === null || day.week_days_left === null
+          ? null
+          : Math.max(0, day.week_days_left - (day.week_target - (day.week_done ?? 0))),
+      last_checked: before.at(-1) ?? null,
+    });
+  }
+  return ranks;
 }

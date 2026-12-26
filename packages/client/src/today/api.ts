@@ -1,10 +1,16 @@
 import { clampPct } from '@blueprint/core';
-import { IdSchema, ProgressLogSchema, type ProgressLog } from '@blueprint/shared-types';
+import {
+  IdSchema,
+  ProgressLogSchema,
+  TimestampSchema,
+  type ProgressLog,
+} from '@blueprint/shared-types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError, toAppError } from '../account/errors.js';
 import type { BoardDetail, BoardsApi } from '../boards/api.js';
 import type { HabitsApi, HabitWeek } from '../boards/habits.js';
 import { progressBeforeDone } from '../goals/history.js';
+import type { LastWork } from './home.js';
 import {
   PROGRESS_STEP,
   buildHomeModel,
@@ -108,10 +114,10 @@ export function createTodayApi(client: SupabaseClient, boards: BoardsApi, habits
     },
 
     /**
-     * The board (not archived) whose progress changed last; null when nothing
-     * was done yet. The home opens it by default (see `chooseHomeBoard`).
+     * The board (not archived) whose progress changed last, and when; null when
+     * nothing was done yet. Pass it to `chooseHomeBoard`.
      */
-    async lastWorkedOnBoard(): Promise<string | null> {
+    async lastWorkedOnBoard(): Promise<LastWork | null> {
       const { data, error } = await client
         .from('progress_logs')
         .select('logged_at, goal_nodes!inner(board_id, boards!inner(is_archived))')
@@ -119,9 +125,11 @@ export function createTodayApi(client: SupabaseClient, boards: BoardsApi, habits
         .order('logged_at', { ascending: false })
         .limit(1);
       if (error) throw toAppError(error);
-      const row = (data ?? [])[0] as { goal_nodes?: { board_id?: unknown } } | undefined;
-      const parsed = IdSchema.safeParse(row?.goal_nodes?.board_id);
-      return parsed.success ? parsed.data : null;
+      const row = (data ?? [])[0] as
+        { logged_at?: unknown; goal_nodes?: { board_id?: unknown } } | undefined;
+      const board = IdSchema.safeParse(row?.goal_nodes?.board_id);
+      const at = TimestampSchema.safeParse(row?.logged_at);
+      return board.success && at.success ? { board_id: board.data, logged_at: at.data } : null;
     },
 
     /**
