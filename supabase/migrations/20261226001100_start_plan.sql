@@ -29,6 +29,10 @@
 --
 -- New error codes: invalid_plan, nothing_picked, invalid_item.
 
+-- Give up instead of making everyone wait behind this file for a busy table.
+-- Nothing is applied then; run it again.
+set local lock_timeout = '5s';
+
 -- ---------------------------------------------------------------------------
 -- 1. Columns. They live on goal_nodes only, like period: a mandalart cell has
 --    no use for them.
@@ -269,12 +273,16 @@ begin
         jsonb_build_object(
           'effective_from', r.effective_from, 'kind', r.kind, 'weekdays', r.weekdays,
           'times_per_week', r.times_per_week,
-          'last_date', coalesce(
-            r.last_date,
-            greatest(
-              r.effective_from,
-              coalesce(p_effective_from, (now() at time zone 'utc')::date)
-            ) - 1
+          -- Never before a day already checked: that day keeps counting.
+          'last_date', greatest(
+            coalesce(
+              r.last_date,
+              greatest(
+                r.effective_from,
+                coalesce(p_effective_from, (now() at time zone 'utc')::date)
+              ) - 1
+            ),
+            (select max(c.check_date) from public.habit_checks c where c.goal_node_id = v_goal.id)
           )
         )
         order by r.effective_from
@@ -295,6 +303,11 @@ begin
   if p_effective_from is null then
     raise exception 'invalid_date: say from which date the rule applies' using errcode = '22023';
   end if;
+  -- Changed before the plan starts: it still starts with the plan, so days
+  -- done early keep counting. greatest() skips the null of older plans.
+  p_effective_from := greatest(
+    p_effective_from, (select b.period_start from public.boards b where b.id = v_goal.board_id)
+  );
   if jsonb_typeof(p_rule) <> 'object' then
     raise exception 'invalid_repeat: expected an object' using errcode = '22023';
   end if;
@@ -621,8 +634,8 @@ $$;
 --                     goes on from there, and they all count
 --      stage 'later'  stop it. Checks, repeat and progress stay. A repeating
 --                     item needs "from" too: the date from which it is no
---                     longer done (kept one day longer when that day is
---                     already checked). Started again later, the days in
+--                     longer done (or the day after the last checked one, when
+--                     that is later). Started again later, the days in
 --                     between are not planned, so they are not missed
 --    There is no separate paused state. Done is the goal's status.
 --
@@ -701,10 +714,8 @@ begin
       update public.goal_repeat_rules r
       set last_date = greatest(
         r.effective_from - 1,
-        case when exists (
-          select 1 from public.habit_checks c
-          where c.goal_node_id = v_goal.id and c.check_date = v_from
-        ) then v_from else v_from - 1 end
+        v_from - 1,
+        (select max(c.check_date) from public.habit_checks c where c.goal_node_id = v_goal.id)
       )
       where r.goal_node_id = v_goal.id and r.effective_from >= coalesce(
         (
@@ -718,6 +729,13 @@ begin
       if not exists (select 1 from public.habit_checks c where c.goal_node_id = v_goal.id) then
         delete from public.goal_repeat_rules r
         where r.goal_node_id = v_goal.id and r.id <> v_rule.id;
+        update public.goal_repeat_rules r
+        set effective_from = v_from, last_date = null
+        where r.id = v_rule.id;
+      elsif v_rule.effective_from > v_from then
+        -- A change of repeat was to follow later: it begins with the restart.
+        delete from public.goal_repeat_rules r
+        where r.goal_node_id = v_goal.id and r.effective_from >= v_from and r.id <> v_rule.id;
         update public.goal_repeat_rules r
         set effective_from = v_from, last_date = null
         where r.id = v_rule.id;

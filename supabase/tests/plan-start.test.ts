@@ -142,13 +142,14 @@ async function sameAsCore(tx: Transaction): Promise<void> {
 
 type Begin = { result: string; make_id?: string; last_ask?: boolean };
 const service = <T>(fn: (tx: Transaction) => Promise<T>) => asRole(db, 'service_role', null, fn);
-const begin = async (tx: Transaction, line = LINE, agreed = true, limit = 10) =>
+const begin = async (tx: Transaction, line = LINE, agreed = true, limit = 10, year = 2027) =>
   (
-    await one<{ r: Begin }>(tx, 'select public.plan_make_begin($1, $2, 2027, $3, $4) as r', [
+    await one<{ r: Begin }>(tx, 'select public.plan_make_begin($1, $2, $5, $3, $4) as r', [
       DEMO_USER,
       line,
       agreed,
       limit,
+      year,
     ])
   ).r;
 const end = async (tx: Transaction, id: string, result: string, draft: PlanDraft | null = null) =>
@@ -206,6 +207,34 @@ describe('making a plan', () => {
       // Back to the first words: nothing is made again.
       expect((await begin(tx)).result).toBe('ready');
       expect(await countOf(tx, 'ai_draft_requests')).toBe(2);
+    });
+  });
+
+  it('makes another draft for another year, also after that failed once', async () => {
+    await service(async (tx) => {
+      await end(tx, (await begin(tx)).make_id!, 'ready', DRAFT);
+      const other = await begin(tx, LINE, true, 10, 2028);
+      expect(other.result).toBe('go');
+      await end(tx, other.make_id!, 'failed');
+      expect((await begin(tx, LINE, true, 10, 2028)).result).toBe('go');
+      expect((await begin(tx)).result).toBe('ready');
+      expect(await stored(tx)).toMatchObject({ year: 2027, making: 'ready' });
+      expect(await countOf(tx, 'ai_draft_requests')).toBe(3);
+    });
+  });
+
+  it('asks nothing again when the owner saved the draft without its line', async () => {
+    await service(async (tx) => {
+      await end(tx, (await begin(tx)).make_id!, 'ready', DRAFT);
+      await tx.exec(`set local role authenticated`);
+      await tx.query(`select set_config('request.jwt.claim.sub', $1, true)`, [DEMO_USER]);
+      const direct = () => tx.query(`update public.plan_starts set draft_line = 'x'`);
+      expect(await refused(tx, direct)).toMatch(/permission denied/);
+      await tx.query('update public.plan_starts set draft = $1', [JSON.stringify(DRAFT)]);
+      await tx.exec(`set local role service_role`);
+      expect((await begin(tx)).result).toBe('ready');
+      expect(await countOf(tx, 'ai_draft_requests')).toBe(1);
+      expect(await stored(tx)).toMatchObject({ draft: { wish: DRAFT.wish } });
     });
   });
 
@@ -555,6 +584,64 @@ describe('starting and stopping an item', () => {
       await sameAsCore(tx);
       await update(tx, id, { stage: 'doing', from: today });
       expect(await rulesOf(tx, id)).toMatchObject([{ effective_from: day(1), last_date: null }]);
+      await sameAsCore(tx);
+    });
+  });
+
+  const setRepeat = (tx: Transaction, id: string, rule: string | null, from: string) =>
+    tx.query('select public.set_goal_repeat($1, $2, $3)', [id, rule, from]);
+
+  it('changing the repeat before the start keeps the days done early', async () => {
+    await asUser(db, DEMO_USER, async (tx) => {
+      await start(tx);
+      const { id } = await goalNamed(tx, '물 한 잔');
+      await check(tx, id, today);
+      const before = (await goalNamed(tx, '물 한 잔')).progress_pct;
+      expect(before).toBeGreaterThan(0);
+      await setRepeat(tx, id, '{"kind":"weekly_count","times_per_week":7}', today);
+      expect(await rulesOf(tx, id)).toMatchObject([
+        { kind: 'weekly_count', effective_from: day(1) },
+      ]);
+      expect((await goalNamed(tx, '물 한 잔')).progress_pct).toBe(before);
+      await sameAsCore(tx);
+    });
+  });
+
+  it('days checked after the stop date count after a restart, and after off and on', async () => {
+    for (const how of ['stop', 'off'] as const) {
+      await asUser(db, DEMO_USER, async (tx) => {
+        const id = await running(tx);
+        for (const n of [-5, -4, -3, -2]) await check(tx, id, day(n));
+        if (how === 'stop') {
+          await update(tx, id, { stage: 'later', from: day(-3) });
+          await update(tx, id, { stage: 'doing', from: today });
+        } else {
+          await setRepeat(tx, id, null, day(-3));
+          await setRepeat(tx, id, '{"kind":"daily"}', today);
+        }
+        expect(await rulesOf(tx, id), how).toMatchObject([
+          { effective_from: day(-10), last_date: day(-2) },
+          { effective_from: today, last_date: null },
+        ]);
+        // 6 of 9 + 10 days.
+        expect((await goalNamed(tx, '물 한 잔')).progress_pct, how).toBe(32);
+        await sameAsCore(tx);
+      });
+    }
+  });
+
+  it('a restart begins today, also when a new repeat was to follow later', async () => {
+    await asUser(db, DEMO_USER, async (tx) => {
+      const id = await running(tx);
+      await setRepeat(tx, id, '{"kind":"weekly_count","times_per_week":5}', day(5));
+      await update(tx, id, { stage: 'later', from: day(-2) });
+      await update(tx, id, { stage: 'doing', from: today });
+      expect(await rulesOf(tx, id)).toMatchObject([
+        { kind: 'daily', effective_from: day(-10), last_date: day(-3) },
+        { kind: 'weekly_count', effective_from: today, last_date: null },
+      ]);
+      await check(tx, id, today);
+      expect(await countOf(tx, 'habit_checks')).toBe(3);
       await sameAsCore(tx);
     });
   });

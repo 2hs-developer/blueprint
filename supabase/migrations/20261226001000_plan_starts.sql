@@ -19,6 +19,10 @@
 -- Contract: docs/design/flows/1-start-build.md. The shape of draft and picks
 -- is PlanDraftSchema in packages/shared-types.
 
+-- Give up instead of making everyone wait behind this file for a busy table.
+-- Nothing is applied then; run it again.
+set local lock_timeout = '5s';
+
 -- ---------------------------------------------------------------------------
 -- 1. The store
 -- ---------------------------------------------------------------------------
@@ -30,6 +34,10 @@ create table public.plan_starts (
   -- What to look at and change before starting. It stays while a new one is
   -- being made, and is replaced only by a new draft.
   draft jsonb check (jsonb_typeof(draft) = 'object' and octet_length(draft::text) <= 100000),
+  -- What the draft was made from. Apart from draft, which its owner may write,
+  -- so that saving a change never makes the same words cost another AI call.
+  draft_line text,
+  draft_year integer,
   -- Ids of the items chosen to start with.
   picks jsonb not null default '[]'::jsonb
     check (jsonb_typeof(picks) = 'array' and octet_length(picks::text) <= 10000),
@@ -145,8 +153,9 @@ grant execute on function public.agree_to_terms(text) to authenticated, service_
 --      go               call the AI. make_id goes to plan_make_end; last_ask is
 --                       true when "what do you mean?" was asked before: make a
 --                       plan from what there is
---      ready            this line already has its draft; nothing is spent
---      making           this line is being made right now
+--      ready            this line and year already have their draft; nothing is
+--                       spent
+--      making           this line and year are being made right now
 --      limited          today's number is used up. The line is kept
 --      no_consent       the required terms are not agreed to. Nothing is kept
 --      too_many_boards  no room for another plan. Nothing is spent
@@ -192,14 +201,14 @@ begin
   where p.user_id = p_user_id and p.updated_at < now() - interval '7 days';
   select p.* into v_row from public.plan_starts p where p.user_id = p_user_id for update;
 
-  if v_row.draft ->> 'line' = v_line then
+  if v_row.draft is not null and v_row.draft_line = v_line and v_row.draft_year = p_year then
     update public.plan_starts p
-    set line = v_line, making = 'ready', make_id = gen_random_uuid(), fails = 0
+    set line = v_line, year = p_year, making = 'ready', make_id = gen_random_uuid(), fails = 0
     where p.user_id = p_user_id;
     return jsonb_build_object('result', 'ready');
   end if;
   -- The function gives up after 25 seconds; after 60 nobody is working on it.
-  if v_row.making = 'making' and v_row.line = v_line
+  if v_row.making = 'making' and v_row.line = v_line and v_row.year = p_year
     and v_row.making_since > now() - interval '60 seconds' then
     return jsonb_build_object('result', 'making');
   end if;
@@ -264,7 +273,8 @@ begin
       delete from public.plan_starts p where p.user_id = p_user_id;
     else
       update public.plan_starts p
-      set line = left(coalesce(v_row.draft ->> 'line', ''), 200), making = 'ready'
+      set line = coalesce(p.draft_line, ''), year = coalesce(p.draft_year, p.year),
+          making = 'ready'
       where p.user_id = p_user_id;
     end if;
     return true;
@@ -272,7 +282,9 @@ begin
 
   update public.plan_starts p
   set making = p_result,
-      -- The words the draft was made from; begin compares them.
+      draft_line = case when p_result = 'ready' then v_row.line else p.draft_line end,
+      draft_year = case when p_result = 'ready' then v_row.year else p.draft_year end,
+      -- The words again, for the screen.
       draft = case when p_result = 'ready'
         then p_draft || jsonb_build_object('line', v_row.line) else p.draft end,
       picks = case when p_result = 'ready' then coalesce(p_picks, '[]'::jsonb) else p.picks end,
