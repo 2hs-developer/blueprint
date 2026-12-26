@@ -163,8 +163,8 @@ button {
 
 /* One line: icons share a centre line and the 24px side edges. */
 .nav {
-  min-height: 64px;
-  padding-top: 8px;
+  min-height: 72px;
+  padding-top: 16px;
   flex: none;
   display: flex;
   align-items: center;

@@ -120,6 +120,11 @@
   background: var(--st-back);
 }
 
+/* A title that comes first keeps the space that the row of buttons has. */
+.st-screen:not(:has(> .st-top)) {
+  padding-top: 24px;
+}
+
 /* The page around a white screen is white too. */
 .st-screen.is-white {
   --st-back: var(--bp-surface);
@@ -152,8 +157,8 @@ body:has(.st-screen.is-white) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 56px;
-  padding: 8px 12px 0 4px;
+  min-height: 64px;
+  padding: 16px 12px 0 4px;
   background: var(--st-back);
 }
 
@@ -1252,7 +1257,7 @@ dialog.st-sheet::backdrop {
   }
 
   .is-two > .st-top {
-    padding: 0;
+    padding: 16px 0 0;
   }
 
   /* The arrow and the words, not the space around them, end at the edges. */

@@ -360,7 +360,7 @@ function OpenSheet({
       style={[
         StyleSheet.absoluteFill,
         dialog ? styles.center : styles.end,
-        { paddingTop: insets.top + spacing.sm },
+        { paddingTop: insets.top + spacing.lg },
       ]}
     >
       <Animated.View

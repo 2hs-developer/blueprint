@@ -11,7 +11,7 @@
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { startPlanInput } from '@blueprint/core';
-import { openBrowser } from './browser.mjs';
+import { openBrowser, wait } from './browser.mjs';
 import { exampleDraft } from './example.mjs';
 import { PASSWORD, startServer } from './server.mjs';
 
@@ -123,7 +123,13 @@ export async function open(folder) {
   /** Signs in through the login page, like a person. */
   async function signIn(person, user, path = '/') {
     await person.go(`${APP}/login?next=${encodeURIComponent(path)}`);
-    await person.type('이메일', user.email);
+    // Large text settles right after the page opens, and can drop the first letters.
+    for (let tries = 0; tries < 5; tries += 1) {
+      await person.type('이메일', user.email);
+      await wait(100);
+      const written = await person.run(`document.querySelector('input[type=email]')?.value`);
+      if (written === user.email) break;
+    }
     await person.type('비밀번호', PASSWORD);
     await person.key('Enter');
   }

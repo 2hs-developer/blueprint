@@ -73,7 +73,13 @@ export function Screen({
   ) : null;
   return (
     <KeyboardAvoidingView behavior="padding" style={[styles.fill, { backgroundColor: back }]}>
-      <View style={[styles.fill, styles.column, { paddingTop: insets.top + edge.top }]}>
+      <View
+        style={[
+          styles.fill,
+          styles.column,
+          { paddingTop: insets.top + (top ? edge.top : edge.title) },
+        ]}
+      >
         {top}
         <ScrollView
           style={styles.fill}

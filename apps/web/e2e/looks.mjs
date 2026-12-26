@@ -20,6 +20,8 @@ const fits = `(()=>{const root=document.querySelector('dialog[open]')??document.
   for(const e of root.querySelectorAll('button,select,a,input:not([type=range])')){const b=e.getBoundingClientRect();if(b.width&&!e.closest('.sr-only')&&(b.width<(innerWidth<360&&e.closest('.st-circles')?36:43.5)||b.height<43.5))out.push('small: '+e.className+' '+Math.round(b.width)+'x'+Math.round(b.height)+' '+(e.textContent||e.getAttribute('aria-label')||'').slice(0,20))}
   for(const e of root.querySelectorAll('button,a,input,textarea,select')){if(!e.checkVisibility())continue;
     const name=e.getAttribute('aria-label')||e.labels?.[0]?.textContent||e.textContent||(e.getAttribute('aria-labelledby')&&'x');if(!name?.trim())out.push('no name: '+e.outerHTML.slice(0,80))}
+  // The owner saw it twice: nothing may stand right under the top edge (docs/design/writing.md).
+  if(root===document.documentElement&&scrollY===0){const first=Math.min(...[...root.querySelectorAll('body *')].filter(e=>e.checkVisibility()&&!e.closest('.sr-only,nextjs-portal')&&(e.matches('svg')||[...e.childNodes].some(n=>n.nodeType===3&&n.data.trim()))).map(e=>{const r=document.createRange();r.selectNodeContents(e);const b=e.matches('svg')?e.getBoundingClientRect():r.getBoundingClientRect();return b.width?b.top:Infinity}));if(first<20)out.push('too close to the top: '+Math.round(first))}
   return [...new Set(out)]})()`;
 
 const LOOKS = {
