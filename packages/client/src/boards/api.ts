@@ -71,6 +71,13 @@ export interface ProgressChangeInput {
   note?: string;
 }
 
+export interface ProgressChangeOptions extends ChangeOptions {
+  /** The change takes an earlier one back; it is logged as an undo. */
+  undo?: boolean;
+  /** Refuse with `progress_changed` when the goal is not at this percentage any more. */
+  expectedPct?: number;
+}
+
 /** Where a change was made; recorded in `progress_logs.source`. */
 export type ClientSource = 'web' | 'app';
 
@@ -86,6 +93,16 @@ export function createBoardsApi(client: SupabaseClient, source: ClientSource) {
     if (error) throw toAppError(error);
     return data as T;
   }
+
+  const progressArgs = (change: ProgressChangeInput, options: ProgressChangeOptions) => ({
+    p_progress_pct: change.progress_pct ?? null,
+    p_status: change.status ?? null,
+    p_note: change.note?.trim() || null,
+    p_source: source,
+    ...(options.undo ? { p_is_undo: true } : {}),
+    ...changeIdArg(options),
+    ...(options.expectedPct === undefined ? {} : { p_expected_pct: options.expectedPct }),
+  });
 
   return {
     async listBoards(): Promise<BoardSummary[]> {
@@ -205,23 +222,26 @@ export function createBoardsApi(client: SupabaseClient, source: ClientSource) {
     async saveProgress(
       cellId: string,
       change: ProgressChangeInput,
-      /**
-       * `undo`: the change takes an earlier one back; it is logged as an undo.
-       * `expectedPct`: refuse with `progress_changed` when the goal is not at
-       * this percentage any more.
-       */
-      options: ChangeOptions & { undo?: boolean; expectedPct?: number } = {},
+      options: ProgressChangeOptions = {},
     ): Promise<Cell> {
       return CellSchema.parse(
         await rpc('update_progress', {
           p_cell_id: cellId,
-          p_progress_pct: change.progress_pct ?? null,
-          p_status: change.status ?? null,
-          p_note: change.note?.trim() || null,
-          p_source: source,
-          ...(options.undo ? { p_is_undo: true } : {}),
-          ...changeIdArg(options),
-          ...(options.expectedPct === undefined ? {} : { p_expected_pct: options.expectedPct }),
+          ...progressArgs(change, options),
+        }),
+      );
+    },
+
+    /** `saveProgress` by goal id, for an item without a mandalart cell. */
+    async saveItemProgress(
+      goalId: string,
+      change: ProgressChangeInput,
+      options: ProgressChangeOptions = {},
+    ): Promise<GoalNode> {
+      return GoalNodeSchema.parse(
+        await rpc('update_item_progress', {
+          p_goal_id: goalId,
+          ...progressArgs(change, options),
         }),
       );
     },

@@ -15,6 +15,8 @@ export type AppErrorCode =
   | 'limit_reached'
   /** The goal was changed elsewhere since it was read; look again. */
   | 'progress_changed'
+  /** The plan being made was changed elsewhere since it was read; read it again. */
+  | 'plan_changed'
   /** The board exists, but the words of the person are not all in it. */
   | 'plan_text_not_saved'
   | 'not_found'
@@ -37,6 +39,7 @@ export const ERROR_MESSAGES: Record<AppErrorCode, string> = {
   too_many_updates: '진행률을 너무 자주 바꿨어요. 한 시간쯤 뒤에 다시 시도해 주세요.',
   limit_reached: '더 만들 수 없어요. 안 쓰는 것을 지우고 다시 시도해 주세요.',
   progress_changed: '다른 곳에서 진행률이 바뀌었어요. 확인하고 다시 시도해 주세요.',
+  plan_changed: '다른 곳에서 계획이 바뀌었어요. 확인하고 다시 시도해 주세요.',
   plan_text_not_saved: '계획은 만들었는데 적은 글을 저장하지 못했어요. 다시 눌러 주세요.',
   not_found: '찾을 수 없어요. 이미 지워졌을 수 있어요.',
   invalid_input: '입력한 내용을 다시 확인해 주세요.',
@@ -99,7 +102,7 @@ export function toAppError(error: unknown): AppError {
   if (/progress_conflict/.test(text)) return new AppError('progress_changed');
   if (/(board|cell|parent|goal)_not_found/.test(text)) return new AppError('not_found');
   if (
-    /change_id_reused|invalid_(fields|position|parent|level|period|progress|status|repeat|date)|not_a_habit|habit_progress_locked|habit_span_too_long|title_(required|too_long)|core_goal_required|derived_progress_locked|progress_required/.test(
+    /change_id_reused|invalid_(fields|position|parent|level|period|progress|status|repeat|date|plan|item|version)|nothing_picked|too_many_(sub_goals|actions)|not_a_habit|habit_progress_locked|habit_span_too_long|title_(required|too_long)|core_goal_required|derived_progress_locked|progress_required/.test(
       text,
     )
   ) {

@@ -1,6 +1,8 @@
 import {
+  itemState,
   pickFocusGoals,
   placementsFromCells,
+  progressOptionsFor,
   projectMandalart,
   type MandalartCell,
 } from '@blueprint/core';
@@ -92,7 +94,12 @@ async function loadBoard(context: ToolContext, boardId: string) {
     p_user_id: context.auth.userId,
     p_board_id: boardId,
   })) as BoardBundle;
-  const projection = projectMandalart(bundle.goal_nodes, placementsFromCells(bundle.cells));
+  const projection = projectMandalart(
+    bundle.goal_nodes,
+    placementsFromCells(bundle.cells),
+    // Counts the way the database does, which depends on when the plan was made.
+    progressOptionsFor(bundle.board),
+  );
   const cellIdByGoal = new Map(bundle.cells.map((cell) => [cell.goal_node_id, cell.id]));
   return { bundle, projection, cellIdByGoal };
 }
@@ -133,7 +140,7 @@ export const TOOLS: readonly ToolDefinition[] = [
     name: 'get_board',
     title: '보드 보기',
     description:
-      'Read one mandalart board: the core goal, its 8 areas (sub goals) and their actions with progress. Pass sub_goal_id (the cell_id of a sub goal) to read only that 3x3 area. Empty squares are listed as free positions.',
+      'Read one mandalart board: the core goal, its 8 areas (sub goals) and their actions with progress. Pass sub_goal_id (the cell_id of a sub goal) to read only that 3x3 area. Empty squares are listed as free positions. more_areas, when present, are areas the user wrote below the board: they count in the achievement, but have no cell_id and are changed in the app only.',
     scope: 'read',
     inputShape: GetBoardInputSchema.shape,
     schema: GetBoardInputSchema,
@@ -169,6 +176,21 @@ export const TOOLS: readonly ToolDefinition[] = [
         free_sub_goal_positions: projection.areas
           .filter((area) => area.sub.goal === null)
           .map((area) => area.position_index),
+        // Only in plans that have them. They count, but have no cell to address.
+        ...(projection.more_areas.length > 0 && !input.sub_goal_id
+          ? {
+              more_areas: projection.more_areas.map((area) => ({
+                title: area.goal.title,
+                progress_pct: area.achievement_pct,
+                actions: area.actions.map(({ title, status, progress_pct, target_date }) => ({
+                  title,
+                  status,
+                  progress_pct,
+                  target_date,
+                })),
+              })),
+            }
+          : {}),
       };
     },
   }),
@@ -267,8 +289,11 @@ export const TOOLS: readonly ToolDefinition[] = [
         bundle.last_activity,
         context.now(),
         input.timeframe,
-        input.limit,
-      );
+        Number.POSITIVE_INFINITY,
+      )
+        // What the user put off for later does not need attention now.
+        .filter((item) => itemState(item.goal) !== 'later')
+        .slice(0, input.limit);
       const titleOf = new Map(bundle.goal_nodes.map((node) => [node.id, node.title]));
       return {
         timeframe: input.timeframe,

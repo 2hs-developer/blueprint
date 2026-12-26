@@ -18,7 +18,7 @@ import type {
 } from '../boards/api.js';
 import type { HabitsApi } from '../boards/habits.js';
 import { findProgressBeforeDone, progressBeforeDone } from '../goals/history.js';
-import { startOfLocalDay, type TodayApi } from '../today/api.js';
+import { startOfLocalDay, weekOfPlan, type TodayApi } from '../today/api.js';
 import {
   PROGRESS_STEP,
   buildHomeModel,
@@ -352,7 +352,7 @@ export function createOfflineApi(options: OfflineApiOptions) {
         habits.listWeek(boardId, clock.today),
       ]);
       if (!detail) return null;
-      const { rules, checks } = week;
+      const { rules, checks } = await weekOfPlan(habits, week, detail.board, clock);
       return { detail, logs: [...todayLogs, ...lastLogs], rules, checks };
     };
     const fresh = options.saved_only
@@ -427,15 +427,19 @@ export function createOfflineApi(options: OfflineApiOptions) {
         ? habits.check(change.goal_id, change.date, options)
         : habits.uncheck(change.goal_id, change.date, options);
     }
-    return boards.saveProgress(
-      change.cell_id,
-      {
-        progress_pct: change.target_pct,
-        status: change.target_status,
-        ...(change.note === null ? {} : { note: change.note }),
-      },
-      { ...options, undo: change.is_undo, expectedPct: attempt.expected_pct ?? undefined },
-    );
+    const progress = {
+      progress_pct: change.target_pct,
+      status: change.target_status,
+      ...(change.note === null ? {} : { note: change.note }),
+    };
+    const expected = {
+      ...options,
+      undo: change.is_undo,
+      expectedPct: attempt.expected_pct ?? undefined,
+    };
+    return change.cell_id === null
+      ? boards.saveItemProgress(change.goal_id, progress, expected)
+      : boards.saveProgress(change.cell_id, progress, expected);
   }
 
   /**
@@ -727,7 +731,6 @@ export function createOfflineApi(options: OfflineApiOptions) {
     goal: { goal_id: string; cell_id: string | null; title: string; progress_pct: number },
     target: { pct: number; status: GoalStatus; note?: string | null; undo?: boolean },
   ): Promise<ChangeResult> {
-    if (goal.cell_id === null) throw new AppError('invalid_input');
     return change({
       kind: 'progress',
       board_id: boardId,
@@ -935,7 +938,7 @@ export function createOfflineApi(options: OfflineApiOptions) {
     /** Direct input on the goal sheet: a percentage, a status, a note. */
     async setProgress(
       goal: Pick<GoalNode, 'id' | 'board_id' | 'title' | 'progress_pct' | 'status'>,
-      cellId: string,
+      cellId: string | null,
       input: ProgressChangeInput,
       /** `undo`: takes a change back; `goal.progress_pct` is the value that one set. */
       options: { undo?: boolean } = {},

@@ -1,4 +1,9 @@
-import { MANDALART_SLOT_POSITIONS, ViewTypeSchema, type BoardView } from '@blueprint/shared-types';
+import {
+  BELOW_BOARD_POSITION,
+  MANDALART_SLOT_POSITIONS,
+  ViewTypeSchema,
+  type BoardView,
+} from '@blueprint/shared-types';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   addBoardView,
@@ -12,6 +17,8 @@ import {
   mandalartProjector,
   placementsFromCells,
   projectMandalart,
+  projectMindmap,
+  projectTaskList,
   resolveActiveView,
   setDefaultView,
   toGridIndex,
@@ -108,6 +115,22 @@ describe('mandalart projection', () => {
       expect.arrayContaining([fixture.subs[8], fixture.actions[0]![8], deep, stray]),
     );
     expect(projection.overflow).toHaveLength(4);
+  });
+
+  it('keeps an area put below the board out of a free slot, and counts it', () => {
+    const fixture = board(3, [1, 1, 1]);
+    const below = goal('sub', fixture.core, { position_index: BELOW_BOARD_POSITION });
+    const done = goal('action', below, { progress_pct: 100 });
+    const nodes = [...fixture.nodes, below, done];
+    const projection = projectMandalart(nodes, {}, { countBy: 'items' });
+    expect(projection.areas.filter((area) => area.sub.goal)).toHaveLength(3);
+    expect(projection.more_areas).toEqual([{ goal: below, actions: [done], achievement_pct: 100 }]);
+    expect(projection.achievement_pct).toBe(25);
+    // The list and the mindmap have room for it.
+    const list = projectTaskList(nodes, {}, { countBy: 'items' });
+    expect(list).toMatchObject({ total_actions: 4, done_actions: 1, overflow: [] });
+    expect(list.areas.at(-1)).toMatchObject({ goal: below, progress_pct: 100, status: 'done' });
+    expect(projectMindmap(nodes, { open_area_id: below.id }).open_area?.goal).toBe(below);
   });
 
   it('rejects a board with two core goals', () => {

@@ -63,7 +63,7 @@ function toUser(user: {
  * Maps a failed Edge Function call to an `AppError`. supabase-js reports the
  * HTTP status on `context` (the Response), not on the error itself.
  */
-function toFunctionError(error: unknown): AppError {
+export function toFunctionError(error: unknown): AppError {
   const { name = '', context } = (error ?? {}) as {
     name?: string;
     context?: { status?: number };

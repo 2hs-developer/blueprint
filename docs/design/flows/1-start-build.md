@@ -26,7 +26,7 @@
 | 5 | 앱 화면 | 앱 | `apps/mobile` 전부 | 4와 같다. 웹을 기다리지 않는다 |
 | 6 | 간편 로그인 | 나중 (#13) | 그때 정한다 | 없으면 단추를 보이지 않는다 |
 | 7 | 다른 기기에서 메일을 눌러도 적은 글이 이어짐(`keep-first-line`) | 나중 | 새 함수 하나 | §5를 본다 |
-| 8 | 영역이 8개로 찬 계획에 직접 적은 일 더하기 | 나중 (흐름 ③과 함께) | 새 DB 파일 하나 | §5를 본다 |
+| 8 | 영역이 8개로 찬 계획에 직접 적은 일 더하기 | DB | 새 DB 파일 하나(`20261226001200`, **검토 중이라 아직 저장소에 없다**), 그다음 `packages/core`의 `STARTABLE_AREAS` | DB만 넣으면 아무것도 바뀌지 않는다. 순서는 §5를 본다 |
 
 **순서에서 꼭 지킬 것**: 웹과 앱 모두 2를 담아 나간 뒤에 `start_plan`을 부르는 화면을 연다. 옛 화면은 "나중에"를 몰라서 61개를 오늘에 섞는다.
 
@@ -39,10 +39,21 @@
 | `agree_to_terms(p_version)` | 동의한 약관의 판 | `profiles` 한 줄. `onboarded_at`도 채워서 세 가지 질문으로 가지 않는다 | `invalid_version` |
 | `start_plan(p_plan, p_change_id)` | `StartPlanInput`. `startPlanInput()`으로 만든다. 번호는 보관함의 `change_id`, 보관함이 없으면(직접 적기) 기기에서 만들어 저장해 둔 번호 | `{ board_id, repeated }` | `invalid_plan` · `invalid_date` · `nothing_picked` · 제목과 한도 오류는 `create_board`와 같다 |
 | `update_item(p_goal_id, p_fields)` | `{ stage?, from?, time_of_day? }`. 반복하는 일을 시작하거나 그만할 때는 `from`(본인의 오늘)이 꼭 있어야 한다 | 고친 `goal_nodes` 한 줄 | `invalid_item` · `invalid_date` · `goal_not_found` |
+| `update_item_progress(p_goal_id, …)` **(조각 8 뒤)** | `update_progress`와 같다. 칸 번호 대신 할 일 번호를 넣는다. 아홉 칸 아래의 할 일에만 쓴다 | 고친 `goal_nodes` 한 줄 | `goal_not_found`, 나머지는 `update_progress`와 같다 |
 | `set_habit_check(...)` | 그대로. 시작 전날도 받는다(새 계획만) | 그대로 | `invalid_date`: 계획을 만들기 전 날, 그만둔 뒤의 날 |
 | `set_goal_repeat(...)` | 그대로. 반복을 끄면 언제까지였는지 DB가 기억하고, 다시 켜면 그때 한 날도 센다 | 그대로 | 그대로 |
 
 보관함은 표를 바로 읽고(`select`), `draft`와 `picks`만 고치고(`update`), 버릴 때 지운다(`delete`). 모양은 `PlanStartSchema`다. 7일 동안 손대지 않으면 보이지 않고, 누군가 이 흐름을 쓸 때 조금씩 지워진다.
+
+### `packages/client`에 있는 것 (화면은 DB를 바로 부르지 않는다)
+
+| 쓰는 곳 | 이름 |
+| --- | --- |
+| 만들고 시작하기 | `createStartApi(client)`: `agreeToTerms` · `getPlanStart` · `makePlan` · `savePlanStart` · `discardPlanStart` · `startPlan` · `updateItem`. `savePlanStart`는 읽은 뒤에 다른 곳에서 바뀌었으면 쓰지 않고 `plan_changed`를 낸다. 그러면 다시 읽는다 |
+| 기기 보관 | `createStartDraftStore(storage)`: `read(누구)` · `save` · `clear`. **로그아웃, 회원탈퇴, 시작한 뒤에 화면이 `clear`를 부른다.** `own`이고 `pressed`면 저절로 이어 간다. `unclaimed`(주소를 적기 전의 글)는 칸에 보여 주되 누르게 한다. `other`(다른 사람의 글)는 내용을 주지 않는다. `save`가 `false`면 저장됐다고 말하지 않는다 |
+| 기기와 서버의 글이 다를 때 | `laterLine(기기, 보관함)`. 나중에 적은 것 |
+| 오늘 | `HomeModel`의 `day` · `starts_on` · `chosen` · `later_count`, 할 일마다 `repeat` · `time_of_day` · `due_date`. `orderTodayItems(model.picks, model.day)`로 줄 세운다. **체크하는 날짜는 `deviceClock().today`가 아니라 `model.day`다.** 밤 12시 뒤에 만든 계획에서 둘이 다르다 |
+| 계획 화면에서 오늘 | `clockOfPlan(deviceClock(), board).today` |
 
 ### `make-plan` (로그인한 본인, POST)
 
@@ -92,7 +103,9 @@
 ## 5. 이 흐름에 없는 것
 
 - **다른 기기에서 이어지는 첫 글**(조각 7). 그때까지 메일 화면은 "적던 화면으로 돌아오세요"라고 말하고, 다른 기기에서는 글이 저장됐다고 말하지 않는다. 새로 로그인한 기기에 글이 없으면 한 줄 적기가 비어 있다.
-- **영역이 8개인 계획에 직접 적은 일 더하기**(조각 8). 표에 아홉 번째 영역을 둘 칸이 없다. `addHandItems`가 `null`을 주면 `AI 계획에 더하기`를 보이지 않고 `내가 적은 것만 쓰기`만 둔다. **AI 계획은 보통 8개를 다 채우므로 거의 늘 이렇다.** 확정한 화면과 다른 단 한 곳이다.
+- **영역이 8개인 계획에 직접 적은 일 더하기**(조각 8). 아홉 번째 영역은 아홉 칸에 들어갈 자리가 없다. 칸을 늘리면 이미 깔린 앱이 계획을 통째로 열지 못한다. 그래서 **칸 없이 목표로만** 두고 아홉 칸 아래에 보여 준다. `projectMandalart`의 `more_areas`, 목록과 마인드맵에서는 다른 영역과 똑같이 나온다. 영역은 모두 16개까지다.
+  - **순서**: ① 검토가 끝난 `20261226001200`을 운영에 넣는다. ② 웹과 앱이 `more_areas`를 그린다. ③ 그 화면이 나간 뒤에 `STARTABLE_AREAS`를 `PLAN_AREA_MAX`로 올린다. 그때까지 `addHandItems`는 8개를 넘으면 `null`을 준다. 화면은 `AI 계획에 더하기`를 보이지 않고 `내가 적은 것만 쓰기`만 둔다. **AI 계획은 보통 8개를 다 채우므로 거의 늘 이렇다.** 확정한 화면과 다른 단 한 곳이다.
+  - 아홉 칸 아래의 할 일은 아직 이름 고치기, 지우기, 기한 고치기를 못 한다. 지금 함수가 칸 번호로 찾는다. 흐름 ③에서 넣는다.
 - 간편 로그인, 메일 보내는 서비스, 아침 8시 알림, 인쇄.
 - 옛 계획의 진행률을 새 방식으로 바꾸기. 흐름 ③에서 한다. 웹과 앱이 모두 `progressOptionsFor`를 쓴 뒤라야 숫자가 어긋나지 않는다.
 - 주 5번을 주중에 3번으로 줄이면 이미 한 2번을 안 세는 문제. 흐름 ③에서 화면이 **이번 주 월요일**(시작한 날보다 앞서면 시작한 날)을 `p_effective_from`으로 넘기면 풀린다. 주중에 그만했다가 다시 시작할 때의 같은 문제는 그때 함께 본다.

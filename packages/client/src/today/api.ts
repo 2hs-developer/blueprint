@@ -1,4 +1,4 @@
-import { clampPct } from '@blueprint/core';
+import { clampPct, weekDates } from '@blueprint/core';
 import {
   IdSchema,
   ProgressLogSchema,
@@ -7,7 +7,7 @@ import {
 } from '@blueprint/shared-types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError, toAppError } from '../account/errors.js';
-import type { BoardDetail, BoardsApi } from '../boards/api.js';
+import type { BoardDetail, BoardsApi, ProgressChangeInput } from '../boards/api.js';
 import type { HabitsApi, HabitWeek } from '../boards/habits.js';
 import { progressBeforeDone } from '../goals/history.js';
 import type { LastWork } from './home.js';
@@ -17,8 +17,8 @@ import {
   type HomeModel,
   type HomePick,
   type RecentChange,
-  type TodayClock,
 } from './model.js';
+import { clockOfPlan, dayOffsetOf, type DayClock, type TodayClock } from './clock.js';
 
 /**
  * The most logs of one day the home reads, newest first. The server allows
@@ -28,11 +28,27 @@ export const HOME_TODAY_LOG_LIMIT = 1000;
 
 const MS_PER_MINUTE = 60 * 1000;
 
-/** The instant the user's local day began, ISO 8601. */
-export function startOfLocalDay(clock: Pick<TodayClock, 'today' | 'utcOffsetMinutes'>): string {
+/** The instant the user's day began (4 a.m. on a device clock), ISO 8601. */
+export function startOfLocalDay(clock: DayClock): string {
   const midnightUtc = Date.parse(`${clock.today}T00:00:00Z`);
   if (Number.isNaN(midnightUtc)) throw new AppError('invalid_input');
-  return new Date(midnightUtc - clock.utcOffsetMinutes * MS_PER_MINUTE).toISOString();
+  return new Date(midnightUtc - dayOffsetOf(clock) * MS_PER_MINUTE).toISOString();
+}
+
+/**
+ * The week `buildHomeModel` needs. It is read before the board is known; only
+ * a plan made after midnight on a Sunday can turn out to be in the next one.
+ */
+export async function weekOfPlan(
+  habits: Pick<HabitsApi, 'listWeek'>,
+  week: HabitWeek,
+  board: BoardDetail['board'],
+  clock: TodayClock,
+): Promise<HabitWeek> {
+  const { today } = clockOfPlan(clock, board);
+  return today === clock.today || weekDates(today)[0] === weekDates(clock.today)[0]
+    ? week
+    : habits.listWeek(board.id, today);
 }
 
 /** The home of one board, with the data the goal sheet needs on top of it. */
@@ -97,7 +113,7 @@ export function createTodayApi(client: SupabaseClient, boards: BoardsApi, habits
     // A malformed id is simply a board that does not exist.
     if (!IdSchema.safeParse(boardId).success) return null;
     const dayStart = startOfLocalDay(clock);
-    const [detail, todayLogs, lastLogs, week] = await Promise.all([
+    const [detail, todayLogs, lastLogs, readWeek] = await Promise.all([
       boards.getBoard(boardId),
       listTodayLogs(boardId, dayStart),
       listLastLogs(boardId, dayStart),
@@ -105,8 +121,20 @@ export function createTodayApi(client: SupabaseClient, boards: BoardsApi, habits
     ]);
     if (!detail) return null;
     const logs = [...todayLogs, ...lastLogs];
+    const week = await weekOfPlan(habits, readWeek, detail.board, clock);
     const model = buildHomeModel(detail, logs, clock, limit, week);
     return { model, detail, week, logs };
+  }
+
+  /** By cell where there is one, as always; by goal id for an item without. */
+  function saveProgress(
+    goal: { goal_id: string; cell_id: string | null },
+    change: ProgressChangeInput,
+    options?: { undo: boolean },
+  ): Promise<unknown> {
+    return goal.cell_id === null
+      ? boards.saveItemProgress(goal.goal_id, change, options)
+      : boards.saveProgress(goal.cell_id, change, ...(options ? [options] : []));
   }
 
   return {
@@ -150,8 +178,7 @@ export function createTodayApi(client: SupabaseClient, boards: BoardsApi, habits
         await habits.check(pick.goal_id, clock.today);
         return;
       }
-      if (pick.cell_id === null) throw new AppError('invalid_input');
-      await boards.saveProgress(pick.cell_id, { status: 'done' });
+      await saveProgress(pick, { status: 'done' });
     },
 
     /**
@@ -166,10 +193,9 @@ export function createTodayApi(client: SupabaseClient, boards: BoardsApi, habits
         await habits.uncheck(pick.goal_id, clock.today);
         return;
       }
-      if (pick.cell_id === null) throw new AppError('invalid_input');
       const before = progressBeforeDone(await boards.listLogs(pick.goal_id));
-      await boards.saveProgress(
-        pick.cell_id,
+      await saveProgress(
+        pick,
         before === 0 ? { progress_pct: 0, status: 'todo' } : { progress_pct: before },
         { undo: true },
       );
@@ -189,11 +215,11 @@ export function createTodayApi(client: SupabaseClient, boards: BoardsApi, habits
      * it. Not for habits or finished picks: see `HomePick.can_add_progress`.
      */
     async addProgress(
-      pick: Pick<HomePick, 'cell_id' | 'progress_pct' | 'can_add_progress'>,
+      pick: Pick<HomePick, 'goal_id' | 'cell_id' | 'progress_pct' | 'can_add_progress'>,
       step: number = PROGRESS_STEP,
     ): Promise<void> {
-      if (!pick.can_add_progress || pick.cell_id === null) throw new AppError('invalid_input');
-      await boards.saveProgress(pick.cell_id, {
+      if (!pick.can_add_progress) throw new AppError('invalid_input');
+      await saveProgress(pick, {
         progress_pct: clampPct(pick.progress_pct + step),
       });
     },
@@ -211,9 +237,8 @@ export function createTodayApi(client: SupabaseClient, boards: BoardsApi, habits
         await habits.uncheck(change.goal_id, change.habit_date);
         return;
       }
-      if (change.cell_id === null) throw cannotUndo();
-      await boards.saveProgress(
-        change.cell_id,
+      await saveProgress(
+        change,
         change.previous_pct === 0
           ? { progress_pct: 0, status: 'todo' }
           : { progress_pct: change.previous_pct },

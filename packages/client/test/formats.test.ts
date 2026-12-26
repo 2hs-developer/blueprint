@@ -176,6 +176,7 @@ describe('laying out a plan', () => {
       position_index: n,
     }) as GoalNode;
   const detail = {
+    board: { period_start: null },
     views: [view('mindmap')],
     goals: [goal(10, 'core', null), goal(11, 'sub', 10), goal(12, 'sub', 10)],
     // The stored cells put goal 12 before goal 11.

@@ -492,7 +492,7 @@ describe('recent changes', () => {
     expect(recent.map((change) => change.undoable)).toEqual([true, true, false, false]);
   });
 
-  it('does not offer undo when the goal has changed since, or has no cell', () => {
+  it('does not offer undo when the goal has changed since; a goal needs no cell', () => {
     const { detail, logs } = sample();
     // Progress was changed by something the log window does not show.
     const moved: BoardDetail = {
@@ -501,7 +501,7 @@ describe('recent changes', () => {
       cells: detail.cells.filter((cell) => cell.goal_node_id !== uuid(23)),
     };
     const recent = recentChanges(moved, logs);
-    expect(recent.map((change) => change.undoable)).toEqual([false, false, false, false]);
+    expect(recent.map((change) => change.undoable)).toEqual([true, false, false, false]);
     expect(recent[0]!.cell_id).toBeNull();
   });
 
@@ -531,12 +531,18 @@ describe('device clock', () => {
     const clock = deviceClock(date);
     expect(clock.now).toBe('2027-03-14T15:30:00.000Z');
     expect(clock.utcOffsetMinutes).toBe(-date.getTimezoneOffset());
-    const local = [
-      date.getFullYear(),
-      String(date.getMonth() + 1).padStart(2, '0'),
-      String(date.getDate()).padStart(2, '0'),
-    ].join('-');
-    expect(clock.today).toBe(local);
+    const dateAt = (moment: Date) =>
+      [
+        moment.getFullYear(),
+        String(moment.getMonth() + 1).padStart(2, '0'),
+        String(moment.getDate()).padStart(2, '0'),
+      ].join('-');
+    // A day lasts until 4 a.m. local time.
+    const early = new Date(2027, 2, 15, 3, 59);
+    expect(deviceClock(early).today).toBe('2027-03-14');
+    expect(deviceClock(new Date(2027, 2, 15, 4, 0)).today).toBe('2027-03-15');
+    expect(startOfLocalDay(deviceClock(early))).toBe(new Date(2027, 2, 14, 4, 0).toISOString());
+    expect(clock.today).toBe(dateAt(new Date(date.getTime() - 4 * 60 * 60 * 1000)));
   });
 });
 
@@ -764,9 +770,6 @@ describe('today api', () => {
     await expect(api.uncheckHabit({ ...pick, kind: 'goal' }, CLOCK)).rejects.toMatchObject({
       code: 'invalid_input',
     });
-    await expect(
-      api.completeGoal({ kind: 'goal', goal_id: saved.id, cell_id: null }, CLOCK),
-    ).rejects.toMatchObject({ code: 'invalid_input' });
     expect(calls).toHaveLength(2);
   });
 
@@ -832,9 +835,6 @@ describe('today api', () => {
     const { detail, logs } = sample();
     const older = buildHomeModel(detail, logs, CLOCK).recent[2]!;
     await expect(api.undoChange(older)).rejects.toMatchObject({ code: 'invalid_input' });
-    await expect(api.undoChange({ ...older, undoable: true, cell_id: null })).rejects.toMatchObject(
-      { code: 'invalid_input' },
-    );
     expect(calls).toEqual([]);
   });
 });

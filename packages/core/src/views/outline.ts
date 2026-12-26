@@ -1,12 +1,15 @@
 import type { GoalStatus, MindmapViewConfig, TaskListViewConfig } from '@blueprint/shared-types';
 import type { GoalLike } from '../goal-graph/tree.js';
 import { projectMandalart, type MandalartCell } from '../mandalart/projection.js';
-import type { ComputeProgressOptions } from '../progress/rules.js';
+import { normalizeProgress, statusForPct, type ComputeProgressOptions } from '../progress/rules.js';
 
 /** One goal as an outline shows it. The goal is referenced, never copied. */
 export interface OutlineItem<T extends GoalLike> {
   goal: T;
-  /** Its mandalart slot: writes are still addressed through the cell there. */
+  /**
+   * Its mandalart slot, whose cell addresses writes. An area below the board and
+   * its actions have no cell: those writes go by goal id.
+   */
   position_index: number;
   progress_pct: number;
   status: GoalStatus;
@@ -19,7 +22,10 @@ export interface OutlineArea<T extends GoalLike> extends OutlineItem<T> {
   actions: OutlineItem<T>[];
 }
 
-/** 할 일 목록: every area in board order with its actions, empty places skipped. */
+/**
+ * 할 일 목록: every area in board order with its actions, empty places skipped.
+ * A list has room for more than eight areas, so the ones below the board follow.
+ */
 export interface TaskListProjection<T extends GoalLike> {
   core: OutlineItem<T> | null;
   areas: OutlineArea<T>[];
@@ -62,16 +68,32 @@ function outline<T extends GoalLike>(
   config: TaskListViewConfig,
   options: ComputeProgressOptions,
 ) {
-  const { core, areas, achievement_pct, overflow } = projectMandalart(nodes, config, options);
+  const projection = projectMandalart(nodes, config, options);
+  const listed = new Set(projection.more_areas.flatMap(({ goal, actions }) => [goal, ...actions]));
   return {
-    core: itemOf(core),
-    areas: areas.flatMap((area): OutlineArea<T>[] => {
-      const sub = itemOf(area.sub);
-      if (!sub) return [];
-      return [{ ...sub, actions: area.actions.flatMap((cell) => itemOf(cell) ?? []) }];
-    }),
-    achievement_pct,
-    overflow,
+    core: itemOf(projection.core),
+    areas: [
+      ...projection.areas.flatMap((area): OutlineArea<T>[] => {
+        const sub = itemOf(area.sub);
+        if (!sub) return [];
+        return [{ ...sub, actions: area.actions.flatMap((cell) => itemOf(cell) ?? []) }];
+      }),
+      ...projection.more_areas.map(({ goal, actions, achievement_pct }): OutlineArea<T> => ({
+        goal,
+        position_index: goal.position_index,
+        progress_pct: achievement_pct,
+        status: statusForPct(achievement_pct),
+        derived: actions.length > 0,
+        actions: actions.map((action) => ({
+          goal: action,
+          position_index: action.position_index,
+          ...normalizeProgress(action),
+          derived: false,
+        })),
+      })),
+    ],
+    achievement_pct: projection.achievement_pct,
+    overflow: projection.overflow.filter((goal) => !listed.has(goal)),
   };
 }
 

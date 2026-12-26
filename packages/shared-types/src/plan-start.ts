@@ -11,8 +11,13 @@ import { DateOnlySchema, IdSchema, TimestampSchema, TitleSchema } from './tables
 export const PLAN_TEXT_MAX_LENGTH = 200;
 /** Items the AI chooses to start with. */
 export const STARTER_COUNT = 3;
-/** Items a plan holds: eight areas of eight. */
+/** Items an AI plan or a list written by hand holds: eight areas of eight. */
 export const PLAN_ITEM_MAX = GOAL_CHILD_SLOT_COUNT * GOAL_CHILD_SLOT_COUNT;
+/**
+ * Areas a plan holds: eight around the center, and eight of eight items written
+ * by hand that sit below them (`addHandItems`). An AI plan has at most eight.
+ */
+export const PLAN_AREA_MAX = 2 * GOAL_CHILD_SLOT_COUNT;
 /** Days a plan that was not started is kept, on the device and on the server. */
 export const PLAN_START_KEEP_DAYS = 7;
 
@@ -49,7 +54,7 @@ export const PlanDraftSchema = z
     wish: z.string().trim().max(200).default(''),
     /** Only when the text names an end; else the app's own default. */
     end_day: DateOnlySchema.nullable().default(null),
-    areas: z.array(PlanAreaSchema).min(1).max(GOAL_CHILD_SLOT_COUNT),
+    areas: z.array(PlanAreaSchema).min(1).max(PLAN_AREA_MAX),
     /** Ids of the items the AI chose to start with, already checked. */
     starters: z.array(PlanItemIdSchema).max(STARTER_COUNT).default([]),
     /** The text it was made from. Written by the database. */
@@ -76,7 +81,13 @@ export type PlanDraft = z.infer<typeof PlanDraftSchema>;
  */
 export const PlanDraftAnswerSchema = z.union([
   z.object({ unclear: z.literal(true) }),
-  z.object({ unclear: z.literal(false).default(false), draft: PlanDraftSchema }),
+  z.object({
+    unclear: z.literal(false).default(false),
+    draft: PlanDraftSchema.refine((draft) => draft.areas.length <= GOAL_CHILD_SLOT_COUNT, {
+      path: ['areas'],
+      message: 'an AI plan has at most eight areas',
+    }),
+  }),
 ]);
 export type PlanDraftAnswer = z.infer<typeof PlanDraftAnswerSchema>;
 
@@ -105,7 +116,10 @@ export type PlanStart = z.infer<typeof PlanStartSchema>;
 
 /** The columns a person may write themselves, before starting. */
 export const PlanStartEditSchema = z
-  .object({ draft: PlanDraftSchema, picks: z.array(PlanItemIdSchema).max(PLAN_ITEM_MAX) })
+  .object({
+    draft: PlanDraftSchema,
+    picks: z.array(PlanItemIdSchema).max(PLAN_AREA_MAX * GOAL_CHILD_SLOT_COUNT),
+  })
   .partial();
 export type PlanStartEdit = z.infer<typeof PlanStartEditSchema>;
 
@@ -163,7 +177,7 @@ export const StartPlanInputSchema = z
         }),
       )
       .min(1)
-      .max(GOAL_CHILD_SLOT_COUNT),
+      .max(PLAN_AREA_MAX),
   })
   .refine((plan) => plan.end_day >= plan.start_day, {
     path: ['end_day'],

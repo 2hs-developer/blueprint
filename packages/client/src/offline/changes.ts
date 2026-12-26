@@ -1,4 +1,4 @@
-import { buildGoalTree, computeProgress } from '@blueprint/core';
+import { buildGoalTree, computeProgress, progressOptionsFor } from '@blueprint/core';
 import {
   BoardSchema,
   BoardViewSchema,
@@ -60,7 +60,8 @@ interface ChangeBase {
 
 export interface ProgressQueueChange extends ChangeBase {
   kind: 'progress';
-  cell_id: string;
+  /** Null for a goal without a mandalart cell: it is written by goal id. */
+  cell_id: string | null;
   /** The progress the person saw when making the change. */
   base_pct: number;
   /** Always the resulting value, never a step, so sending twice adds nothing. */
@@ -170,7 +171,7 @@ function parseChange(value: unknown): QueuedChange {
   return {
     ...base,
     kind: 'progress',
-    cell_id: IdSchema.parse(raw.cell_id),
+    cell_id: IdSchema.nullable().parse(raw.cell_id),
     base_pct: ProgressPctSchema.parse(raw.base_pct),
     target_pct: ProgressPctSchema.parse(raw.target_pct),
     target_status: GoalStatusSchema.parse(raw.target_status),
@@ -278,7 +279,7 @@ export function applyChange(
       ? { ...item, progress_pct: change.target_pct, status: change.target_status }
       : item,
   );
-  const computed = computeProgress(buildGoalTree(changed));
+  const computed = computeProgress(buildGoalTree(changed), progressOptionsFor(plan.detail.board));
   const goals = changed.map((item): GoalNode => {
     const value = computed.get(item.id);
     return value?.derived

@@ -335,6 +335,91 @@ describe('write tools', () => {
   });
 });
 
+describe('a plan with a start day', () => {
+  /** Two areas with one item each, plus an area below the board. */
+  async function startPlan(): Promise<string> {
+    const { data } = await h.call(other, 'create_board', {
+      title: '시작한 계획',
+      year: 2027,
+      core_goal: '몸을 챙기기',
+      sub_goals: [
+        { title: '몸', actions: ['걷기'] },
+        { title: '여행', actions: ['여권 만들기'] },
+      ],
+    });
+    await h.db.query(`update public.boards set period_start = '2027-01-01' where id = $1`, [
+      data.board_id,
+    ]);
+    await h.db.query(
+      `update public.goal_nodes set stage = case title when '걷기' then 'doing' else 'later' end
+       where board_id = $1 and level = 'action'`,
+      [data.board_id],
+    );
+    return data.board_id;
+  }
+
+  it('reports the percentages the database stores', async () => {
+    const board_id = await startPlan();
+    const before = await h.call(other, 'get_board', { board_id });
+    const [walk] = before.data.areas[0].actions;
+    const answer = await h.call(other, 'update_progress', {
+      cell_id: walk.cell_id,
+      status: 'done',
+    });
+    // One of two items, not one of 64 squares.
+    expect(answer.data.board_achievement_pct).toBe(50);
+    const { data } = await h.call(other, 'get_board', { board_id });
+    expect(data.board.achievement_pct).toBe(50);
+    const boards = (await h.call(other, 'list_boards')).data.boards;
+    expect(JSON.stringify(boards.find((b: { id: string }) => b.id === board_id))).toContain('50');
+    const stored = await h.db.query<{ title: string; progress_pct: number }>(
+      'select title, progress_pct from public.goal_nodes where board_id = $1',
+      [board_id],
+    );
+    const shown = [data.core, ...data.areas, ...data.areas.flatMap((a: any) => a.actions)]; // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(shown.map(({ title, progress_pct }) => ({ title, progress_pct }))).toEqual(
+      expect.arrayContaining(stored.rows),
+    );
+    expect(data).not.toHaveProperty('more_areas');
+  });
+
+  it('does not suggest what was put off for later', async () => {
+    const board_id = await startPlan();
+    const { data } = await h.call(other, 'get_stale_or_focus_goals', {
+      board_id,
+      timeframe: 'week',
+      limit: 5,
+    });
+    expect(data.goals.map((goal: { title: string }) => goal.title)).toEqual(['걷기']);
+  });
+
+  it('names areas below the board, which have no cell', async () => {
+    const board_id = await startPlan();
+    await h.db.query(
+      `with area as (
+         insert into public.goal_nodes (user_id, board_id, parent_goal_id, level, title, position_index)
+         select user_id, board_id, id, 'sub', '직접 적은 일', 100 from public.goal_nodes
+         where board_id = $1 and level = 'core'
+         returning id, user_id, board_id
+       )
+       insert into public.goal_nodes
+         (user_id, board_id, parent_goal_id, level, title, position_index, status, progress_pct)
+       select user_id, board_id, id, 'action', '이사하기', 0, 'done', 100 from area`,
+      [board_id],
+    );
+    const { data } = await h.call(other, 'get_board', { board_id });
+    expect(data.free_sub_goal_positions).toHaveLength(6);
+    expect(data.more_areas).toEqual([
+      {
+        title: '직접 적은 일',
+        progress_pct: 100,
+        actions: [{ title: '이사하기', status: 'done', progress_pct: 100, target_date: null }],
+      },
+    ]);
+    expect(data.board.achievement_pct).toBe(33);
+  });
+});
+
 describe('isolation and scopes', () => {
   it('one user’s token cannot read or change another user’s board', async () => {
     const mine = await h.call(demo, 'get_board', { board_id: boardId });

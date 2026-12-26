@@ -42,3 +42,9 @@ export const MCP_TOOL_NAMES = [
   'create_contextual_reminder',
 ] as const;
 export type McpToolName = (typeof MCP_TOOL_NAMES)[number];
+
+/**
+ * `goal_nodes.position_index` of the first area below the board, one without a
+ * mandalart cell. `start_plan` writes it from the ninth area on.
+ */
+export const BELOW_BOARD_POSITION = 100;

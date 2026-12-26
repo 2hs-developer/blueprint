@@ -835,3 +835,47 @@ describe('today picks: habits and undo', () => {
     });
   });
 });
+
+describe('a plan whose items were chosen', () => {
+  const rule = (target: GoalNode, start: string, rest: object = {}) => ({
+    goal_node_id: target.id,
+    effective_from: start,
+    kind: 'daily' as const,
+    weekdays: null,
+    times_per_week: null,
+    ...rest,
+  });
+
+  it('lists every item, also when nothing was started', () => {
+    const fixture = board(3, [4, 3, 1]);
+    const input = {
+      goals: fixture.nodes,
+      activity: summarizeActivity([], TODAY, KST),
+      today: TODAY,
+      utcOffsetMinutes: KST,
+      limit: 2,
+    };
+    expect(pickTodayGoals(input).picks).toHaveLength(2);
+    const all = pickTodayGoals({ ...input, all: true });
+    expect(all.picks).toHaveLength(8);
+    expect(all.state).toBe('active');
+  });
+
+  it('offers the first day’s habits before the start, once the plan was made', () => {
+    const daily = goal('action', null);
+    const weekend = goal('action', null);
+    const plan = { year: 2027, period_start: '2027-03-17', period_end: null };
+    const rules = [
+      rule(daily, '2027-03-17'),
+      rule(weekend, '2027-03-17', { kind: 'weekdays', weekdays: [6, 7] }),
+    ];
+    const at = (madeOn?: string, checks: { goal_node_id: string; check_date: string }[] = []) =>
+      summarizeHabits(rules, checks, plan, TODAY, madeOn);
+    expect(at().get(daily.id)).toMatchObject({ scheduled: false, due: false });
+    expect(at('2027-03-16').get(daily.id)).toMatchObject({ scheduled: false });
+    expect(at(TODAY).get(daily.id)).toMatchObject({ date: TODAY, due: true, checked: false });
+    expect(at(TODAY).get(weekend.id)).toMatchObject({ scheduled: false, due: false });
+    const check = { goal_node_id: daily.id, check_date: TODAY };
+    expect(at(TODAY, [check]).get(daily.id)).toMatchObject({ due: false, checked: true });
+  });
+});

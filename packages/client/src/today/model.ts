@@ -1,7 +1,9 @@
 import {
+  itemState,
   localDateOf,
   pickTodayGoals,
   rankHabits,
+  ruleOn,
   summarizeActivity,
   summarizeHabits,
   type HabitDay,
@@ -9,9 +11,18 @@ import {
   type TodayReason,
   type TodayState,
 } from '@blueprint/core';
-import type { Board, GoalNode, ProgressLog } from '@blueprint/shared-types';
+import type {
+  Board,
+  GoalNode,
+  GoalRepeatRule,
+  ProgressLog,
+  TimeOfDay,
+} from '@blueprint/shared-types';
 import type { BoardDetail } from '../boards/api.js';
 import type { HabitWeek } from '../boards/habits.js';
+import { clockOfPlan, dayOffsetOf, type DayClock } from './clock.js';
+
+export { deviceClock, type TodayClock } from './clock.js';
 
 /** A board's rule versions and the checks of the week that holds today. */
 export type HomeHabits = Pick<HabitWeek, 'rules' | 'checks'>;
@@ -21,36 +32,16 @@ export const RECENT_CHANGE_COUNT = 4;
 /** One tap on "+10%". */
 export const PROGRESS_STEP = 10;
 
-/**
- * The moment the home is computed for. Always passed in, so the list can be
- * tested and both clients agree on what "today" is.
- */
-export interface TodayClock {
-  /** The current instant, ISO 8601. */
-  now: string;
-  /** The user's local calendar date, YYYY-MM-DD. */
-  today: string;
-  /** Local time minus UTC in minutes: 540 for Korea. */
-  utcOffsetMinutes: number;
-}
-
-/** The clock of this device. The only place that reads the device time zone. */
-export function deviceClock(date: Date = new Date()): TodayClock {
-  const utcOffsetMinutes = -date.getTimezoneOffset();
-  const now = date.toISOString();
-  return { now, today: localDateOf(now, utcOffsetMinutes), utcOffsetMinutes };
-}
-
 export interface HomePick {
   goal_id: string;
-  /** Addresses writes. Null while the mandalart cell is missing; then the row is read-only. */
+  /** Null for an item below the board, which has no mandalart cell: write by goal id. */
   cell_id: string | null;
   /**
    * `habit`: a goal with a repeat rule. It is done for today by a check
    * (`completeGoal` checks today's date) and has no percentage to add to.
    */
   kind: 'habit' | 'goal';
-  /** Whether "+10%" may be offered: an open goal with a cell, never a habit. */
+  /** Whether "+10%" may be offered: an open goal, never a habit. */
   can_add_progress: boolean;
   /** N-per-week habits only: checks so far and the target for this week. */
   habit_week: { done: number; target: number } | null;
@@ -68,6 +59,11 @@ export interface HomePick {
   done: boolean;
   days_left: number | null;
   days_untouched: number | null;
+  // With these three, `orderTodayItems(picks, day)` puts the list in the order of the day.
+  /** The repeat in force on `HomeModel.day`; null for something done once. */
+  repeat: Pick<GoalRepeatRule, 'kind' | 'weekdays' | 'times_per_week'> | null;
+  time_of_day: TimeOfDay;
+  due_date: string | null;
 }
 
 export interface RecentChange {
@@ -93,6 +89,17 @@ export interface RecentChange {
 
 export interface HomeModel {
   board: Board;
+  /** The date the list is for. Check habits on this date, not on the clock's. */
+  day: string;
+  /** The plan's first day while it is still ahead ("내일부터예요"), else null. */
+  starts_on: string | null;
+  /**
+   * The person chose what to do in this plan, so `picks` holds all of it and
+   * `later_count` items wait. False: a plan from before, with a short list
+   * chosen by the rule.
+   */
+  chosen: boolean;
+  later_count: number;
   state: TodayState;
   /** Overall achievement: the core goal's calculated progress, 0-100. */
   progress_pct: number;
@@ -228,7 +235,7 @@ export function recentChanges(
       text: describeChange(log),
       undoable: habitCheck
         ? newest && repeats
-        : newest && !repeats && cell_id !== null && goal.progress_pct === log.new_pct,
+        : newest && !repeats && goal.progress_pct === log.new_pct,
     });
   }
   return changes;
@@ -239,37 +246,60 @@ export function recentChanges(
  * the overall progress and the recent changes. Pure: same input, same model.
  * `logs` are today's logs plus each goal's latest change before today (see
  * `createTodayApi`); `habits` are the board's repeat rules and at least this
- * week's checks.
+ * week's checks. `limit` is for plans whose items were not chosen.
  */
 export function buildHomeModel(
   detail: BoardDetail,
   logs: readonly ProgressLog[],
-  clock: Pick<TodayClock, 'today' | 'utcOffsetMinutes'>,
+  deviceTime: DayClock,
   limit?: number,
   habits: HomeHabits = { rules: [], checks: [] },
 ): HomeModel {
   const cells = new Map<string, string>(detail.cells.map((cell) => [cell.goal_node_id, cell.id]));
-  const habitDays = summarizeHabits(habits.rules, habits.checks, detail.board, clock.today);
+  const clock = clockOfPlan(deviceTime, detail.board);
+  const offset = dayOffsetOf(clock);
+  const day = clock.today;
+  const start = detail.board.period_start;
+  const chosen = detail.goals.some((goal) => goal.stage != null);
+  const isLater = (goal: GoalNode) =>
+    chosen && goal.level === 'action' && itemState(goal) === 'later';
+  const habitDays = summarizeHabits(
+    habits.rules,
+    habits.checks,
+    detail.board,
+    day,
+    localDateOf(detail.board.created_at, offset),
+  );
+  const ruleOf = (goalId: string) => {
+    const rules = habits.rules.filter((rule) => rule.goal_node_id === goalId);
+    // Before the first day: the rule it will start with.
+    const rule = ruleOn(rules, start && day < start ? start : day);
+    return (
+      rule && {
+        kind: rule.kind,
+        weekdays: rule.weekdays,
+        times_per_week: rule.times_per_week,
+      }
+    );
+  };
   const today = pickTodayGoals({
-    goals: detail.goals,
-    activity: summarizeActivity(logs, clock.today, clock.utcOffsetMinutes),
-    today: clock.today,
-    utcOffsetMinutes: clock.utcOffsetMinutes,
+    goals: detail.goals.filter((goal) => !isLater(goal)),
+    all: chosen,
+    activity: summarizeActivity(logs, day, offset),
+    today: day,
+    utcOffsetMinutes: offset,
     archived: detail.board.is_archived,
     habits: habitDays,
-    habitRanks: rankHabits(
-      habits.rules,
-      habits.checks,
-      detail.board,
-      logs,
-      clock.today,
-      clock.utcOffsetMinutes,
-    ),
+    habitRanks: rankHabits(habits.rules, habits.checks, detail.board, logs, day, offset),
     ...(limit === undefined ? {} : { limit }),
   });
   const core = detail.goals.find((goal) => goal.level === 'core' && goal.parent_goal_id === null);
   return {
     board: detail.board,
+    day,
+    starts_on: start && day < start ? start : null,
+    chosen,
+    later_count: detail.goals.filter(isLater).length,
     state: today.state,
     progress_pct: core?.progress_pct ?? 0,
     picks: today.picks.map((pick): HomePick => {
@@ -279,7 +309,7 @@ export function buildHomeModel(
         goal_id: pick.goal.id,
         cell_id,
         kind: pick.habit ? 'habit' : 'goal',
-        can_add_progress: !pick.habit && !pick.done_today && cell_id !== null,
+        can_add_progress: !pick.habit && !pick.done_today,
         habit_week:
           habit && habit.week_target !== null
             ? { done: habit.week_done ?? 0, target: habit.week_target }
@@ -297,6 +327,9 @@ export function buildHomeModel(
         done: pick.done_today,
         days_left: pick.days_left,
         days_untouched: pick.days_untouched,
+        repeat: pick.habit ? ruleOf(pick.goal.id) : null,
+        time_of_day: pick.goal.time_of_day ?? 'any',
+        due_date: pick.goal.target_date,
       };
     }),
     done_count: today.done_count,

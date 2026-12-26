@@ -121,6 +121,7 @@ import type { GoalPeriod, GoalRepeatRule, HabitCheck, ProgressLog } from '@bluep
 import { buildGoalTree, type GoalLike } from '../goal-graph/tree.js';
 import { isoWeekday, weekStart } from '../habits/dates.js';
 import {
+  canCheckEarly,
   habitDay,
   habitPeriod,
   ruleOn,
@@ -230,6 +231,11 @@ export interface TodayInput<T extends TodayGoalLike> {
   habitRanks?: ReadonlyMap<string, HabitRank>;
   /** Default 5. */
   limit?: number;
+  /**
+   * The person chose what to do, and `goals` holds only that: every item is in
+   * the list, in the same order. No limit, no "first steps".
+   */
+  all?: boolean;
   /** An archived board has no list. */
   archived?: boolean;
 }
@@ -449,7 +455,9 @@ function select<T>(
 export function pickTodayGoals<T extends TodayGoalLike>(input: TodayInput<T>): TodayPicks<T> {
   const { goals, activity, today, utcOffsetMinutes } = input;
   const todayNumber = dayNumber(today);
-  const limit = Math.max(0, Math.floor(input.limit ?? TODAY_PICK_LIMIT));
+  const limit = input.all
+    ? Number.POSITIVE_INFINITY
+    : Math.max(0, Math.floor(input.limit ?? TODAY_PICK_LIMIT));
   if (input.archived)
     return { state: 'archived', picks: [], done_count: 0, due_habits_not_shown: 0 };
 
@@ -567,6 +575,7 @@ export function pickTodayGoals<T extends TodayGoalLike>(input: TodayInput<T>): T
   }
 
   const brandNew =
+    !input.all &&
     habitCount === 0 &&
     all.length === actionCount &&
     all.every(
@@ -615,12 +624,17 @@ export function pickTodayGoals<T extends TodayGoalLike>(input: TodayInput<T>): T
  * `rules` are all rule versions of the board and `checks` at least the checks
  * of the Monday-Sunday week that holds `today` (an N-per-week rule needs the
  * whole week).
+ *
+ * With `madeOn` (the local date the plan was made) a habit that starts with a
+ * plan that has not started yet can be done early: today then stands for the
+ * first day, with a check of its own ("오늘 미리 해도 돼요").
  */
 export function summarizeHabits(
   rules: readonly (HabitRule & Pick<GoalRepeatRule, 'goal_node_id'>)[],
   checks: readonly Pick<HabitCheck, 'goal_node_id' | 'check_date'>[],
   board: HabitBoard,
   today: string,
+  madeOn?: string,
 ): Map<string, HabitDay> {
   const rulesByGoal = new Map<string, HabitRule[]>();
   for (const rule of rules) {
@@ -636,8 +650,14 @@ export function summarizeHabits(
   const days = new Map<string, HabitDay>();
   for (const [goalId, goalRules] of rulesByGoal) {
     const period = habitPeriod(goalRules, board);
-    if (period)
-      days.set(goalId, habitDay(goalRules, period, checksByGoal.get(goalId) ?? [], today));
+    if (!period) continue;
+    const dates = checksByGoal.get(goalId) ?? [];
+    if (madeOn !== undefined && canCheckEarly(period, today, madeOn)) {
+      const first = habitDay(goalRules, period, dates, period.start);
+      const checked = dates.includes(today);
+      const due = first.scheduled && !checked;
+      days.set(goalId, { ...first, date: today, checked, due });
+    } else days.set(goalId, habitDay(goalRules, period, dates, today));
   }
   return days;
 }

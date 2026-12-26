@@ -26,7 +26,7 @@ export function buildWidgetSnapshot(
     version: WIDGET_SNAPSHOT_VERSION,
     state: home.state,
     board: { id: home.board.id, title: home.board.title },
-    date: clock.today,
+    date: home.day,
     overall_progress_pct: home.progress_pct,
     today_focus_goals: home.picks.map((pick) => ({
       goal_id: pick.goal_id,

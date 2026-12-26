@@ -93,20 +93,29 @@ export function boardDraftOf(draft: PlanDraft, title: string): BoardDraft {
 }
 
 /**
+ * How many areas `start_plan` takes today. Becomes `PLAN_AREA_MAX` in the
+ * release after 20261226001200 is on the server, not before: a plan with more
+ * areas is refused until then.
+ */
+export const STARTABLE_AREAS = GOAL_CHILD_SLOT_COUNT;
+
+/**
  * Adds items written by hand to an AI plan, in areas of their own named by
  * `areaTitle(1)`, `areaTitle(2)`. Items added before are replaced. Returns
- * null, changing nothing, when they do not fit into the eight areas.
+ * null, changing nothing, when they do not fit into `maxAreas`: leave out
+ * "add to the AI plan" then.
  */
 export function addHandItems(
   draft: PlanDraft,
   items: readonly PlanItem[],
   areaTitle: (n: number) => string,
+  maxAreas: number = STARTABLE_AREAS,
 ): PlanDraft | null {
   const areas = draft.areas
     .map((area) => ({ ...area, items: area.items.filter((item) => !isHandItem(item)) }))
     .filter((area, index) => area.items.length > 0 || draft.areas[index]!.items.length === 0);
   const added = inAreas(items, areaTitle);
-  if (areas.length + added.length > GOAL_CHILD_SLOT_COUNT) return null;
+  if (areas.length + added.length > maxAreas) return null;
   return { ...draft, areas: [...areas, ...added] };
 }
 

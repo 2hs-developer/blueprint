@@ -1,4 +1,9 @@
-import { StartPlanInputSchema, type PlanDraft, type PlanItem } from '@blueprint/shared-types';
+import {
+  PLAN_AREA_MAX,
+  StartPlanInputSchema,
+  type PlanDraft,
+  type PlanItem,
+} from '@blueprint/shared-types';
 import { describe, expect, it } from 'vitest';
 import {
   addHandItems,
@@ -223,6 +228,12 @@ describe('reading lines', () => {
       Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`영역${i}`, [item(`a${i}`, '일')]])),
     );
     expect(addHandItems(full, readPlanLines('청소'), name)).toBeNull();
+    // Below the board there is room for all one can write by hand: 64 lines.
+    const lines = readPlanLines(Array.from({ length: 65 }, (_, i) => `할 일 ${i}`).join('\n'));
+    expect(countPlan(addHandItems(full, lines.slice(0, 64), name, PLAN_AREA_MAX)!)).toMatchObject({
+      total: 72,
+    });
+    expect(addHandItems(full, lines, name, PLAN_AREA_MAX)).toBeNull();
   });
 
   it('splits a long text into lines without losing words', () => {

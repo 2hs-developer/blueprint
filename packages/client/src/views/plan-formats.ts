@@ -1,10 +1,12 @@
 import {
   goalsFromDraft,
   placementsFromCells,
+  progressOptionsFor,
   projectMandalart,
   projectMindmap,
   projectTaskList,
   resolveActiveView,
+  type ComputeProgressOptions,
   type GoalLike,
   type MandalartProjection,
   type MindmapProjection,
@@ -48,16 +50,18 @@ function project<T extends GoalLike>(
   format: PlanFormat,
   layout: MandalartViewConfig,
   { openAreaId }: PlanProjectionOptions,
+  /** How the plan counts: `progressOptionsFor(board)`. */
+  progress: ComputeProgressOptions = {},
 ): PlanProjection<T> {
   switch (format) {
     case 'mandalart':
-      return { format, projection: projectMandalart(goals, layout) };
+      return { format, projection: projectMandalart(goals, layout, progress) };
     case 'task_list':
-      return { format, projection: projectTaskList(goals, layout) };
+      return { format, projection: projectTaskList(goals, layout, progress) };
     case 'mindmap':
       return {
         format,
-        projection: projectMindmap(goals, { ...layout, open_area_id: openAreaId }),
+        projection: projectMindmap(goals, { ...layout, open_area_id: openAreaId }, progress),
       };
   }
 }
@@ -74,7 +78,13 @@ export function projectBoard(
   format: PlanFormat = planFormatOf(detail),
   options: PlanProjectionOptions = {},
 ): PlanProjection<GoalNode> {
-  return project(detail.goals, format, placementsFromCells(detail.cells), options);
+  return project(
+    detail.goals,
+    format,
+    placementsFromCells(detail.cells),
+    options,
+    progressOptionsFor(detail.board),
+  );
 }
 
 /** Lays out an AI draft that is not stored yet, exactly as its board will look. */

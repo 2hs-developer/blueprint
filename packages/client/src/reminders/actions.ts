@@ -37,6 +37,8 @@ export function createQuickActions(client: SupabaseClient, source: QuickActionSo
     };
   }
 
+  type Target = Awaited<ReturnType<typeof read>>;
+
   async function rpc(fn: string, args: Record<string, unknown>): Promise<void> {
     const { error } = await client.rpc(fn, args);
     if (error) throw toAppError(error);
@@ -50,13 +52,16 @@ export function createQuickActions(client: SupabaseClient, source: QuickActionSo
       p_source: source,
     });
 
-  /** The cell of a goal whose progress may be set directly. */
-  function writableCell(target: Awaited<ReturnType<typeof read>>): string {
-    if (target.derived) {
-      throw new AppError('invalid_input', '아래 목표를 완료하면 자동으로 채워져요.');
-    }
-    if (target.cellId === null) throw new AppError('invalid_input');
-    return target.cellId;
+  /** A goal calculated from others cannot be set. */
+  function assertDirect({ derived }: Target): void {
+    if (derived) throw new AppError('invalid_input', '아래 목표를 완료하면 자동으로 채워져요.');
+  }
+
+  /** By cell where there is one, as always; by goal id for an item without. */
+  function setProgress({ goal, cellId }: Target, args: Record<string, unknown>): Promise<void> {
+    return cellId === null
+      ? rpc('update_item_progress', { p_goal_id: goal.id, ...args, p_source: source })
+      : rpc('update_progress', { p_cell_id: cellId, ...args, p_source: source });
   }
 
   return {
@@ -64,9 +69,9 @@ export function createQuickActions(client: SupabaseClient, source: QuickActionSo
     async complete(goalId: string, clock: Pick<TodayClock, 'today'>): Promise<void> {
       const target = await read(goalId);
       if (target.habit) return setHabit(goalId, clock.today, true);
-      const cellId = writableCell(target);
+      assertDirect(target);
       if (target.done) return;
-      await rpc('update_progress', { p_cell_id: cellId, p_status: 'done', p_source: source });
+      await setProgress(target, { p_status: 'done' });
     },
 
     /**
@@ -77,7 +82,7 @@ export function createQuickActions(client: SupabaseClient, source: QuickActionSo
     async undoComplete(goalId: string, clock: Pick<TodayClock, 'today'>): Promise<void> {
       const target = await read(goalId);
       if (target.habit) return setHabit(goalId, clock.today, false);
-      const cellId = writableCell(target);
+      assertDirect(target);
       if (!target.done) return;
       const { data, error } = await client
         .from('progress_logs')
@@ -92,11 +97,9 @@ export function createQuickActions(client: SupabaseClient, source: QuickActionSo
       if (!change || change.new_pct < 100 || change.is_undo) {
         throw new AppError('invalid_input', '그 뒤에 다시 바뀌어서 되돌릴 수 없어요.');
       }
-      await rpc('update_progress', {
-        p_cell_id: cellId,
+      await setProgress(target, {
         p_progress_pct: change.previous_pct,
         ...(change.previous_pct === 0 ? { p_status: 'todo' } : {}),
-        p_source: source,
         p_is_undo: true,
       });
     },
@@ -108,11 +111,7 @@ export function createQuickActions(client: SupabaseClient, source: QuickActionSo
     async start(goalId: string): Promise<void> {
       const target = await read(goalId);
       if (target.habit || target.derived || target.goal.status !== 'todo') return;
-      await rpc('update_progress', {
-        p_cell_id: writableCell(target),
-        p_status: 'in_progress',
-        p_source: source,
-      });
+      await setProgress(target, { p_status: 'in_progress' });
     },
   };
 }

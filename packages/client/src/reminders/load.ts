@@ -1,8 +1,8 @@
-import type { ReminderBoard } from '@blueprint/core';
+import { itemState, type ReminderBoard } from '@blueprint/core';
 import { IdSchema, type GoalNode, type ProgressLog } from '@blueprint/shared-types';
 import type { BoardDetail, BoardsApi } from '../boards/api.js';
 import type { HabitWeek, HabitsApi } from '../boards/habits.js';
-import { startOfLocalDay, type TodayApi } from '../today/api.js';
+import { startOfLocalDay, weekOfPlan, type TodayApi } from '../today/api.js';
 import type { TodayClock } from '../today/model.js';
 
 /** The server rows today's list, reminders and widgets are all computed from. */
@@ -33,13 +33,19 @@ export async function loadBoardActivity(
     today.listLastLogs(boardId, dayStart),
     habits.listWeek(boardId, clock.today),
   ]);
-  return detail && { detail, logs: [...todayLogs, ...lastLogs], week };
+  if (!detail) return null;
+  return {
+    detail,
+    logs: [...todayLogs, ...lastLogs],
+    week: await weekOfPlan(habits, week, detail.board, clock),
+  };
 }
 
+/** Items put off for later are left out: nobody is reminded of them. */
 export function toReminderBoard({ detail, logs, week }: BoardActivity): ReminderBoard<GoalNode> {
   return {
     board: detail.board,
-    goals: detail.goals,
+    goals: detail.goals.filter((goal) => itemState(goal) !== 'later'),
     logs,
     rules: week.rules,
     checks: week.checks,

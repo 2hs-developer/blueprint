@@ -1,6 +1,6 @@
 import { localDateOf } from '@blueprint/core';
 import { AppError } from '../account/errors.js';
-import type { TodayClock } from '../today/model.js';
+import { dayOffsetOf, type DayClock } from '../today/clock.js';
 import type { SyncNotice } from './changes.js';
 
 export interface OfflineStatus {
@@ -19,21 +19,18 @@ export interface OfflineStatus {
   data_version: number;
 }
 
-function savedTime(savedAt: string, clock: Pick<TodayClock, 'today' | 'utcOffsetMinutes'>): string {
+function savedTime(savedAt: string, clock: DayClock): string {
   const date = localDateOf(savedAt, clock.utcOffsetMinutes);
   const time = new Date(Date.parse(savedAt) + clock.utcOffsetMinutes * 60_000)
     .toISOString()
     .slice(11, 16);
-  if (date === clock.today) return time;
+  if (localDateOf(savedAt, dayOffsetOf(clock)) === clock.today) return time;
   const [, month, day] = date.split('-').map(Number);
   return `${month}월 ${day}일 ${time}`;
 }
 
 /** The badge of the home and the board, or null when there is nothing to say. */
-export function describeOfflineStatus(
-  status: OfflineStatus,
-  clock: Pick<TodayClock, 'today' | 'utcOffsetMinutes'>,
-): string | null {
+export function describeOfflineStatus(status: OfflineStatus, clock: DayClock): string | null {
   const parts: string[] = [];
   if (!status.online) parts.push('오프라인');
   if (status.showing_saved_from !== null) {

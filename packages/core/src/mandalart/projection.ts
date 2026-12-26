@@ -1,4 +1,5 @@
 import {
+  BELOW_BOARD_POSITION,
   MANDALART_CENTER_POSITION,
   MANDALART_SLOT_POSITIONS,
   MANDALART_TOTAL_CELLS,
@@ -45,6 +46,13 @@ export interface MandalartArea<T extends GoalLike> {
   achievement_pct: number;
 }
 
+/** An area without a place around the center, listed below the board. */
+export interface MandalartMoreArea<T extends GoalLike> {
+  goal: T;
+  actions: T[];
+  achievement_pct: number;
+}
+
 export interface MandalartProjection<T extends GoalLike> {
   core: MandalartCell<T>;
   /** Eight areas in slot order (0, 1, 2, 3, 5, 6, 7, 8). */
@@ -57,12 +65,16 @@ export interface MandalartProjection<T extends GoalLike> {
   total_cells: number;
   /** Goals that do not fit the 73 cells (extra siblings, deeper levels, extra roots). */
   overflow: T[];
+  /** The areas among `overflow`, with what is in them. Their items count like any other. */
+  more_areas: MandalartMoreArea<T>[];
 }
 
 /**
  * Puts siblings into the eight slots of a 3x3 block.
  * A valid, unused placement from the view config wins; the rest fill the
- * remaining slots in sibling order. Siblings beyond eight overflow.
+ * remaining slots in sibling order. Siblings beyond eight overflow, and so does
+ * an area put below the board (`BELOW_BOARD_POSITION`): it has no cell, so it
+ * stays there also when a slot becomes free later.
  */
 export function assignSlots<T extends GoalLike>(
   siblings: readonly T[],
@@ -70,8 +82,13 @@ export function assignSlots<T extends GoalLike>(
 ): { slots: Map<number, T>; overflow: T[] } {
   const slots = new Map<number, T>();
   const unplaced: T[] = [];
+  const overflow: T[] = [];
   for (const goal of siblings) {
     const wanted = placements[goal.id];
+    if (goal.position_index >= BELOW_BOARD_POSITION) {
+      overflow.push(goal);
+      continue;
+    }
     if (wanted !== undefined && isSlotPosition(wanted) && !slots.has(wanted)) {
       slots.set(wanted, goal);
     } else {
@@ -79,7 +96,6 @@ export function assignSlots<T extends GoalLike>(
     }
   }
   const free = MANDALART_SLOT_POSITIONS.filter((position) => !slots.has(position));
-  const overflow: T[] = [];
   unplaced.forEach((goal, index) => {
     const position = free[index];
     if (position === undefined) overflow.push(goal);
@@ -179,6 +195,13 @@ export function projectMandalart<T extends GoalLike>(
     filled_cells: cells.filter((cell) => cell.goal !== null).length,
     total_cells: MANDALART_TOTAL_CELLS,
     overflow,
+    more_areas: subSlots.overflow
+      .filter((goal) => goal.level === 'sub')
+      .map((goal) => ({
+        goal,
+        actions: [...tree.childrenOf(goal.id)],
+        achievement_pct: progress.get(goal.id)!.progress_pct,
+      })),
   };
 }
 

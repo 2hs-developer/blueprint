@@ -4,7 +4,7 @@ import type { QuickActions } from '../reminders/actions.js';
 import type { RemindersApi } from '../reminders/api.js';
 import { loadBoardActivity, type ActivitySources, type BoardActivity } from '../reminders/load.js';
 import { startOfLocalDay } from '../today/api.js';
-import type { TodayClock } from '../today/model.js';
+import { dayOffsetOf, type TodayClock } from '../today/clock.js';
 import { buildWidgetSnapshot, emptyWidgetSnapshot } from './model.js';
 
 /** Today's latest shown and unanswered reminder whose goal is still open. */
@@ -16,7 +16,7 @@ function recentReminder(
   return (
     rows.find((row) => {
       if (row.board_id !== detail.board.id) return false;
-      if (localDateOf(row.scheduled_for, clock.utcOffsetMinutes) !== clock.today) return false;
+      if (localDateOf(row.scheduled_for, dayOffsetOf(clock)) !== clock.today) return false;
       if (row.goal_node_id === null) return true;
       const goal = detail.goals.find(({ id }) => id === row.goal_node_id);
       return goal !== undefined && goal.status !== 'done';
