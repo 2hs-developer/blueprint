@@ -27,14 +27,7 @@ export function GuestTour() {
         <h1 className="title">{projection.core.goal?.title}</h1>
         <p>{COPY.newPlan.previewHelp}</p>
       </div>
-      <ReadOnlyBoard
-        core={COPY.newPlan.previewCore}
-        areas={projection.areas.map((area) => ({
-          position: area.position_index,
-          title: area.sub.goal?.title ?? '',
-          actions: area.actions.flatMap((cell) => (cell.goal ? [cell.goal.title] : [])),
-        }))}
-      />
+      <ReadOnlyBoard projection={projection} />
 
       <div className="bottom">
         <Button onClick={() => setGate(true)}>{COPY.home.newPlan}</Button>

@@ -1,7 +1,9 @@
-import type { DraftFallbackReason } from '@blueprint/shared-types';
+import type { DraftFallbackReason, PlanFormat } from '@blueprint/shared-types';
 import { toAppError } from '../account/errors.js';
 import { newChangeId } from '../change-id.js';
-import type { PlanDraft } from '../boards/draft.js';
+import type { BoardsApi } from '../boards/api.js';
+import { createPlan, type PlanDraft } from '../boards/draft.js';
+import type { PlanFormatsApi } from '../boards/formats.js';
 import { planFromInput, type PlanToCreate } from '../boards/model.js';
 import { COPY } from '../copy.js';
 import { startTimer, stopTimer } from '../timers.js';
@@ -24,7 +26,12 @@ export type NewPlanState =
   | { step: 'input' }
   | { step: 'waiting'; slow: boolean; creating: boolean }
   | ({ step: 'failed'; reason: DraftFallbackReason } & CreateProgress)
-  | ({ step: 'preview'; plan: PlanToCreate } & CreateProgress)
+  | ({
+      step: 'preview';
+      plan: PlanToCreate;
+      /** The format the draft is shown in, and the one its board will open in. */
+      format: PlanFormat;
+    } & CreateProgress)
   /** `drafted`: go to the home (first day); otherwise to the empty board. */
   | { step: 'created'; boardId: string; drafted: boolean };
 
@@ -35,10 +42,52 @@ export interface NewPlanFlow {
   start(text: string, year: number): void;
   /** Back to the input from waiting, failed or preview. Drops the draft. */
   backToInput(): void;
-  /** Creates the previewed board. */
+  /** Shows the same draft in another format. Asks for no new draft. */
+  chooseFormat(format: PlanFormat): void;
+  /** Creates the previewed board, opening in the chosen format. */
   accept(): void;
   /** Creates a board without a draft, while waiting or after a failure. */
   startBlank(): void;
+}
+
+/**
+ * The `create` of the flow for real boards: makes the plan's board so that it
+ * opens in `format`. A try whose reply was lost may have made the board in the
+ * format chosen then, and the server refuses that try's `change_id` with
+ * another format. The board is then found with the earlier format and switched,
+ * so changing the format between two tries never makes a second board.
+ */
+export function createPlanInFormat(boards: BoardsApi, formats: PlanFormatsApi) {
+  const tried = new Map<string, Set<PlanFormat>>();
+  return (plan: PlanToCreate, format: PlanFormat = 'mandalart'): Promise<string> =>
+    createPlan(
+      {
+        ...boards,
+        async createBoard(input, options = {}) {
+          const key = options.changeId ?? '';
+          const earlier = [...(tried.get(key) ?? [])].filter((item) => item !== format);
+          tried.set(key, new Set([...earlier, format]));
+          try {
+            return await formats.createBoard(input, format, options);
+          } catch (cause) {
+            if (!options.changeId || toAppError(cause).code !== 'invalid_input') throw cause;
+            for (const before of earlier) {
+              let boardId: string;
+              try {
+                boardId = await formats.createBoard(input, before, options);
+              } catch (again) {
+                if (toAppError(again).code === 'invalid_input') continue;
+                throw again;
+              }
+              await formats.switchFormat(boardId, format);
+              return boardId;
+            }
+            throw cause;
+          }
+        },
+      },
+      plan,
+    );
 }
 
 /**
@@ -51,7 +100,8 @@ export interface NewPlanFlow {
  */
 export function createNewPlanFlow(deps: {
   draft(text: string, year: number): Promise<PlanDraft>;
-  create(plan: PlanToCreate): Promise<string>;
+  /** `format` is given only for a previewed draft; without it, 9칸 표. */
+  create(plan: PlanToCreate, format?: PlanFormat): Promise<string>;
 }): NewPlanFlow {
   let state: NewPlanState = { step: 'input' };
   let input = { text: '', year: 0 };
@@ -77,11 +127,12 @@ export function createNewPlanFlow(deps: {
     plan: PlanToCreate,
     drafted: boolean,
     onError: (failure: CreateProgress) => NewPlanState,
+    format?: PlanFormat,
   ) {
     if (creating) return;
     creating = true;
     try {
-      const boardId = await deps.create(plan);
+      const boardId = await (format ? deps.create(plan, format) : deps.create(plan));
       // `creating` stays true: this flow is finished.
       set({ step: 'created', boardId, drafted });
     } catch (cause) {
@@ -123,6 +174,7 @@ export function createNewPlanFlow(deps: {
               ? {
                   step: 'preview',
                   plan: { ...result.plan, change_id: newChangeId() },
+                  format: 'mandalart',
                   creating: false,
                   createError: null,
                 }
@@ -137,11 +189,17 @@ export function createNewPlanFlow(deps: {
       set({ step: 'input' });
     },
 
+    chooseFormat(format) {
+      // The board being created opens in the format that was on screen.
+      if (creating || state.step !== 'preview') return;
+      set({ ...state, format });
+    },
+
     accept() {
       if (creating || state.step !== 'preview') return;
-      const { plan } = state;
-      set({ step: 'preview', plan, creating: true, createError: null });
-      void create(plan, true, (failure) => ({ step: 'preview', plan, ...failure }));
+      const { plan, format } = state;
+      set({ step: 'preview', plan, format, creating: true, createError: null });
+      void create(plan, true, (failure) => ({ step: 'preview', plan, format, ...failure }), format);
     },
 
     startBlank() {

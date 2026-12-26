@@ -3,12 +3,14 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
 import {
   createPlanFormatsApi,
+  createPlanInFormat,
   PLAN_FORMATS,
   planFormatOf,
   projectBoard,
   projectDraft,
   VIEW_LABELS,
   type BoardDetail,
+  type BoardsApi,
 } from '../src/index.js';
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -101,6 +103,64 @@ describe('plan formats api', () => {
         .catch((caught: unknown) => caught);
       expect(error).toMatchObject({ code, message: expect.stringMatching(/요\.$/) });
     }
+  });
+});
+
+describe('creating a plan in a format', () => {
+  /** Like `create_board`: an id repeats its first answer, or refuses another request. */
+  function server({ loseReplies = 0 } = {}) {
+    const boards: { id: string; change: string; asked: string; format: string }[] = [];
+    let lose = loseReplies;
+    const client = {
+      rpc: async (fn: string, args: Record<string, string>) => {
+        if (fn === 'set_default_view') {
+          boards.find((item) => item.id === args.p_board_id)!.format = args.p_view_type!;
+          return { data: view(args.p_view_type as BoardView['view_type']), error: null };
+        }
+        const format = args.p_view_type ?? 'mandalart';
+        const made = boards.find((item) => item.change === args.p_change_id);
+        if (made && made.asked !== format) {
+          return { data: null, error: { message: 'change_id_reused: x' } };
+        }
+        const board = made ?? {
+          id: uuid(boards.length + 1),
+          change: args.p_change_id!,
+          asked: format,
+          format,
+        };
+        if (!made) boards.push(board);
+        if (lose > 0) {
+          lose -= 1;
+          return { data: null, error: { message: 'Failed to fetch' } };
+        }
+        return { data: board.id, error: null };
+      },
+    } as unknown as SupabaseClient;
+    return { boards, create: createPlanInFormat({} as BoardsApi, createPlanFormatsApi(client)) };
+  }
+  const plan = { ...input, memo: null, change_id: uuid(50) };
+
+  it('makes one board that opens in the chosen format', async () => {
+    const { boards, create } = server();
+    expect(await create(plan, 'mindmap')).toBe(uuid(1));
+    expect(await create(plan, 'mindmap')).toBe(uuid(1));
+    expect(boards).toMatchObject([{ format: 'mindmap' }]);
+  });
+
+  it('finds and switches the board when the format changed after a lost reply', async () => {
+    const { boards, create } = server({ loseReplies: 1 });
+    await expect(create(plan, 'mindmap')).rejects.toMatchObject({ code: 'offline' });
+    expect(await create(plan, 'task_list')).toBe(uuid(1));
+    // Once more, as after a text that was not saved.
+    expect(await create(plan, 'task_list')).toBe(uuid(1));
+    expect(boards).toMatchObject([{ asked: 'mindmap', format: 'task_list' }]);
+  });
+
+  it('passes on a refusal that has nothing to do with an earlier try', async () => {
+    const { api } = fake({ error: { message: 'title_required: x' } });
+    await expect(createPlanInFormat({} as BoardsApi, api)(plan)).rejects.toMatchObject({
+      code: 'invalid_input',
+    });
   });
 });
 

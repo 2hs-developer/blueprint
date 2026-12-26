@@ -4,7 +4,7 @@ import { PLAN_FORMAT_LABELS } from './plan-formats.js';
 
 /** User-facing name and one-line description of each view (format). */
 export const VIEW_LABELS: Record<ViewType, { name: string; description: string }> = {
-  mandalart: { name: '만다라트', description: '여러 영역을 한눈에 펼쳐 보기 좋아요 (9×9)' },
+  mandalart: PLAN_FORMAT_LABELS.mandalart,
   quarterly_roadmap: { name: '분기 로드맵', description: '분기별로 무엇을 할지 순서대로 봐요' },
   monthly_roadmap: { name: '월간 로드맵', description: '달마다 할 일을 이어서 봐요' },
   okr: { name: 'OKR', description: '목표와 핵심 결과로 정리해요' },
