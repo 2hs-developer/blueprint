@@ -182,6 +182,7 @@ export const DeleteAccountResultSchema = z.object({
   counts: z.record(z.string(), z.number().int().nonnegative()),
 });
 export type DeleteAccountResult = z.infer<typeof DeleteAccountResultSchema>;
+
 // ---------------------------------------------------------------------------
 // Habits (issue #10, REQ-17)
 // ---------------------------------------------------------------------------

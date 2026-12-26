@@ -7,3 +7,4 @@ export * from './views/registry.js';
 export * from './progress/focus.js';
 export * from './habits/dates.js';
 export * from './habits/rules.js';
+export * from './progress/today.js';
