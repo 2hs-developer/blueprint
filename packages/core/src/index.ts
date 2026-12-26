@@ -9,5 +9,6 @@ export * from './views/draft.js';
 export * from './progress/focus.js';
 export * from './habits/dates.js';
 export * from './habits/rules.js';
+export * from './habits/title.js';
 export * from './progress/today.js';
 export * from './reminders/rules.js';
