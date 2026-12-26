@@ -6,7 +6,7 @@ import type { GoalNode } from '@blueprint/shared-types';
 import { useState, type ReactNode } from 'react';
 import type { ViewProps } from '../lib/boards';
 import { freeSquare } from './board-parts';
-import { PlusIcon, RightIcon } from './icons';
+import { CheckIcon, PlusIcon, RightIcon } from './icons';
 
 /** The lines from the open area to its actions that cross one row. */
 function Branch({ row, open, leaves }: { row: number; open: number; leaves: number }) {
@@ -94,6 +94,8 @@ export function MindmapView({
   onFocus,
   onGoal,
   onEmpty,
+  habits,
+  pending,
 }: ViewProps<MindmapProjection<GoalNode>>) {
   const open = openArea(layout, openAreaId);
   const core = board.core.goal;
@@ -158,21 +160,32 @@ export function MindmapView({
             : []),
         ]}
         leaves={[
-          ...(open?.actions ?? []).map((item) => ({
-            key: item.goal.id,
-            content: (
-              <button
-                type="button"
-                className="mind-leaf"
-                aria-label={`${COPY.row.open(item.goal.title)}, ${item.progress_pct}%`}
-                onClick={() => onGoal(item.goal)}
-              >
-                <span className="grow">{item.goal.title}</span>
-                <span className="caption">{item.progress_pct}%</span>
-                <RightIcon small />
-              </button>
-            ),
-          })),
+          ...(open?.actions ?? []).map((item) => {
+            const { id, title } = item.goal;
+            const habit = habits.get(id);
+            const done = pending.get(id) ?? (habit ? habit.checked : item.status === 'done');
+            const state = !done
+              ? `${item.progress_pct}%`
+              : habit
+                ? COPY.board.checkedToday
+                : COPY.board.finished;
+            return {
+              key: id,
+              content: (
+                <button
+                  type="button"
+                  className={`mind-leaf${done ? ' is-done' : ''}`}
+                  data-goal={id}
+                  aria-label={`${COPY.row.open(title)}, ${state}`}
+                  onClick={() => onGoal(item.goal)}
+                >
+                  <span className="grow">{title}</span>
+                  {done ? <CheckIcon /> : <span className="caption">{state}</span>}
+                  <RightIcon small />
+                </button>
+              ),
+            };
+          }),
           ...(free
             ? [
                 {

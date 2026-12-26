@@ -7,8 +7,10 @@ import {
   createNewPlanFlow,
   createPlanInFormat,
   defaultPlanYear,
+  deviceClock,
   draftPlan,
   newPlanBlocker,
+  repeatsOfPlan,
   type NewPlanFlow,
 } from '@blueprint/client';
 import type { PlanFormat } from '@blueprint/shared-types';
@@ -16,6 +18,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { PlanApis } from '../lib/boards';
+import { focusHeading } from '../lib/sheet-focus';
 import { CloseIcon, LeftIcon } from './icons';
 import { FormatPicker } from './plan-formats';
 import { LivePreview, PlanPreview } from './plan-preview';
@@ -48,6 +51,12 @@ export function NewPlan({ apis, nav }: { apis: PlanApis; nav?: ReactNode }) {
     if (state.step !== 'created') return;
     router.replace(state.drafted ? `/?board=${state.boardId}` : `/b/${state.boardId}`);
   }, [state, router]);
+
+  // The button that was pressed is gone: go on where the answer starts.
+  const { step } = state;
+  useEffect(() => {
+    if (step === 'preview' || step === 'failed') focusHeading();
+  }, [step]);
 
   /** Shown above the button: a toast would lie on the button to press again. */
   const createError = 'createError' in state ? state.createError : null;
@@ -160,17 +169,23 @@ export function NewPlan({ apis, nav }: { apis: PlanApis; nav?: ReactNode }) {
       flow.chooseFormat(format);
       window.scrollTo(0, 0);
     };
+    const picker = (
+      <FormatPicker value={state.format} disabled={state.creating} onChoose={choose} />
+    );
+    const repeats = repeatsOfPlan(state.plan, deviceClock().today).length > 0;
     return (
       <main className="screen is-plain">
         {back}
         <div className="lead">
           <h1 className="title">{state.plan.core_goal}</h1>
-          <p>{COPY.newPlan.formatHelp}</p>
+          <p>{repeats ? COPY.newPlan.repeatHelp : COPY.newPlan.formatHelp}</p>
         </div>
+        {/* A low screen has no room for it at the bottom; only one is ever shown. */}
+        <div className="picker-top">{picker}</div>
         <PlanPreview draft={state.plan} format={state.format} onChoose={choose} />
-        <div className="bottom is-sticky">
+        <div className="bottom is-sticky is-action">
           {createError ? <ErrorBanner message={createError} /> : null}
-          <FormatPicker value={state.format} disabled={state.creating} onChoose={choose} />
+          <div className="picker-bottom">{picker}</div>
           <Button busy={state.creating} onClick={flow.accept}>
             {COPY.newPlan.accept}
           </Button>

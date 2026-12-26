@@ -370,7 +370,7 @@ describe('repeat setting', () => {
     expect(repeatNotice(daily, { repeats: false, progress_pct: 0 })).not.toContain('지워');
     expect(repeatNotice(daily, { repeats: true, progress_pct: 60 })).toBeNull();
     expect(repeatNotice({ ...daily, kind: 'none' }, { repeats: true, progress_pct: 60 })).toContain(
-      '그대로',
+      '한 번 완료하면 끝나는',
     );
   });
 });

@@ -1324,8 +1324,40 @@ main h1:focus {
   touch-action: pan-y;
 }
 
+/* A low screen, or one zoomed in: only the button stays, on a thin bar. */
+@media (max-height: 599.98px) {
+  .picker-bottom {
+    display: none;
+  }
+
+  .picker-top {
+    margin-bottom: 24px;
+  }
+
+  .bottom.is-action {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin: auto -24px calc(-1 * max(40px, env(safe-area-inset-bottom)));
+    padding: 8px 24px max(8px, env(safe-area-inset-bottom));
+    background: var(--bp-canvas);
+  }
+
+  .plan-preview {
+    padding-bottom: 24px;
+  }
+
+  .plan-preview button {
+    scroll-margin-bottom: 88px;
+  }
+}
+
 /* Stays in reach under a plan that is longer than the screen. */
 @media (min-height: 600px) {
+  .picker-top {
+    display: none;
+  }
+
   .bottom.is-sticky {
     position: sticky;
     bottom: 0;
@@ -1469,6 +1501,14 @@ main h1:focus {
 .mind-leaf > .caption {
   flex: none;
   color: var(--bp-text-muted);
+}
+
+.mind-leaf.is-done {
+  color: var(--bp-text-muted);
+}
+
+.mind-leaf.is-done > .icon:first-of-type {
+  color: var(--bp-accent);
 }
 
 .mind-trunk {

@@ -20,6 +20,7 @@ import type { Cell, GoalNode, GoalRepeatRule } from '@blueprint/shared-types';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { PlanApis } from '../lib/boards';
 import { goalSaves, saveGoalProgress, withShown, type GoalShown } from '../lib/goal-saves';
+import { repeatOffer } from '../lib/repeat-offer';
 import type { Completable } from './completion';
 import {
   ColorView,
@@ -54,6 +55,11 @@ type View =
   | 'history'
   | 'delete';
 
+export interface Notice {
+  message: string;
+  action: ToastAction;
+}
+
 /** Everything the parts of the sheet need to show and change one goal. */
 export interface GoalContext {
   goal: GoalNode;
@@ -71,7 +77,9 @@ export interface GoalContext {
    * Saves after the changes of this goal made before it, reloads the board and
    * says so; false when it failed. `shows`: the progress it sets outright.
    */
-  save(action: () => Promise<unknown>, done?: string, shows?: GoalShown): Promise<boolean>;
+  save(action: () => Promise<unknown>, done?: string | Notice, shows?: GoalShown): Promise<boolean>;
+  /** What to say after `title` was saved: asks to repeat when it says how often. */
+  titleNotice(title: string): Notice | undefined;
   busy: boolean;
 }
 
@@ -111,6 +119,28 @@ function useMounted() {
     };
   }, []);
   return mounted;
+}
+
+/** The question after a title like "매일 걷기" was saved, with its one button. */
+function repeatNoticeOf(
+  apis: PlanApis,
+  goal: Parameters<typeof repeatOffer>[0] & { id: string },
+  tell: (message: string) => void,
+): Notice | undefined {
+  const offer = repeatOffer(goal);
+  if (!offer) return undefined;
+  const run = async () => {
+    const { today } = deviceClock();
+    const result = await goalSaves.add(goal.id, () =>
+      apis.habits.setRepeat(goal.id, offer.rule, today),
+    );
+    if (result.kind === 'saved') tell(COPY.toast.saved);
+    if (result.kind === 'failed') tell(COPY.toast.saveFailed);
+  };
+  return {
+    message: offer.message,
+    action: { label: COPY.repeat.accept, run: () => void run(), goalId: goal.id },
+  };
 }
 
 function EditGoal({
@@ -158,6 +188,7 @@ function EditGoal({
       tell(value === 100 ? COPY.toast.completed : COPY.toast.progress(value), {
         label: COPY.common.undo,
         run: () => void setProgress(from, true),
+        goalId: read.id,
       });
     }
   }
@@ -181,13 +212,16 @@ function EditGoal({
     today: clock.today,
     thisYear,
     busy,
+    titleNotice: (title) =>
+      repeatNoticeOf(apis, { ...goal, title, before: read.title, repeats: rule !== null }, tell),
     async save(action, done = COPY.toast.saved, shows) {
       setBusy(true);
       const result = await goalSaves.add(goal.id, action, shows ? { shows, replaces: true } : {});
       if (result.kind === 'saved') await result.reloaded;
       setBusy(false);
       if (result.kind === 'saved') {
-        tell(done);
+        if (typeof done === 'string') tell(done);
+        else tell(done.message, done.action);
         return true;
       }
       if (result.kind === 'failed') {
@@ -388,8 +422,22 @@ function AddGoal({
           setBusy(true);
           apis.boards
             .addGoal(detail.board.id, target, title.trim())
-            .then(onSaved)
-            .then(() => {
+            .then(async (added) => {
+              await onSaved();
+              const notice =
+                added.goal_node_id &&
+                repeatNoticeOf(
+                  apis,
+                  {
+                    id: added.goal_node_id,
+                    level: target.level,
+                    title: title.trim(),
+                    repeats: false,
+                    progress_pct: 0,
+                  },
+                  goalSaves.tell,
+                );
+              if (notice) goalSaves.tell(notice.message, notice.action);
               // Closed meanwhile: another sheet may be open by now.
               if (!mounted.current) return;
               onClose();
