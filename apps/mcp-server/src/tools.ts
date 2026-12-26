@@ -32,8 +32,17 @@ export interface ToolContext {
   auth: AuthContext;
   /** Current time as ISO string; injectable for tests. */
   now: () => string;
-  /** Receives the tool name and outcome only — never arguments or tokens. */
-  log: (entry: { tool: string; ok: boolean; code?: string; via: 'mcp' | 'rest' }) => void;
+  /**
+   * Receives the tool name and outcome — never arguments or tokens. `detail`
+   * is the internal cause of an unexpected failure; it is never sent to the caller.
+   */
+  log: (entry: {
+    tool: string;
+    ok: boolean;
+    code?: string;
+    detail?: string;
+    via: 'mcp' | 'rest';
+  }) => void;
 }
 
 /**
@@ -304,6 +313,15 @@ export function findTool(name: string): ToolDefinition | undefined {
   return TOOLS.find((tool) => tool.name === name);
 }
 
+/**
+ * Limits a person can act on: said in Korean so the agent can pass it on as is.
+ * Keep in step with ERROR_MESSAGES in packages/client.
+ */
+const LIMIT_MESSAGES: Record<string, string> = {
+  too_many_boards: '보드는 50개까지 만들 수 있어요. 안 쓰는 보드를 지우고 다시 시도해 주세요.',
+  too_many_reminders: '리마인드가 너무 많이 쌓였어요. 지난 리마인드를 정리하고 다시 시도해 주세요.',
+};
+
 /** Scope check, validation, execution and logging — shared by MCP and REST. */
 export async function runTool(
   tool: ToolDefinition,
@@ -319,16 +337,20 @@ export async function runTool(
   } catch (error) {
     let code = 'internal_error';
     let message = 'unexpected error';
+    let detail: string | undefined;
     if (error instanceof RpcError) {
       code = error.code;
-      message = error.message;
+      message = LIMIT_MESSAGES[code] ?? error.message;
+      detail = error.detail;
     } else if (error instanceof z.ZodError) {
       code = 'invalid_input';
       message = error.issues
         .map((issue) => `${issue.path.join('.') || 'input'}: ${issue.message}`)
         .join('; ');
+    } else {
+      detail = error instanceof Error ? error.message : String(error);
     }
-    context.log({ tool: tool.name, ok: false, code, via });
+    context.log({ tool: tool.name, ok: false, code, via, ...(detail ? { detail } : {}) });
     return { ok: false, code, message };
   }
 }
