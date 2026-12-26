@@ -7,6 +7,7 @@ import {
   deviceClock,
   homeHeadline,
   pickMeta,
+  shownProgress,
   type BoardSummary,
   type HomePick,
   type OpenedHome,
@@ -16,7 +17,6 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useMemo, useState } from 'react';
 import { usePlanApis } from '../lib/boards';
-import { shownProgress } from '../lib/goal-saves';
 import { useLatestLoad } from '../lib/use-latest-load';
 import { CheckButton } from './check-button';
 import { useCompletion } from './completion';

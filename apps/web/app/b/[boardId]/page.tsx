@@ -5,6 +5,7 @@ import {
   deviceClock,
   openBoard,
   targetOfSquare,
+  withShown,
   type BoardDetail,
   type BoardSquare,
   type HabitWeek,
@@ -38,7 +39,6 @@ import {
   useToast,
 } from '../../../components/ui';
 import { usePlanApis, viewRegistry } from '../../../lib/boards';
-import { withShown } from '../../../lib/goal-saves';
 import { useLatestLoad } from '../../../lib/use-latest-load';
 
 interface Loaded {

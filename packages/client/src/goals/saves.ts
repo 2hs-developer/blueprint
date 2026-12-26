@@ -1,5 +1,8 @@
-import { COPY, previewProgress, type HomePick, type TodayApi } from '@blueprint/client';
 import type { GoalNode } from '@blueprint/shared-types';
+import { previewProgress } from '../boards/model.js';
+import { COPY } from '../copy.js';
+import type { TodayApi } from '../today/api.js';
+import type { HomePick } from '../today/model.js';
 
 /** What the screen shows for a goal while its saves are on their way. */
 export interface GoalShown {

@@ -7,19 +7,22 @@ import {
   currentRule,
   deviceClock,
   formatDay,
+  goalSaves,
   periodLabel,
   repeatLabel,
+  saveGoalProgress,
   titleProblem,
   toAppError,
+  withShown,
   type BoardDetail,
   type GoalHistoryEntry,
+  type GoalShown,
   type HabitWeek,
 } from '@blueprint/client';
 import type { HabitDay } from '@blueprint/core';
 import type { Cell, GoalNode, GoalRepeatRule } from '@blueprint/shared-types';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { PlanApis } from '../lib/boards';
-import { goalSaves, saveGoalProgress, withShown, type GoalShown } from '../lib/goal-saves';
 import type { Completable } from './completion';
 import {
   ColorView,
