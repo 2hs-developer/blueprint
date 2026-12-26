@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blueprint 비교 시안 — 보고 고르기</title>
+<style>
+/* ---------- Page chrome (not product UI) ---------- */
+*{box-sizing:border-box}
+body{margin:0;background:#E9ECF1;color:#14161A;font:400 16px/1.6 "Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;word-break:keep-all}
+.doc{width:max-content;max-width:100%;margin:0 auto;padding:48px 40px 96px}
+.doc > h1{font-size:32px;line-height:1.3;margin:0 0 16px}
+.lead{margin:0;color:#4F5665;max-width:760px}
+.doc section{margin-top:96px}
+.doc h2{font-size:24px;line-height:1.35;margin:0 0 8px}
+.doc section > .lead{margin-bottom:32px}
+.cols{display:grid;grid-template-columns:repeat(3,391px);gap:24px 40px}
+.cols.two{grid-template-columns:repeat(2,391px)}
+.opt-h{padding:0 8px}
+.opt-h h3{margin:0;font-size:20px;line-height:1.4;font-weight:700}
+.opt-h h3 span{color:#2B59FF;margin-right:8px}
+.opt-h p{margin:8px 0 0;color:#4F5665;text-wrap:balance}
+figure{margin:0}
+figcaption{font-size:14px;color:#4F5665;margin:0 0 8px 8px}
+.pair{display:grid;grid-template-columns:280px 391px 391px;gap:40px;align-items:start;padding-top:40px}
+.pair + .pair{margin-top:40px;border-top:1px solid #CFD5DE}
+.spec{margin-top:40px;width:822px;max-width:100%;background:#fff;border-radius:24px;padding:24px 32px}
+.spec table{width:100%;border-collapse:collapse}
+.spec th{font-size:14px;font-weight:400;color:#4F5665;text-align:left;padding:8px 0}
+.spec td{padding:8px 0;width:40%;font-size:16px}
+.spec td:first-child{width:20%;font-size:14px;color:#4F5665}
+.spec .old{font-family:-apple-system,"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-weight:700}
+.spec .new{font-weight:500}
+.rec{background:#fff;border-radius:24px;padding:16px 32px;max-width:1253px}
+.rec div{display:grid;grid-template-columns:200px 1fr;gap:24px;padding:16px 0}
+.rec div + div{border-top:1px solid #E3E6EB}
+.rec b{font-size:16px;color:#2B59FF}
+/* Shrink the phones instead of scrolling sideways, so all options stay in view. */
+@media (max-width:1330px){.cols,.pair{zoom:.88}}
+@media (max-width:1180px){.cols,.pair{zoom:.76}}
+@media (max-width:1020px){.cols,.pair{zoom:.6}}
+@media (max-width:820px){.cols,.pair{zoom:.46}}
+@media (max-width:640px){.cols,.pair{zoom:.7;overflow-x:auto;padding-bottom:16px}}
+
+/* ---------- Product UI: spacing 8/16/24/32/40 · type 13/16/20/24 · bold only from 20px ---------- */
+.phone{--canvas:#F6F7F9;--surface:#FFFFFF;--surface-alt:#EEF0F4;--border:#E3E6EB;--text:#14161A;--muted:#5B6270;--accent:#2B59FF;--on-accent:#FFFFFF;--accent-soft:#E9EEFF;--danger:#B42318;--outline:#808999;--overlay:rgba(15,17,21,.45);--wall:#DDE3EE;--bezel:#14161A;width:375px;height:812px;position:relative;overflow:hidden;border-radius:40px;margin:8px;background:var(--canvas);color:var(--text);box-shadow:0 0 0 8px var(--bezel);font-size:16px;font-weight:400;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
+.phone *{margin:0;padding:0}
+:where(.phone) button,:where(.phone) textarea{font:inherit;color:inherit;background:none;border:0;text-align:left;cursor:pointer;word-break:inherit;overflow-wrap:inherit}
+.phone :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.phone ul,.phone ol{list-style:none}
+.phone h1{font-size:24px;line-height:1.35;font-weight:700;text-wrap:balance}
+.phone h2{font-size:20px;line-height:1.4;font-weight:700}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column}
+.sb{height:48px;flex:none;padding:0 32px;display:flex;align-items:center}
+.homebar{position:absolute;left:50%;bottom:8px;width:136px;height:4px;margin-left:-68px;border-radius:2px;background:var(--text);opacity:.8;z-index:9}
+.i{width:24px;height:24px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.i.sm{width:16px;height:16px}
+.grow{flex:1}
+.nav{height:56px;flex:none;padding:0 24px;display:flex;align-items:center;justify-content:space-between}
+.icon-btn{width:48px;height:48px;display:flex;align-items:center;flex:none}
+.icon-btn.end{justify-content:flex-end}
+.board-btn{min-height:48px;display:flex;align-items:center;gap:8px;color:var(--muted)}
+.logo{width:32px;height:32px;border-radius:8px;background:#fff;display:block}
+.hero{flex:none;padding:24px 24px 16px}
+.hero p{margin-top:8px;color:var(--muted)}
+.cap,.phone .cap{font-size:13px;color:var(--muted)}
+.bottom{flex:none;padding:16px 24px 40px}
+.btn{min-height:56px;width:100%;border-radius:16px;padding:8px 16px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:500;background:var(--accent);color:var(--on-accent)}
+.btn.off{background:#E3E6EB;color:var(--muted);cursor:default}
+.bar{display:block;height:8px;border-radius:4px;background:var(--surface-alt);overflow:hidden}
+.bar > i{display:block;height:100%;border-radius:4px;background:var(--accent)}
+.ring{width:24px;height:24px;border-radius:50%;border:2px solid var(--outline);display:flex;align-items:center;justify-content:center;flex:none;color:transparent}
+.ring .i{width:16px;height:16px;stroke-width:3}
+[aria-pressed=true] > .ring{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.done .t{color:var(--muted)}
+.card{display:block;width:100%;padding:24px;border-radius:24px;background:var(--surface)}
+.card-top{display:flex;align-items:center;gap:8px}
+.card-top em{font-style:normal;font-weight:500;color:var(--accent)}
+.card-top .i{margin-left:auto;color:var(--muted)}
+.card .bar{margin-top:16px}
+/* Home rows (unchanged from v2) */
+.row{display:flex;min-height:72px}
+.chk{width:64px;flex:none;display:flex;align-items:center;padding:0 16px 0 24px}
+.row-main{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;padding:8px 24px 8px 0}
+.row-main .s{font-size:13px;color:var(--muted)}
+/* "Before" frame: v2 exactly as it was — its own font order, and bold on small text */
+.before{font-weight:500;font-family:-apple-system,BlinkMacSystemFont,"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif}
+.before .sb,.before .card-top em{font-weight:700}
+.before .card-top em{color:var(--text)}
+
+/* Problem 1 — goal sheet */
+.scrim{position:absolute;inset:0;background:var(--overlay);z-index:3}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:4;background:var(--surface);border-radius:24px 24px 0 0;padding:8px 24px 40px}
+.grab{display:block;width:40px;height:4px;border-radius:2px;background:var(--outline);margin:0 auto 8px}
+.sh-top{display:flex;align-items:center;justify-content:space-between;min-height:48px}
+.prog{margin-top:24px}
+.pl{display:flex;align-items:center;justify-content:space-between;min-height:48px}
+.pl .val{color:var(--accent);font-weight:500}
+.stepper{display:flex;align-items:center;margin-right:-8px}
+.stepper button{width:48px;height:48px;display:flex;align-items:center;justify-content:center;flex:none}
+.stepper button span{width:32px;height:32px;border-radius:50%;background:var(--surface-alt);display:flex;align-items:center;justify-content:center}
+.stepper .num{font-size:24px;font-weight:700;line-height:1.35;min-width:64px;text-align:center;font-variant-numeric:tabular-nums}
+.prog .bar{margin-top:8px}
+.phone input[type=range]{-webkit-appearance:none;appearance:none;display:block;width:100%;height:48px;background:none;cursor:pointer}
+.phone input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(var(--accent),var(--accent)) 0 0/calc(12px + (100% - 24px)*var(--v)) 100% no-repeat,var(--surface-alt)}
+.phone input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-8px;border-radius:50%;background:var(--surface);border:2px solid var(--accent);box-shadow:0 2px 8px rgba(15,17,21,.16)}
+.phone input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:var(--surface-alt)}
+.phone input[type=range]::-moz-range-progress{height:8px;border-radius:4px;background:var(--accent)}
+.phone input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--surface);border:2px solid var(--accent)}
+.ticks{display:grid;grid-template-columns:1fr 1fr 1fr;font-size:13px;color:var(--muted)}
+.ticks span:nth-child(2){text-align:center}.ticks span:nth-child(3){text-align:right}
+.quick{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:24px}
+.quick button{min-height:48px;border-radius:16px;background:var(--surface-alt);display:flex;align-items:center;justify-content:center}
+.quick button[aria-pressed=true]{font-weight:500;background:var(--accent-soft);color:#1F48DB;box-shadow:inset 0 0 0 2px var(--accent)}
+.frow{width:100%;min-height:64px;display:flex;align-items:center;justify-content:space-between;margin:16px 0}
+.phone .frow{margin:16px 0}
+.frow .v{display:flex;align-items:center;gap:8px;color:var(--muted)}
+
+/* Problem 2 — new plan */
+.ta{flex:none;display:block;width:calc(100% - 48px);height:160px;padding:16px;border-radius:16px;background:var(--surface);border:1px solid #D3D8E1;resize:none;line-height:1.5}
+.phone .ta{margin:8px 24px 0;padding:16px;cursor:text}
+.ta::placeholder{color:var(--muted);opacity:1}
+.chips{flex:none;display:flex;gap:8px}
+.phone .chips{padding:0 24px}
+.chip{min-height:48px;border-radius:999px;background:var(--surface-alt);display:flex;align-items:center}
+.phone .chip{padding:8px 16px}
+.phone .eg-l{padding:24px 24px 8px}
+.how{flex:none;border-radius:24px;background:#E6EBF5}
+.phone .how{margin:32px 24px 0;padding:24px 16px}
+.how ol{display:grid;grid-template-columns:repeat(3,1fr);position:relative}
+.how ol::before{content:"";position:absolute;left:16.67%;right:16.67%;top:15px;height:2px;background:#C5CEDF}
+.how li{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;font-size:13px;position:relative;color:#4F5665}
+.how li b{width:32px;height:32px;border-radius:50%;background:var(--surface);font-weight:500;display:flex;align-items:center;justify-content:center}
+.how li b .i{display:none}
+.is-filled .how li.a b{background:var(--accent);color:var(--on-accent)}
+.is-filled .how li.a b .i{display:block}.is-filled .how li.a b span{display:none}
+.is-filled .how li.n{color:var(--text)}
+.is-filled .how li.n b{box-shadow:0 0 0 2px var(--accent);color:var(--accent)}
+.msg{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.phone .msg{padding:0 24px}
+.msg p{margin-top:8px;color:var(--muted)}
+.phone .msg p{margin-top:8px}
+.mascot{display:block}
+.phone .mascot{margin-bottom:24px}
+.happy{display:none}.is-filled .happy{display:block}.is-filled .calm{display:none}
+.phone .center{justify-content:center}
+.pv{flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.phone .pv{padding:32px 24px 0}
+.pv div{height:80px;border-radius:16px;background:#E6E9EF;display:flex;align-items:center;justify-content:center;text-align:center;font-size:13px;transition:background .3s}
+.phone .pv div{padding:8px}
+.pv .c{background:var(--surface);border:1px dashed var(--outline);color:var(--muted)}
+.is-filled .pv div{background:#D9E2FF}
+.is-filled .pv .c{border-style:solid;font-weight:500;background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+
+/* Problem 3 — lists */
+.area-h{flex:none;display:flex;align-items:center;justify-content:space-between}
+.phone .area-h{padding:16px 24px}
+.area-h h1 small{font-size:16px;font-weight:400;color:var(--muted);margin-left:8px}
+.phone .area-h h1 small{margin-left:8px}
+.map{display:grid;grid-template-columns:repeat(3,8px);gap:8px;flex:none}
+.map i{width:8px;height:8px;border-radius:2px;background:var(--outline);opacity:.5}
+.map i.on{background:var(--text);opacity:1}
+.act{display:flex;flex-direction:column}
+.act li{display:flex;min-height:64px}
+.act .m{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:8px 16px 8px 0}
+.phone .act .m{padding:8px 16px 8px 0}
+.act .t{flex:1;text-wrap:balance}
+.act .pc{font-size:13px;color:var(--muted);flex:none}
+.act .m .i{color:var(--muted)}
+.act .k{flex:none;display:flex;align-items:center}
+.phone .act .k{padding:0 16px}
+.phone .act-a{padding:0 24px;gap:8px}
+.act-a li{background:var(--surface);border-radius:16px;box-shadow:0 1px 3px rgba(15,17,21,.08)}
+.act-a li:active,.act-c li:active,.act-b li:active{background:var(--accent-soft)}
+.act-b{background:var(--surface);border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.act-b li + li .m,.act-b li + li .k{border-top:1px solid var(--border)}
+.phone .act-b .k{padding:0 16px 0 24px}
+.phone .act-b .m{padding-right:24px}
+.act-b .box{width:40px;height:40px;border-radius:8px;background:var(--surface-alt);color:var(--muted);display:flex;align-items:center;justify-content:center}
+.act-b [aria-pressed=true] .box{background:var(--accent);color:var(--on-accent)}
+.act-b .tt{flex:1;display:flex;flex-direction:column}
+.phone .act-c{margin:0 24px;padding:8px 0}
+.act-c{background:var(--surface);border-radius:24px;box-shadow:0 4px 16px rgba(15,17,21,.08)}
+.act-c li + li .m{border-top:1px solid var(--border)}
+.act-c .pc{color:var(--accent)}
+.ro li{display:flex}
+.phone .ro{margin-top:16px}
+.ro-a li{gap:16px}
+.phone .ro-a li{padding:8px 0}
+.ro-a li::before{content:"";width:8px;height:8px;border-radius:50%;background:#A3ABBA;flex:none;margin-top:8px}
+.ro-b{background:var(--canvas);border-radius:16px;counter-reset:n;display:flex;flex-direction:column;gap:16px}
+.phone .ro-b{padding:24px;margin-top:16px}
+.ro-b li{gap:8px;counter-increment:n}
+.ro-b li::before{content:counter(n);width:16px;color:var(--muted);flex:none}
+.ro-c{border-left:2px solid var(--border);color:#4F5665;display:flex;flex-direction:column;gap:16px}
+.phone .ro-c{padding:0 0 0 24px;margin-top:16px}
+.tag{font-size:13px;font-weight:400;color:var(--muted);background:var(--surface-alt);border-radius:8px;margin-left:8px;line-height:24px;display:inline-block;vertical-align:2px}
+.phone .tag{padding:0 8px;margin-left:8px}
+.sheet h1{display:flex;align-items:center}
+
+/* Problem 4 — board overview */
+.grid{flex:none;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:8px}
+.phone .grid{padding:0 24px}
+.tile{min-height:104px;border-radius:16px;background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.phone .tile{padding:8px;text-align:center}
+.tile .tp{font-size:13px;color:var(--muted)}
+.tile.core{background:var(--accent-soft)}
+.tile.core .tp{font-size:24px;font-weight:700;line-height:1.35;color:var(--text)}
+.g-in{flex:1;display:flex;flex-direction:column;justify-content:center;gap:32px}
+.phone .g-in{padding-bottom:56px}
+.g-in header{text-align:center}
+.g-in header p{margin-top:8px}
+.phone .g-in header p{margin-top:8px}
+.phone .g-big{flex:1;padding:8px 24px 40px}
+.phone .g-big .tile{padding:16px}
+.g-big .tile .tp{font-size:20px;font-weight:700;color:var(--text);line-height:1.4}
+.phone .g-big .tile .tp{margin-top:8px}
+.phone .g-big .core .tp{margin-top:0!important}
+.g-big .tile.core .tp{font-size:24px}
+.g-big .bar{width:100%}
+.phone .g-big .bar{margin-top:8px}
+.g-big .core{justify-content:center}
+.g-mid{flex:1;display:flex;flex-direction:column;justify-content:center}
+.g-mid .tile{min-height:120px}
+.phone .sum .cap{margin-top:8px}
+</style>
+</head>
+<body>
+<div class="doc">
+  <h1>보고 고르는 비교 시안</h1>
+  <p class="lead">네 가지 문제마다 다른 방법을 세 개씩 그렸어요. 마음에 드는 것을 “1-A, 2-C, 3-A, 4-B”처럼 말해 주세요. 섞어도 괜찮아요. 화면 사이 여백은 좋다고 하신 그대로예요. 밝은 화면만 그렸고, 어두운 화면은 같은 배치에 색만 바뀌어요.</p>
+  <div id="app"></div>
+  <section>
+    <h2>추천</h2>
+    <p class="lead">고르기 어려우면 이대로 가도 좋아요.</p>
+    <div class="rec">
+      <div><b>1-A 작은 − +</b><span>버튼이 작아져 거슬리지 않으면서도, 한 번 누르면 정확히 10%가 올라가서 매일 쓰기에 가장 편해요.</span></div>
+      <div><b>2-C 결과 미리 보여 주기</b><span>빈 곳이 “무엇이 만들어지는지” 보여 주는 자리가 돼서, 글을 더 넣지 않고도 허전함이 사라져요.</span></div>
+      <div><b>3-A 카드 / 글줄</b><span>카드는 누르는 것, 점 찍은 글은 읽는 것으로 설명 없이도 바로 갈려요. 셋 중 차이가 가장 커요.</span></div>
+      <div><b>4-B 칸 키우기</b><span>새로운 내용을 넣지 않고도 빈 곳이 채워지고, 어느 영역이 앞서고 뒤처졌는지 한눈에 보여요.</span></div>
+    </div>
+  </section>
+</div>
+
+<script>
+/* Same mock board as final-v2.html (one goal set to 50% so the three progress controls compare like for like). */
+const TODAY = new Date(2027, 2, 9);
+const CORE = '나답게 성장하는 2027';
+const BOARD = '2027 나의 청사진';
+const G = (id, t, p, o) => Object.assign({ id, t, p, idle: 0 }, o || {});
+const AREAS = [
+  { id: 'h', name: '건강', actions: [
+    G('h1', '주 3회 30분 달리기', 60, { idle: 2 }), G('h2', '매일 물 1.5L 마시기', 30, { idle: 1 }),
+    G('h3', '건강검진 예약하고 받기', 0, { due: '2027-03-12', idle: 40 }), G('h4', '밤 12시 전에 자기', 40, { idle: 5 }),
+    G('h5', '주말 아침 스트레칭 20분', 100), G('h6', '점심 샐러드 주 2회', 50, { idle: 8 }),
+    G('h7', '체지방률 18% 만들기', 20, { idle: 12 }), G('h8', '10km 대회 완주하기', 0, { due: '2027-05-16' }) ] },
+  { id: 'c', name: '커리어', actions: [
+    G('c1', '포트폴리오 사이트를 새로 만들고 대표 프로젝트 세 개 사례 글 올리기', 50, { idle: 0.4, due: '2027-03-31' }), G('c2', '이력서 최신 내용으로 고치기', 100, { idle: 0.5, p0: 80 }),
+    G('c3', '사이드 프로젝트 1개 출시', 30, { idle: 6 }), G('c4', '기술 블로그 월 2편 쓰기', 25, { idle: 12 }),
+    G('c5', '영어 인터뷰 모의 연습 5회', 20, { idle: 9 }), G('c6', '관심 회사 10곳 정리하기', 100),
+    G('c7', '정보처리기사 실기 합격', 0, { due: '2027-04-24' }), G('c8', '사내 발표 1회 하기', 0) ] },
+  { id: 'm', name: '재테크', actions: [
+    G('m1', '월급의 30% 자동이체 저축', 100), G('m2', '가계부 매주 일요일 정리', 40, { idle: 3 }),
+    G('m3', '비상금 500만 원 모으기', 55, { idle: 10 }), G('m4', '연말정산 서류 미리 챙기기', 100),
+    G('m5', 'ETF 적립식 투자 시작', 50, { idle: 14 }), G('m6', '구독 서비스 정리하기', 0, { due: '2027-04-10', idle: 30 }),
+    G('m7', '경제 뉴스레터 주 1회 읽기', 20, { idle: 18 }), G('m8', '연간 지출 한도 정하기', 0) ] },
+  { id: 'r', name: '독서', actions: [
+    G('r1', '한 달에 2권 읽기', 25, { idle: 4 }), G('r2', '읽은 책 한 줄 기록 남기기', 20, { idle: 4 }),
+    G('r3', '출퇴근길 전자책 20분', 60, { idle: 1 }), G('r4', '고전 3권 완독', 0),
+    G('r5', '독서 모임 가입하기', 100), G('r6', '업무 분야 책 4권', 25, { idle: 20 }),
+    G('r7', '서평 블로그 6편', 0), G('r8', '도서관 격주 방문', 40, { idle: 9 }) ] },
+  { id: 'b', name: '습관', actions: [
+    G('b1', '아침 6시 30분 기상', 35, { idle: 1 }), G('b2', '하루 계획 5분 쓰기', 50, { idle: 1 }),
+    G('b3', '자기 전 휴대폰 30분 멀리하기', 10, { idle: 19 }), G('b4', '주 1회 방 정리', 60, { idle: 6 }),
+    G('b5', '감사 일기 주 3회', 20, { idle: 11 }), G('b6', '커피 하루 1잔으로 줄이기', 40, { idle: 7 }),
+    G('b7', '명상 10분', 0), G('b8', '주간 회고 일요일 저녁', 45, { idle: 2 }) ] },
+  { id: 'f', name: '관계', actions: [
+    G('f1', '부모님께 주 1회 전화', 70, { idle: 3 }), G('f2', '분기마다 가족 식사', 25, { idle: 18 }),
+    G('f3', '친구 생일 미리 챙기기', 40, { idle: 15 }), G('f4', '올해 고마웠던 사람 네 명에게 손으로 쓴 편지를 한 통씩 써서 전하기', 25, { idle: 23 }),
+    G('f5', '동네 러닝 모임 나가기', 100), G('f6', '연락 끊긴 친구 3명에게 안부', 0),
+    G('f7', '동료와 점심 월 2회', 50, { idle: 8 }), G('f8', '결혼기념일 여행 준비', 0, { due: '2027-06-12' }) ] },
+  { id: 'e', name: '새로운 경험 쌓기', actions: [
+    G('e1', '제주 올레길 3코스 걷기', 0, { due: '2027-05-01' }), G('e2', '새로운 요리 12가지 해 보기', 25, { idle: 9 }),
+    G('e3', '혼자 전시회 4번 가기', 50, { idle: 16 }), G('e4', '일본어 기초 회화 배우기', 15, { idle: 12 }),
+    G('e5', '첫 캠핑 다녀오기', 0), G('e6', '사진 100장 인화해 앨범 만들기', 10, { idle: 17 }),
+    G('e7', '봉사활동 2회', 0), G('e8', '수영 25m 완주', 40, { idle: 5 }) ] },
+  { id: 's', name: '휴식', actions: [
+    G('s1', '한 달에 하루 아무것도 안 하는 날', 50, { idle: 10 }), G('s2', '주말 반나절 휴대폰 끄기', 25, { idle: 13 }),
+    G('s3', '분기마다 1박 여행', 25, { idle: 20 }), G('s4', '좋아하는 카페 목록 만들기', 100),
+    G('s5', '퇴근 후 산책 주 2회', 60, { idle: 2 }), G('s6', '연차 미리 계획해 다 쓰기', 20, { idle: 20 }),
+    G('s7', '낮잠 죄책감 없이 자기', 100), G('s8', '취미 그림 수업 등록', 0, { due: '2027-03-20' }) ] },
+];
+const BY_ID = {}, AREA_OF = {}, POS = {};
+AREAS.forEach((ar, ai) => ar.actions.forEach((a, i) => { BY_ID[a.id] = a; AREA_OF[a.id] = ar; POS[a.id] = ai * 8 + i; }));
+const ALL = Object.values(BY_ID);
+const SLOTS = [0, 1, 2, 3, -1, 4, 5, 6, 7]; // 3x3 layout: 8 children around the centre
+const PLACE = ['왼쪽 위', '위쪽 가운데', '오른쪽 위', '왼쪽', '', '오른쪽', '왼쪽 아래', '아래쪽 가운데', '오른쪽 아래'];
+
+const mk = fn => { const o = {}; ALL.forEach(a => o[a.id] = fn(a)); return o; };
+const state = { p: mk(a => a.p), p0: mk(a => a.p0 !== undefined ? a.p0 : a.p), prev: { c2: 80 }, fresh: false, toast: null };
+/* ---------- PRD 4.4: parent = average of 8 children, unrounded; round only for display ---------- */
+const rnd = x => Math.floor(x + 0.5);
+const areaRaw = (S, ar, key) => ar.actions.reduce((s, a) => s + S[key || 'p'][a.id], 0) / 8;
+const overallRaw = S => AREAS.reduce((s, ar) => s + areaRaw(S, ar), 0) / 8;
+const doneCount = S => ALL.filter(a => S.p[a.id] >= 100).length;
+const daysTo = iso => { const [y, m, d] = iso.split('-').map(Number); return Math.round((new Date(y, m - 1, d) - TODAY) / 864e5); };
+const dueOf = (S, a) => S.fresh ? null : (a.due || null);
+const idleOf = (S, a) => S.fresh ? 0 : a.idle;
+const fmtDate = iso => { const [, m, d] = iso.split('-').map(Number); return `${m}월 ${d}일`; };
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+
+/* ---------- Pick rule (구현 명세 C). Ranks with start-of-day values, max 4, display order by bucket. ---------- */
+function pickToday(S) {
+  const c = ALL.filter(a => S.p0[a.id] < 100).map(a => ({ a, p0: S.p0[a.id], due: dueOf(S, a), idle: idleOf(S, a), pos: POS[a.id], ar: AREA_OF[a.id] }));
+  const soon = x => x.due !== null && daysTo(x.due) <= 7 && daysTo(x.due) >= -14;
+  const t1 = c.filter(soon).sort((x, y) => daysTo(x.due) - daysTo(y.due) || y.p0 - x.p0 || x.pos - y.pos);
+  const t2 = c.filter(x => !soon(x) && x.p0 > 0 && x.idle >= 21).sort((x, y) => y.idle - x.idle || x.pos - y.pos);
+  const t3 = c.filter(x => !soon(x) && x.p0 > 0 && x.idle < 21).sort((x, y) => x.idle - y.idle || y.p0 - x.p0 || x.pos - y.pos);
+  const t4 = c.filter(x => !soon(x) && x.p0 === 0).sort((x, y) => areaRaw(S, x.ar, 'p0') - areaRaw(S, y.ar, 'p0') || x.pos - y.pos);
+  const MAX = 4, out = [], per = {};
+  const take = (cands, bucket, n, cap) => { let k = 0; for (const x of cands) { if (k >= n || out.length >= MAX) break; if (out.some(o => o.id === x.a.id)) continue;
+    if ((per[x.ar.id] || 0) >= cap) continue; out.push({ id: x.a.id, bucket, rank: cands.indexOf(x) }); per[x.ar.id] = (per[x.ar.id] || 0) + 1; k++; } return k; };
+  take(t1, 1, 2, 2);
+  const odd = TODAY.getDate() % 2 === 1;
+  if (!(odd ? take(t2, 3, 1, 2) : take(t4, 4, 1, 1))) { if (odd) take(t4, 4, 1, 1); else take(t2, 3, 1, 2); }
+  take(t3, 2, MAX, 2); take(t1, 1, MAX, 2); take(t2, 3, MAX, 2);
+  if (out.length < 3) take(t4, 4, 3 - out.length, 1);
+  return out.sort((x, y) => x.bucket - y.bucket || x.rank - y.rank).map(o => o.id);
+}
+const PICKS = pickToday(state);
+
+/* The one quiet secondary piece of a row (none for a completed row) */
+function meta(S, a, inArea) {
+  const p = S.p[a.id], due = dueOf(S, a), idle = idleOf(S, a);
+  if (p >= 100) return null;
+  if (due !== null && daysTo(due) <= 7 && daysTo(due) >= -14) { const d = daysTo(due);
+    return d < 0 ? { text: `${-d}일 지남`, due: true } : d === 0 ? { text: '오늘까지', due: true } : { text: `${d}일 남음` }; }
+  if (p > 0 && idle >= 21) return { text: `${Math.floor(idle)}일째 그대로` };
+  if (p > 0) return { text: `${p}%` };
+  return inArea ? null : { text: AREA_OF[a.id].name };
+}
+
+const ic = d => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const I = {
+  gear: ic('<circle cx="12" cy="12" r="3"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.5-2-3.4-2.3 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.5 2.6A7.6 7.6 0 0 0 6.9 6.6l-2.3-1-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3l-2 1.5 2 3.4 2.3-1a7.6 7.6 0 0 0 2.6 1.5l.5 2.6h4l.5-2.6a7.6 7.6 0 0 0 2.6-1.5l2.3 1 2-3.4z"/>'),
+  right: ic('<path d="M9 5l7 7-7 7"/>'), left: ic('<path d="M15 5l-7 7 7 7"/>'), down: ic('<path d="M6 9l6 6 6-6"/>'),
+  check: ic('<path d="M5 12.5l4.5 4.5L19 7.5"/>'), plus: ic('<path d="M12 5v14M5 12h14"/>'), minus: ic('<path d="M5 12h14"/>'),
+  close: ic('<path d="M6 6l12 12M18 6L6 18"/>'),
+  dots: ic('<circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="19" cy="12" r="1" fill="currentColor"/>'),
+};
+/* Simplified redraws of docs/assets/blueprint-logo-mark.png and blueprint-mascot.png */
+const LOGO = `<svg class="logo" viewBox="0 0 32 32" role="img" aria-label="Blueprint"><rect x="4.5" y="12" width="6" height="9" rx="1.6" fill="#14161A"/><rect x="7.5" y="9" width="7" height="15" rx="1.8" fill="#2B59FF"/><path d="M11 5h8.5a6 6 0 0 1 0 12H11z" fill="#14161A"/><path d="M11 15h9.5a6 6 0 0 1 0 12H11z" fill="#2B59FF"/><path d="M15.5 9.5v13M11 16h14" stroke="#2B59FF" stroke-width=".7" opacity=".7"/><path d="M15.5 10.2l1.3 4.5 4.5 1.3-4.5 1.3-1.3 4.5-1.3-4.5L9.7 16l4.5-1.3z" fill="#fff"/></svg>`;
+const MASCOT = `<svg class="mascot" width="48" height="56" viewBox="0 0 120 138" role="img" aria-label="Blueprint 종이 마스코트"><rect x="34" y="12" width="64" height="96" rx="11" fill="#DADFE7"/><ellipse cx="22" cy="88" rx="8" ry="13" fill="#F4F5F8" stroke="#C9CED8" stroke-width="1.5"/><ellipse cx="98" cy="88" rx="8" ry="13" fill="#F4F5F8" stroke="#C9CED8" stroke-width="1.5"/><rect x="38" y="106" width="18" height="24" rx="8" fill="#F4F5F8" stroke="#C9CED8" stroke-width="1.5"/><rect x="64" y="106" width="18" height="24" rx="8" fill="#F4F5F8" stroke="#C9CED8" stroke-width="1.5"/><path d="M90 6l12 9-9 5 2 9-12-9z" fill="#2B59FF"/><path d="M34 18h44l16 16v70a10 10 0 0 1-10 10H34a10 10 0 0 1-10-10V28a10 10 0 0 1 10-10z" fill="#FFFFFF" stroke="#C9CED8" stroke-width="1.5"/><path d="M78 18v10a6 6 0 0 0 6 6h10z" fill="#E6E9EF" stroke="#C9CED8" stroke-width="1.5" stroke-linejoin="round"/><ellipse cx="50" cy="66" rx="3" ry="4" fill="#14161A"/><ellipse cx="68" cy="66" rx="3" ry="4" fill="#14161A"/></svg>`;
+
+
+const sm = svg => svg.replace('class="i"', 'class="i sm"');
+/* Mascot: calm while empty, smiling once something is written */
+const FACE = `<path class="calm" d="M54 78h10" stroke="#14161A" stroke-width="2.5" stroke-linecap="round"/><g class="happy"><path d="M51 75q8 9 16 0" stroke="#14161A" stroke-width="2.5" stroke-linecap="round" fill="none"/><circle cx="42" cy="76" r="4" fill="#C9D5FF"/><circle cx="76" cy="76" r="4" fill="#C9D5FF"/></g>`;
+const BIGMASCOT = MASCOT.replace('width="48" height="56"', 'width="104" height="120"').replace('</svg>', FACE + '</svg>');
+
+const HB = `<span class="homebar" aria-hidden="true"></span>`, SB = `<div class="sb" aria-hidden="true">9:41</div>`;
+const screen = inner => `<div class="screen">${SB}${inner}</div>${HB}`;
+const gear = `<button type="button" class="icon-btn end" aria-label="설정">${I.gear}</button>`;
+const navLogo = `<header class="nav">${LOGO}${gear}</header>`;
+const navBack = more => `<header class="nav"><button type="button" class="icon-btn" aria-label="뒤로">${I.left}</button>${more ? `<button type="button" class="icon-btn end" aria-label="${more}">${I.dots}</button>` : ''}</header>`;
+const bar = p => `<span class="bar"><i style="width:${p}%"></i></span>`;
+const ALLP = rnd(overallRaw(state)), DONE = doneCount(state);
+const phone = (inner, cls) => `<div class="phone ${cls || ''}">${inner}</div>`;
+const fig = (cap, inner, cls) => `<figure>${cap ? `<figcaption>${cap}</figcaption>` : ''}${phone(inner, cls)}</figure>`;
+const head = (id, name, cap) => `<div class="opt-h"><h3><span>${id}</span>${name}</h3><p>${cap}</p></div>`;
+
+/* ---------- Home (v2) ---------- */
+const homeInner = () => { const left = PICKS.filter(id => state.p[id] < 100).length;
+  return `<header class="nav"><button type="button" class="board-btn" aria-label="보드 바꾸기"><span>${BOARD}</span>${I.down}</button>${gear}</header><div class="hero"><h1>오늘 할 것이 ${left}개 남았어요</h1></div><ul>${PICKS.map(id => { const a = BY_ID[id], on = state.p[id] >= 100, m = meta(state, a);
+    return `<li class="row ${on ? 'done' : ''}"><button type="button" class="chk" data-check aria-pressed="${on}" aria-label="${a.t} 완료"><span class="ring">${I.check}</span></button><button type="button" class="row-main"><span class="t">${a.t}</span>${m ? `<span class="s">${m.text}</span>` : ''}</button></li>`; }).join('')}</ul><div class="grow"></div><div class="bottom"><button type="button" class="card" aria-label="전체 계획 ${ALLP}%, 보드 열기"><span class="card-top"><span>전체 계획</span><em>${ALLP}%</em>${I.right}</span>${bar(ALLP)}</button></div>`; };
+
+/* ---------- 1. Goal sheet ---------- */
+const GOAL = BY_ID.c1;
+const PROG = {
+  A: p => `<div class="pl"><span>진행률</span><div class="stepper"><button type="button" data-step="-10" aria-label="10% 내리기"><span>${sm(I.minus)}</span></button><span class="num" data-val>${p}%</span><button type="button" data-step="10" aria-label="10% 올리기"><span>${sm(I.plus)}</span></button></div></div>${bar(p)}`,
+  B: p => `<div class="pl"><span>진행률</span><span class="val" data-val>${p}%</span></div><input type="range" min="0" max="100" step="10" value="${p}" style="--v:${p / 100}" aria-label="진행률"><div class="ticks"><span>0</span><span>50</span><span>100</span></div>`,
+  C: p => `<div class="pl"><span>진행률</span><span class="val" data-val>${p}%</span></div>${bar(p)}<div class="quick">${[0, 25, 50, 75, 100].map(v => `<button type="button" data-set="${v}" aria-pressed="${v === p}" aria-label="${v}%로 바꾸기">${v}</button>`).join('')}</div>`,
+};
+const sheet1 = k => `<div class="screen" inert aria-hidden="true">${SB}${homeInner()}</div><div class="scrim"></div><div class="sheet" role="dialog" aria-label="${GOAL.t}"><span class="grab" aria-hidden="true"></span><div class="sh-top"><span class="cap">커리어</span><button type="button" class="icon-btn end" aria-label="닫기">${I.close}</button></div><h2>${GOAL.t}</h2><div class="prog">${PROG[k](50)}</div><button type="button" class="frow"><span>기한</span><span class="v"><span>${fmtDate(GOAL.due)}</span>${I.right}</span></button><button type="button" class="btn">완료하기</button></div>${HB}`;
+
+/* ---------- 2. New plan ---------- */
+const TEXT = '올해는 건강 챙기면서 이직하기';
+const ta = (f, h, ph) => `<textarea class="ta" style="height:${h}px" aria-label="계획" placeholder="${ph || '편하게 적어 주세요'}">${f ? TEXT : ''}</textarea>`;
+const chips = cls => `<div class="chips ${cls || ''}"><button type="button" class="chip" data-eg="건강 챙기면서 이직 준비하기">건강과 이직</button><button type="button" class="chip" data-eg="자격증 따고 운동 습관 만들기">자격증과 운동</button></div>`;
+const cta = f => `<div class="bottom"><button type="button" class="btn ${f ? '' : 'off'}" data-cta aria-disabled="${!f}">초안 만들기</button></div>`;
+const PLAN = {
+  A: f => `${navLogo}<div class="hero"><h1>어떤 계획을 세우고 싶으세요?</h1><p>한두 줄이면 충분해요.</p></div>${ta(f, 160)}<p class="cap eg-l">예시로 채우기</p>${chips()}<div class="how"><ol><li class="a"><b><span>1</span>${sm(I.check)}</b>한두 줄 적기</li><li class="n"><b>2</b>초안 확인하기</li><li><b>3</b>바로 시작하기</li></ol></div><div class="grow"></div>${cta(f)}`,
+  B: f => `${navLogo}<div class="msg">${BIGMASCOT}<h1 data-h>${f ? '좋아요, 초안을 만들어 볼까요?' : '어떤 계획을 세우고 싶으세요?'}</h1><p data-p>${f ? '더 적고 싶으면 이어서 적어도 돼요.' : '한두 줄이면 충분해요.'}</p></div>${chips('center')}<div style="height:8px"></div>${ta(f, 104, '적거나 예시를 골라 보세요')}${cta(f)}`,
+  C: f => `${navLogo}<div class="hero"><h1>어떤 계획을 세우고 싶으세요?</h1><p>한두 줄만 적으면 9칸 계획이 돼요.</p></div>${ta(f, 80, '적거나 예시를 골라 보세요')}<div style="height:16px;flex:none"></div>${chips()}<div class="pv" aria-hidden="true">${SLOTS.map(s => s < 0 ? `<div class="c" data-core>${f ? TEXT : '내 계획'}</div>` : '<div></div>').join('')}</div><div class="grow"></div>${cta(f)}`,
+};
+const plan = (k, f) => fig(f ? '적은 뒤' : '비어 있을 때', screen(PLAN[k](f)), f ? 'is-filled' : '');
+
+/* ---------- 3. Lists ---------- */
+const AR = AREAS[1], ARP = rnd(areaRaw(state, AR));
+const map = `<span class="map" role="img" aria-label="보드에서 위쪽 가운데 자리">${SLOTS.map(s => `<i class="${s === 1 ? 'on' : ''}"></i>`).join('')}</span>`;
+const areaHead = `${navBack('영역 메뉴')}<div class="area-h"><h1>${AR.name}<small>${ARP}%</small></h1>${map}</div>`;
+const actRow = k => a => { const p = state.p[a.id], on = p >= 100, ctl = k === 'b' ? `<span class="box">${I.check}</span>` : `<span class="ring">${I.check}</span>`, pc = p > 0 && !on ? `<span class="pc">${p}%</span>` : '';
+  const main = k === 'a' ? `<span class="t">${a.t}</span>${pc}${sm(I.right)}` : k === 'b' ? `<span class="tt"><span class="t">${a.t}</span>${pc}</span>${sm(I.right)}` : `<span class="t">${a.t}</span>${pc}`;
+  return `<li class="${on ? 'done' : ''}"><button type="button" class="k" data-check aria-pressed="${on}" aria-label="${a.t} 완료">${ctl}</button><button type="button" class="m">${main}</button></li>`; };
+const area = k => screen(`${areaHead}<ul class="act act-${k}">${AR.actions.map(actRow(k)).join('')}</ul>`);
+const draftUnder = `<div class="screen" inert aria-hidden="true">${SB}${navBack()}<div class="hero"><h1>${CORE}</h1><p>영역을 누르면 할 것 8개가 보여요.</p></div></div>`;
+const draft = k => `${draftUnder}<div class="scrim"></div><div class="sheet" role="dialog" aria-label="${AR.name} 미리 보기"><span class="grab" aria-hidden="true"></span><div class="sh-top"><h1>${AR.name}${k === 'c' ? '<span class="tag">미리보기</span>' : ''}</h1><button type="button" class="icon-btn end" aria-label="닫기">${I.close}</button></div><ul class="ro ro-${k}">${AR.actions.map(a => `<li><span>${a.t}</span></li>`).join('')}</ul></div>${HB}`;
+const pair = (id, name, cap, k) => `<div class="pair">${head(id, name, cap)}${fig('누르는 목록 — 영역 화면', area(k))}${fig('보기만 하는 목록 — 초안 미리 보기', draft(k))}</div>`;
+
+/* ---------- 4. Board ---------- */
+const tiles = big => SLOTS.map(s => { if (s < 0) return `<button type="button" class="tile core" aria-label="전체 ${ALLP}%"><span class="tp">${ALLP}%</span></button>`; const p = rnd(areaRaw(state, AREAS[s]));
+  return `<button type="button" class="tile" aria-label="${AREAS[s].name} ${p}%, 열기"><span class="tn">${AREAS[s].name}</span><span class="tp">${p}%</span>${big ? bar(p) : ''}</button>`; }).join('');
+const count = `64개 중 ${DONE}개 완료`;
+const BOARDS = {
+  A: `${navBack('보드 메뉴')}<div class="g-in"><header><h1>${CORE}</h1><p class="cap">${count}</p></header><div class="grid">${tiles()}</div></div>`,
+  B: `${navBack('보드 메뉴')}<div class="hero"><h1>${CORE}</h1><p class="cap">${count}</p></div><div class="grid g-big">${tiles(true)}</div>`,
+  C: `${navBack('보드 메뉴')}<div class="hero"><h1>${CORE}</h1></div><div class="g-mid"><div class="grid">${tiles()}</div></div><div class="bottom"><div class="card sum"><p>지금까지 ${DONE}개를 끝냈어요</p><p class="cap">${64 - DONE}개 남았어요</p></div></div>`,
+};
+
+/* ---------- Page ---------- */
+const sec = (h, lead, body) => `<section><h2>${h}</h2><p class="lead">${lead}</p>${body}</section>`;
+const SPEC = [['화면 위 시각', '9:41'], ['홈 진행률', `전체 계획 ${ALLP}%`], ['시트 제목 (크기를 키움)', '포트폴리오 사이트를 새로 만들고', 0, 'font-size:20px;font-weight:700'], ['버튼', '완료하기'], ['초안 가운데 칸', '핵심 목표', 13]];
+document.getElementById('app').innerHTML =
+  sec('글자 굵기', '작은 글자를 굵게 쓴 것이 어색해 보인 원인인지 확인해 주세요. 바꾼 뒤에는 작은 글자를 굵게 쓰지 않고, 강조가 필요하면 색으로 해요. 글꼴도 더 또렷한 것이 먼저 나오게 바꿔서 글자 모양이 조금 달라 보여요. 아래 모든 시안에 이미 적용했어요.',
+    `<div class="cols two">${fig('바꾸기 전 — 지난 시안 그대로', screen(homeInner()), 'before')}${fig('바꾼 뒤 — 작은 글자는 보통 굵기', screen(homeInner()))}</div>
+    <div class="spec"><table><thead><tr><th>굵었던 곳</th><th>바꾸기 전</th><th>바꾼 뒤</th></tr></thead><tbody>${SPEC.map(([w, t, s, n]) => `<tr><td>${w}</td><td class="old"${s ? ` style="font-size:${s}px"` : ''}>${t}</td><td class="new"${n || s ? ` style="${n || `font-size:${s}px`}"` : ''}>${t}</td></tr>`).join('')}</tbody></table></div>`) +
+  sec('1. 목표의 진행률 바꾸기', '숫자와 버튼이 너무 컸던 화면이에요. 직접 눌러 볼 수 있어요. 메모와 더 보기 줄은 그대로라 그림에서만 뺐어요.',
+    `<div class="cols">${head('1-A', '작은 − +', '숫자와 버튼을 줄여 한 줄에 모았어요. 누르면 10%씩 바뀌어요.')}${head('1-B', '밀어서 조절', '− + 없이 막대를 밀거나 눌러요. 10%씩 움직여요.')}${head('1-C', '바로 고르기', '다섯 개 중 하나를 눌러 한 번에 정해요.')}${['A', 'B', 'C'].map(k => fig('', sheet1(k))).join('')}</div>`) +
+  sec('2. 새 계획 화면의 허전함', '글을 적거나 예시를 누르면 화면이 어떻게 달라지는지 볼 수 있어요.',
+    `<div class="cols">${head('2-A', '구역 나누기', '입력, 예시, 순서 안내를 서로 다른 구역으로 나눴어요.')}${head('2-B', '가운데로 모으기', '마스코트가 맞이하고, 적으면 웃어요. 입력창은 버튼 바로 위에 있어요.')}${head('2-C', '결과 미리 보여 주기', '아래쪽에 만들어질 9칸이 보이고, 적으면 색이 채워져요.')}${['A', 'B', 'C'].map(k => plan(k, false)).join('')}${['A', 'B', 'C'].map(k => plan(k, true)).join('')}</div>`) +
+  sec('3. 누르는 목록과 보기만 하는 목록', '왼쪽은 눌러서 완료하는 목록, 오른쪽은 읽기만 하는 목록이에요. 둘이 얼마나 다르게 느껴지는지 봐 주세요.',
+    pair('3-A', '카드 / 글줄', '누르는 것은 한 장씩 떨어진 카드, 보는 것은 점만 찍은 글이에요.', 'a') + pair('3-B', '체크 버튼 / 번호', '누르는 것은 네모 체크 버튼과 구분선, 보는 것은 회색 상자 안의 번호 글이에요.', 'b') + pair('3-C', '한 덩어리 / 미리보기', '누르는 것은 떠 있는 판 하나에 모으고, 보는 것은 미리보기 표시를 달고 흐리게 했어요.', 'c')) +
+  sec('4. 보드 아래쪽이 비어 보이는 것', '아홉 칸 아래의 빈 곳을 다루는 방법이에요.',
+    `<div class="cols">${head('4-A', '가운데 놓기', '제목과 아홉 칸을 한 묶음으로 화면 가운데에 놓았어요.')}${head('4-B', '칸 키우기', '칸을 아래까지 키우고 숫자와 진행 막대를 크게 보여 줘요.')}${head('4-C', '아래에 요약 하나', '완료 개수를 맨 아래 카드로 옮겼어요.')}${['A', 'B', 'C'].map(k => fig('', screen(BOARDS[k]))).join('')}</div>`);
+
+/* ---------- Interactions, so the options can be felt and not only seen ---------- */
+function setProgress(ph, v) {
+  v = Math.max(0, Math.min(100, v));
+  ph.dataset.p = v; ph.querySelector('.prog [data-val]').textContent = v + '%';
+  const b = ph.querySelector('.prog .bar i'); if (b) b.style.width = v + '%';
+  const r = ph.querySelector('input[type=range]'); if (r) { r.value = v; r.style.setProperty('--v', v / 100); }
+  ph.querySelectorAll('[data-set]').forEach(x => x.setAttribute('aria-pressed', +x.dataset.set === v));
+}
+function setPlan(ph) {
+  const text = ph.querySelector('.ta').value.trim(), f = text.length >= 10, c = ph.querySelector('[data-cta]');
+  ph.classList.toggle('is-filled', f); c.classList.toggle('off', !f); c.setAttribute('aria-disabled', !f);
+  const h = ph.querySelector('[data-h]'), k = ph.querySelector('[data-core]');
+  if (h) { h.textContent = f ? '좋아요, 초안을 만들어 볼까요?' : '어떤 계획을 세우고 싶으세요?'; ph.querySelector('[data-p]').textContent = f ? '더 적고 싶으면 이어서 적어도 돼요.' : '한두 줄이면 충분해요.'; }
+  /* The centre tile never truncates: if the whole text does not fit, it keeps its plain name */
+  if (k) { k.textContent = f ? text : '내 계획'; if (k.scrollHeight > k.clientHeight || k.scrollWidth > k.clientWidth) k.textContent = '내 계획'; }
+}
+document.addEventListener('input', e => { const ph = e.target.closest('.phone'); if (e.target.type === 'range') setProgress(ph, +e.target.value); else if (e.target.matches('.ta')) setPlan(ph); });
+document.addEventListener('click', e => {
+  const b = e.target.closest('.phone button'); if (!b) return; const ph = b.closest('.phone'), d = b.dataset;
+  if (d.step) setProgress(ph, +(ph.dataset.p || 50) + +d.step);
+  else if (d.set) setProgress(ph, +d.set);
+  else if (d.eg) { ph.querySelector('.ta').value = d.eg; setPlan(ph); }
+  else if ('check' in d) { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); b.closest('li').classList.toggle('done', on); }
+});
+</script>
+</body>
+</html>
