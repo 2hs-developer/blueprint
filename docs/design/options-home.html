@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blueprint 비교 시안 — 홈에 남은 습관과 이번 주</title>
+<style>
+/* ---------- Page chrome (same as options-widgets.html) ---------- */
+*{box-sizing:border-box}
+:root{--z:1}
+body{margin:0;background:#E9ECF1;color:#14161A;font:400 16px/1.6 "Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+.doc{width:max-content;max-width:100%;margin:0 auto;padding:48px 24px 96px}
+.doc > h1{font-size:32px;line-height:1.3;margin:0 0 16px;text-wrap:balance}
+.lead{margin:0;color:#4F5665;max-width:760px;text-wrap:pretty}
+.doc section{margin-top:96px}
+.doc h2{font-size:24px;line-height:1.35;margin:0 0 8px;text-wrap:balance}
+.doc h3{font-size:20px;line-height:1.4;margin:0}
+.doc h3 span{color:#1F48DB;margin-right:8px}
+/* One column per option, one row per step. Only the screens shrink; the page text never does. */
+.cols{display:grid;grid-template-columns:repeat(3,calc(375px*var(--z)));grid-template-rows:repeat(3,auto);gap:24px;margin-top:40px}
+.cols.two{grid-template-columns:repeat(2,calc(375px*var(--z)));grid-template-rows:repeat(2,auto)}
+.opt{display:grid;grid-row:span 3;grid-template-rows:subgrid}
+.two .opt{grid-row:span 2}
+.opt-h{padding:0 8px}
+.opt-h p{margin:8px 0 0;color:#4F5665;text-wrap:pretty}
+figure{margin:0;min-width:0;display:grid;grid-template-rows:auto 1fr}
+figcaption{font-size:14px;color:#4F5665;margin:0 0 8px 8px;text-wrap:balance}
+.box{background:#fff;border-radius:24px;padding:8px 32px;margin-top:40px;max-width:1173px}
+.box > div{display:grid;grid-template-columns:160px 1fr;gap:24px;padding:16px 0}
+.box > div + div{border-top:1px solid #E3E6EB}
+.box b{font-weight:400;color:#1F48DB}
+.box p{margin:0;max-width:760px;text-wrap:pretty}
+.nb{white-space:nowrap}
+.more{margin-top:64px}
+@media (max-width:1239px){:root{--z:.74}}
+@media (max-width:939px){:root{--z:.56}}
+@media (max-width:739px){
+  :root{--z:1}
+  .doc{padding:40px 16px 64px}
+  .cols,.cols.two{grid-template-columns:minmax(0,375px);grid-template-rows:none;justify-content:center;gap:64px}
+  .opt,.two .opt{grid-row:auto;grid-template-rows:none;gap:24px}
+  .box{padding:8px 24px}
+  .box > div{grid-template-columns:1fr;gap:8px}
+}
+
+/* ---------- Product UI: values of apps/web/app/globals.css and the light theme tokens ---------- */
+.app{--canvas:#F6F7F9;--surface:#FFFFFF;--surface-alt:#EEF0F4;--text:#14161A;--muted:#5B6270;--accent:#2B59FF;--on-accent:#FFFFFF;--outline:#808999;zoom:var(--z);width:100%;min-height:812px;align-self:start;display:flex;flex-direction:column;padding:0 24px 40px;border-radius:32px;background:var(--canvas);color:var(--text);font-size:16px;line-height:1.5}
+.app *{margin:0;padding:0}
+.app .icon{display:block;flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.app .nav{min-height:56px;display:flex;align-items:center;justify-content:space-between}
+.app .board-btn{display:flex;align-items:center;gap:8px;color:var(--muted)}
+.app .hero{padding:24px 0 16px}
+.app .title{font-size:24px;font-weight:700;line-height:1.35;text-wrap:balance}
+.app .rows{list-style:none;margin:0 -24px}
+.app .row{display:flex;min-height:72px}
+.app .chk{display:flex;align-items:center;flex:none;width:64px;padding:0 16px 0 24px}
+.app .ring{display:flex;align-items:center;justify-content:center;width:24px;height:24px;border:2px solid var(--outline);border-radius:50%;color:transparent}
+.app .ring .icon{width:16px;height:16px;stroke-width:3}
+.app .is-done .ring{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.app .is-done .t{color:var(--muted)}
+.app .main{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;padding:8px 24px 8px 0}
+.app .cap{font-size:13px;color:var(--muted)}
+.app .message{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding-bottom:40px;text-align:center}
+.app .message p{text-wrap:balance}.app .message .help{color:var(--muted)}
+.app .mascot{display:block;margin-bottom:8px}
+.app .bottom{margin-top:auto;padding-top:24px}
+.app .card{padding:24px;border-radius:24px;background:var(--surface)}
+.app .door{display:flex;align-items:center;gap:8px}
+.app .door em{font-style:normal;font-weight:500;color:var(--accent)}
+.app .door .icon{margin-left:auto;color:var(--muted)}
+.app .bar{display:block;height:8px;margin-top:16px;border-radius:4px;background:var(--surface-alt);overflow:hidden}
+.app .bar i{display:block;height:100%;border-radius:4px;background:var(--accent)}
+/* New in these options */
+.app .btn{display:flex;align-items:center;justify-content:center;min-height:48px;padding:8px 24px;margin-top:16px;border-radius:16px;font-weight:500;background:var(--surface-alt)}
+.app .fold{display:flex;align-items:center;gap:16px;min-height:72px;color:var(--accent)}
+.app .message .fold{gap:8px;min-height:48px;margin-top:16px}
+.app .up{transform:rotate(180deg)}
+.app .week{margin-top:16px}
+</style>
+</head>
+<body>
+<div class="doc">
+  <h1>홈에 무엇을 더 보여 줄까요?</h1>
+  <p class="lead">두 가지를 골라 주세요. “1-A, 2-A”처럼 말해 주시면 돼요. 지금 홈을 그대로 두고, 물어보는 부분만 바꿔 그렸어요.</p>
+
+  <section>
+    <h2>1. 고른 4개를 끝낸 뒤, 남은 습관은 어떻게 할까요?</h2>
+    <p class="lead">오늘 하는 습관이 12개인 날이에요. 홈은 습관 3개와 할 일 1개를 골라 보여 줘요. 지금은 이 4개를 끝내면 습관이 9개 남았는데도 “오늘 할 것을 다 했어요”라고 나와요.</p>
+    <div class="cols" id="q1"></div>
+    <div class="more">
+      <h3>누르면 이렇게 이어져요</h3>
+      <div class="cols two" id="q1b" style="margin-top:24px"></div>
+    </div>
+    <div class="box">
+      <div><b>추천: 1-A</b><p>홈은 지금처럼 네 줄로 여유 있고<span class="nb">(T-7)</span>, 다 끝낸 자리에 뜻이 있는 버튼 하나만 놓여요<span class="nb">(T-2)</span>.</p></div>
+      <div><b>근거가 약한 곳</b><p>1-C와는 차이가 작아요. 1-A는 물 마시기를 먼저 했어도 4개를 끝내야 체크할 수 있어서, 이 점이 불편할 것 같으면 1-C가 나아요.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>2. 습관을 지킨 것을 어떻게 보여 줄까요?</h2>
+    <p class="lead">습관은 한 해 동안 나눠서 쌓여요. 그래서 오늘 하나를 체크해도 전체 계획은 13% 그대로예요. 체크할 때 잠깐 뜨는 알림은 그리지 않았어요.</p>
+    <div class="cols" id="q2"></div>
+    <div class="box">
+      <div><b>추천: 2-A</b><p>한 일이 바로 숫자로 보이고, 작은 글자 한 줄이라 튀지 않아요<span class="nb">(T-1 · T-2)</span>.</p></div>
+      <div><b>근거가 약한 곳</b><p>이런 응원 문구를 좋아하시는지는 아직 들은 적이 없어요. 한 줄도 많아 보이면 2-B가 맞아요<span class="nb">(T-7)</span>.</p></div>
+    </div>
+  </section>
+</div>
+
+<script>
+const ic = (d, c = '') => `<svg class="icon ${c}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const DOWN = '<path d="M6 9l6 6 6-6"/>', RIGHT = ic('<path d="M9 5l7 7-7 7"/>'), CHECK = ic('<path d="M5 12.5l4.5 4.5L19 7.5"/>');
+const GEAR = ic('<circle cx="12" cy="12" r="3"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.5-2-3.4-2.3 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.5 2.6A7.6 7.6 0 0 0 6.9 6.6l-2.3-1-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3l-2 1.5 2 3.4 2.3-1a7.6 7.6 0 0 0 2.6 1.5l.5 2.6h4l.5-2.6a7.6 7.6 0 0 0 2.6-1.5l2.3 1 2-3.4z"/>');
+const MASCOT = '<svg class="mascot" width="48" height="56" viewBox="0 0 120 138" aria-hidden="true"><rect x="34" y="12" width="64" height="96" rx="11" fill="#DADFE7"/><g fill="#F4F5F8" stroke="#C9CED8" stroke-width="1.5"><ellipse cx="22" cy="88" rx="8" ry="13"/><ellipse cx="98" cy="88" rx="8" ry="13"/><rect x="38" y="106" width="18" height="24" rx="8"/><rect x="64" y="106" width="18" height="24" rx="8"/></g><path d="M90 6l12 9-9 5 2 9-12-9z" fill="#2B59FF"/><path d="M34 18h44l16 16v70a10 10 0 0 1-10 10H34a10 10 0 0 1-10-10V28a10 10 0 0 1 10-10z" fill="#FFFFFF" stroke="#C9CED8" stroke-width="1.5"/><path d="M78 18v10a6 6 0 0 0 6 6h10z" fill="#E6E9EF" stroke="#C9CED8" stroke-width="1.5" stroke-linejoin="round"/><ellipse cx="50" cy="66" rx="3" ry="4" fill="#14161A"/><ellipse cx="68" cy="66" rx="3" ry="4" fill="#14161A"/></svg>';
+
+/* [title, the quiet line under it]. Three habits and one single task are picked; nine habits remain. */
+const DAY = '오늘 하는 날';
+const FOUR = [['매일 아침 10분 스트레칭하기', DAY], ['매일 책 10쪽 읽기', DAY], ['자기 전 감사 일기 쓰기', DAY], ['건강검진 예약하기', '건강 관리']];
+const REST = [['주 3회 30분 달리기', '이번 주 3번 중 1번'], ['매일 물 2리터 마시기', DAY], ['매일 밤 11시에 눕기', DAY], ['주 2회 근력 운동하기', '이번 주 2번 중 0번'], ['매일 10분 명상하기', DAY], ['매일 가계부 적기', DAY], ['매일 영어 단어 20개 외우기', DAY], ['저녁에 채소 한 접시 먹기', DAY], ['매일 만 보 걷기', DAY]];
+
+const row = ([t, m], done, note) => `<li class="row${done ? ' is-done' : ''}"><span class="chk"><span class="ring">${CHECK}</span></span><span class="main"><span class="t">${t}</span>${done ? (note ? `<span class="cap">${note}</span>` : '') : `<span class="cap">${m}</span>`}</span></li>`;
+/* done: how many rows from the top are checked */
+const rows = (list, done = 0, note) => `<ul class="rows">${list.map((g, i) => row(g, i < done, note)).join('')}</ul>`;
+const head = t => `<div class="hero"><p class="title">${t}</p></div>`;
+const left = n => head(`오늘 할 것이 ${n}개 남았어요`);
+const msg = (t, h, x = '') => `<div class="message">${MASCOT}<p class="title">${t}</p><p class="help">${h}</p>${x}</div>`;
+const fold = (t, up) => `<div class="fold">${ic(DOWN, up ? 'up' : '')}<span>${t}</span></div>`;
+const app = (label, body, pct, week) => `<div class="app" role="group" aria-label="${label}"><div class="nav"><span class="board-btn"><span>건강과 이직</span>${ic(DOWN)}</span>${GEAR}</div>${body}<div class="bottom"><div class="card"><div class="door">전체 계획<em>${pct}%</em>${RIGHT}</div><span class="bar"><i style="width:${pct}%"></i></span>${week ? `<p class="cap week">이번 주에 ${week}번 해냈어요</p>` : ''}</div></div></div>`;
+const fig = (cap, screen) => `<figure><figcaption>${cap}</figcaption>${screen}</figure>`;
+const opt = (id, name, text, ...figs) => `<article class="opt"><div class="opt-h"><h3>${id ? `<span>${id}</span>` : ''}${name}</h3>${text ? `<p>${text}</p>` : ''}</div>${figs.join('')}</article>`;
+const put = (id, list) => { document.getElementById(id).innerHTML = list.join(''); };
+
+const FOUR_DONE = '고른 4개를 다 했어요', NINE = '오늘 하는 습관이 9개 더 있어요';
+put('q1', [
+  opt('1-A', '네 개씩 이어서 하기', '4개를 끝내면 먼저 끝났다고 말해 줘요. 더 하고 싶을 때만 버튼을 눌러 다음 4개를 받아요.',
+    fig('4개를 하기 전 (지금과 같아요)', app('1-A 하기 전', left(4) + rows(FOUR), 12)),
+    fig('4개를 다 한 뒤', app('1-A 다 한 뒤', msg(FOUR_DONE, NINE, '<span class="btn">이어서 하기</span>'), 13))),
+  opt('1-B', '처음부터 전부 보기', '오늘 할 것을 모두 늘어놓아요. 숨는 것은 없지만 13줄이라, 전체 계획은 맨 아래까지 내려야 보여요.',
+    fig('4개를 하기 전', app('1-B 하기 전', left(13) + rows([...FOUR, ...REST]), 12)),
+    fig('4개를 다 한 뒤', app('1-B 다 한 뒤', left(9) + rows([...FOUR, ...REST], 4), 13))),
+  opt('1-C', '접어 두고 언제든 펼치기', '4개 아래에 한 줄을 접어 둬요. 4개를 끝내기 전에도 펼쳐서 먼저 한 습관을 체크할 수 있어요.',
+    fig('4개를 하기 전', app('1-C 하기 전', left(4) + rows(FOUR) + fold('습관 9개 더 보기'), 12)),
+    fig('4개를 다 한 뒤', app('1-C 다 한 뒤', msg(FOUR_DONE, NINE, fold('더 보기')), 13))),
+]);
+put('q1b', [
+  opt('1-A', '이어서 하기를 누르면', '', fig('다음 4개가 나와요. 남은 9개를 다 하려면 세 번 눌러요.', app('1-A 이어서 하기', head('이어서 4개 더 해 봐요') + rows(REST.slice(0, 4)), 13))),
+  opt('1-C', '습관 9개 더 보기를 누르면', '', fig('4개를 하기 전에 펼친 모습이에요. 다시 접을 수 있어요.', app('1-C 펼친 모습', left(4) + rows(FOUR) + fold('접기', true) + rows(REST), 12))),
+]);
+
+const Q2 = (id, name, text, before, after, note) => opt(id, name, text,
+  fig('습관 하나를 체크하기 전', app(`${id} 체크 전`, left(4) + rows(FOUR), 13, before)),
+  fig('첫 줄을 체크한 뒤', app(`${id} 체크 뒤`, left(3) + rows(FOUR, 1, note), 13, after)));
+put('q2', [
+  Q2('2-A', '전체 계획 아래 한 줄', '이번 주에 해낸 횟수를 적어요. 체크할 때마다 1씩 늘고, 아직 0번이면 줄이 보이지 않아요.', 17, 18),
+  Q2('2-B', '지금 그대로', '아무것도 더하지 않아요. 가장 단순하지만, 습관만 한 날에는 숫자가 움직이지 않아요.'),
+  Q2('2-C', '체크한 줄에 적기', '체크하면 바로 그 줄에 이번 주 몇 번째인지 적어요. 늘어나는 줄은 없지만, 4개를 다 하면 함께 사라져요.', 0, 0, '이번 주 4번째예요'),
+]);
+</script>
+</body>
+</html>
