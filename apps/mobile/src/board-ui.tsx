@@ -80,7 +80,7 @@ export function Collapsible({
 export function MiniMandalart() {
   const c = useColors();
   return (
-    <View accessible accessibilityLabel="만다라트 미리보기" style={styles.preview}>
+    <View accessible accessibilityLabel="9칸 표 미리보기" style={styles.preview}>
       {Array.from({ length: 9 }, (_, index) => (
         <View
           key={index}

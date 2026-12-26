@@ -179,7 +179,7 @@ export function exampleGoals(): ExampleGoal[] {
   return goals;
 }
 
-export const EXAMPLE_BOARD = { title: '2027 청사진', year: 2027, format: '만다라트' } as const;
+export const EXAMPLE_BOARD = { title: '2027 청사진', year: 2027, format: '9칸 표' } as const;
 
 /** The example board laid out as a mandalart, with derived progress. */
 export function exampleProjection() {
