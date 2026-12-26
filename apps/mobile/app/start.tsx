@@ -1,5 +1,6 @@
-import { ERROR_MESSAGES } from '@blueprint/client';
+import { ERROR_MESSAGES, START_COPY } from '@blueprint/client';
 import { Redirect, useLocalSearchParams } from 'expo-router';
+import { useState, useSyncExternalStore } from 'react';
 import { useAccount } from '../src/account';
 import {
   AgreeSheet,
@@ -7,6 +8,7 @@ import {
   MailLoginScreen,
   MailScreen,
 } from '../src/flow/account-screens';
+import { goneCount, onGone } from '../src/flow/drafts';
 import { MakingScreen } from '../src/flow/making-screen';
 import { ManualScreen } from '../src/flow/manual-screen';
 import { PickScreen } from '../src/flow/pick-screen';
@@ -17,13 +19,31 @@ import { safeNextPath } from '../src/next-path';
 import { extra } from '../src/lib/supabase';
 import { useBack } from '../src/lib/use-back';
 import { LoadingScreen, SetupNeeded } from '../src/screen';
+import { IconButton, MainButton, Screen, TitleRow } from '../src/start';
 
 /** Flow ①, from the first line to a started plan. Only with the build switch. */
 export default function StartRoute() {
-  const { status } = useAccount();
+  const { status, user } = useAccount();
+  const visit = useVisit(user?.id ?? null);
   if (!extra.startFlow) return <Redirect href="/" />;
   if (status === 'unconfigured') return <SetupNeeded />;
-  return <StartFlow />;
+  return <StartFlow key={visit} again={visit !== FIRST_VISIT} />;
+}
+
+const FIRST_VISIT = '0.0';
+
+/**
+ * Another one for each person who left, before and after what they typed is
+ * gone from the device: nothing of theirs stays in the memory of the flow.
+ */
+function useVisit(userId: string | null): string {
+  const gone = useSyncExternalStore(onGone, goneCount, goneCount);
+  const [began] = useState(gone);
+  const [seen, setSeen] = useState({ userId, left: 0 });
+  if (seen.userId !== userId) {
+    setSeen({ userId, left: seen.left + (seen.userId === null ? 0 : 1) });
+  }
+  return `${gone - began}.${seen.left}`;
 }
 
 const SCREENS = {
@@ -36,17 +56,29 @@ const SCREENS = {
   manual: ManualScreen,
 };
 
-function StartFlow() {
+function StartFlow({ again }: { again: boolean }) {
   const params = useLocalSearchParams<{ step?: string; next?: string; reason?: string }>();
   const { step } = params;
   const flow = useFlow({
-    first: step === 'mailJoin' || step === 'mailLogin' ? step : undefined,
+    first: again ? undefined : step === 'mailJoin' || step === 'mailLogin' ? step : undefined,
     next: safeNextPath(params.next),
   });
   const { screen, hasPlan, write } = flow;
   // The first screen of someone without a plan is the first of the app.
-  useBack(screen !== 'write' || hasPlan || write.redo !== null, flow.back);
+  useBack(screen !== 'write' || hasPlan || write.redo !== null || !!flow.unknown, flow.back);
   if (!flow.ready) return <LoadingScreen />;
+  if (flow.unknown) {
+    const { retry, close } = flow.unknown;
+    return (
+      <Screen buttons={<MainButton onPress={retry}>{START_COPY.common.retry}</MainButton>}>
+        <TitleRow
+          action={<IconButton icon="close" name={START_COPY.common.close} onPress={close} />}
+        >
+          {START_COPY.common.loadFailed}
+        </TitleRow>
+      </Screen>
+    );
+  }
   if (screen === 'mailLogin') {
     return (
       <MailLoginScreen

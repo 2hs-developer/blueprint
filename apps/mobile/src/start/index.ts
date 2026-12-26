@@ -6,6 +6,7 @@ export * from './row';
 export * from './sheet';
 export * from './surfaces';
 export {
+  ColorDot,
   ErrorText,
   GroupTitle,
   Heading,

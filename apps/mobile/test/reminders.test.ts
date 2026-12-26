@@ -298,7 +298,9 @@ describe('answers', () => {
     t.server.plan = [item];
     await t.engine.start('me');
     const closed = t.create();
-    expect(await closed.receive(payload(item), 'open')).toBe('/b/board-1?goal=goal-a');
+    expect(await closed.receive(payload(item), 'open')).toBe(
+      '/?board=board-1&goal=goal-a&tab=plan',
+    );
   });
 });
 
@@ -356,9 +358,11 @@ describe('small rules', () => {
 
   it('leads to the goal and the reminder', () => {
     expect(reminderPath({ board_id: 'b', goal_id: 'g', reminder_id: 'r' })).toBe(
-      '/b/b?goal=g&reminder=r',
+      '/?board=b&goal=g&reminder=r&tab=plan',
     );
-    expect(reminderPath({ board_id: 'b', goal_id: null, reminder_id: null })).toBe('/b/b');
+    expect(reminderPath({ board_id: 'b', goal_id: null, reminder_id: null })).toBe(
+      '/?board=b&tab=plan',
+    );
   });
 
   it('ignores what it did not write', () => {

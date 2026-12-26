@@ -1,4 +1,4 @@
-import { START_COPY, itemRuleText, spacing } from '@blueprint/client';
+import { START_COPY, itemRuleText, spacing, localClock } from '@blueprint/client';
 import { linesOver, startChoice, type HandItem } from '@blueprint/core';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -19,7 +19,6 @@ import {
   TopRow,
 } from '../start';
 import { DraftItemSheet } from './draft-sheets';
-import { localClock } from './model';
 import type { Flow } from './use-flow';
 
 const { manual: SAYS } = START_COPY;

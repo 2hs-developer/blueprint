@@ -1,15 +1,21 @@
 import {
   COPY,
+  PLAN_WORDS,
   START_COPY,
+  deviceClock,
+  entriesOf,
+  entryLines,
   homeHeadline,
-  itemRuleText,
-  pickMeta,
+  restOf,
   spacing,
   spacingFine,
+  talkOf,
+  weekOf,
   type HomePick,
-  type OpenedHome,
+  type PlanRead,
+  type TodayEntry,
 } from '@blueprint/client';
-import { isoWeekday, orderTodayItems, type StartWord } from '@blueprint/core';
+import { isoWeekday, orderTodayItems } from '@blueprint/core';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
@@ -24,7 +30,7 @@ import {
   TitleRow,
   TodayItem,
 } from '../start';
-import { elsewhere, talkOf, weekOf, wishOf, withTick, type TodayEntry } from './days';
+import { isOver, overText } from './words';
 
 const { today: SAYS, plan: PLAN } = START_COPY;
 const GROUP_NAMES = {
@@ -34,32 +40,11 @@ const GROUP_NAMES = {
   evening: SAYS.groups.evening,
 };
 
-/** What stands under the name of an item. */
-function smallOf(pick: HomePick, chosen: boolean): string[] {
-  const lines: string[] = [];
-  if (chosen || pick.repeat) {
-    lines.push(
-      itemRuleText({
-        repeat: ruleOfPick(pick),
-        time_of_day: pick.time_of_day,
-        due_date: pick.due_date,
-      }),
-    );
-  }
-  // A plan from before says why the item is here: nobody picked it.
-  const meta = pick.repeat ? null : pickMeta(pick);
-  if (!chosen && meta) lines.push(meta.text);
-  if (!chosen && lines.length === 0) lines.push(pick.area_title ?? pick.reason_text);
-  if (pick.week_note) lines.push(pick.week_note);
-  return lines;
-}
-
-function ruleOfPick({ repeat }: HomePick): Parameters<typeof itemRuleText>[0]['repeat'] {
-  if (!repeat) return null;
-  if (repeat.kind === 'daily') return { kind: 'daily' };
-  return repeat.kind === 'weekdays'
-    ? { kind: 'weekdays', weekdays: repeat.weekdays ?? [] }
-    : { kind: 'weekly_count', times_per_week: repeat.times_per_week ?? 1 };
+/** What stands under the name of an item. A date that has passed says so. */
+function smallOf(entry: TodayEntry, withPlan: boolean): string[] {
+  const lines = entryLines(entry, withPlan);
+  const { pick, plan } = entry;
+  return isOver(pick, plan.home.day) ? [overText(pick.due_date!), ...lines.slice(1)] : lines;
 }
 
 const sayAll = () => true;
@@ -71,7 +56,6 @@ const sayNone = () => false;
  */
 export function TodayTab({
   plans,
-  words,
   alarm,
   notice,
   tabs,
@@ -81,63 +65,49 @@ export function TodayTab({
   onNew,
   onSettings,
 }: {
-  plans: readonly OpenedHome[];
-  /** How the start of each plan is called while it is ahead. */
-  words: readonly (StartWord | null)[];
+  plans: readonly PlanRead[];
   /** The question about the morning, or what became of it. */
   alarm: { text: string; onYes?: () => void; onNo?: () => void } | null;
   notice: ReactNode;
   tabs: ReactNode;
-  onToggle(home: OpenedHome, pick: HomePick): void;
-  onOpen(home: OpenedHome, pick: HomePick): void;
+  onToggle(plan: PlanRead, pick: HomePick): void;
+  onOpen(plan: PlanRead, pick: HomePick): void;
   onWrite(): void;
   onNew(): void;
   onSettings(): void;
 }) {
-  const day = plans.reduce((latest, { model }) => (model.day > latest ? model.day : latest), '');
-  const { grouped, groups } = orderTodayItems(
-    plans.flatMap((home) =>
-      home.model.picks.map((pick): TodayEntry => ({
-        home,
-        pick,
-        repeat: pick.repeat,
-        time_of_day: pick.time_of_day,
-        due_date: pick.due_date,
-      })),
-    ),
-    day,
+  const clock = deviceClock();
+  const day = plans.reduce(
+    (latest, { home }) => (home.day > latest ? home.day : latest),
+    clock.today,
   );
+  const { grouped, groups } = orderTodayItems(entriesOf(plans), day);
   const entries = groups.flatMap((group) => group.items);
-  const isDone = ({ pick }: TodayEntry) => pick.done;
-  const only = plans.length === 1 ? plans[0] : undefined;
-  // Without anything to do, a plan from before says what it always said.
-  const headline = only && !only.model.chosen ? homeHeadline(only.model) : null;
-  const old = headline && (headline.kind === 'complete' || entries.length === 0) ? headline : null;
-  const talk = talkOf(plans, words, entries, isDone);
+  const talk = (done: (entry: TodayEntry) => boolean) =>
+    talkOf(plans, entries, done, { clock, platform: 'app' });
+  const [line = '', ...more] = talk(({ pick }) => pick.done);
   // The longest line that a tick can bring keeps its room.
-  const reserve = [
-    talk,
-    ...[sayNone, (entry: TodayEntry) => entry === entries[0], sayAll].map((done) =>
-      talkOf(plans, words, entries, done),
-    ),
-  ].reduce<string>((longest, line) => (line && line.length > longest.length ? line : longest), '');
-  const rest = elsewhere(plans);
+  const reserve = [sayNone, (entry: TodayEntry) => entry === entries[0], sayAll]
+    .map((done) => talk(done)[0] ?? '')
+    .reduce((longest, one) => (one.length > longest.length ? one : longest), line);
+  // Without anything to do, a plan from before also offers what comes next.
+  const only = plans.length === 1 && entries.length === 0 ? plans[0] : undefined;
+  const next = only && !only.home.chosen ? homeHeadline(only.home).kind : null;
+  const rest = restOf(plans);
   const card = (items: readonly TodayEntry[]) => (
     <Card>
       {items.map((entry, index) => {
-        const { home, pick } = entry;
-        const { week, detail, model } = home;
-        const checks = withTick(week.checks, model.picks, model.day);
+        const { plan, pick } = entry;
         return (
           <TodayItem
             key={pick.goal_id}
             first={index === 0}
             title={pick.title}
-            small={[...smallOf(pick, model.chosen), ...(plans.length > 1 ? [wishOf(home)] : [])]}
+            small={smallOf(entry, plans.length > 1)}
             done={pick.done}
-            week={weekOf(pick.goal_id, week.rules, checks, detail.board, model.day) ?? undefined}
-            onToggle={() => onToggle(home, pick)}
-            onOpen={() => onOpen(home, pick)}
+            week={weekOf(entry) ?? undefined}
+            onToggle={() => onToggle(plan, pick)}
+            onOpen={() => onOpen(plan, pick)}
           />
         );
       })}
@@ -147,10 +117,10 @@ export function TodayTab({
     <Screen
       tabs={tabs}
       buttons={
-        old?.kind === 'empty' ? (
+        next === 'empty' ? (
           <MainButton onPress={onWrite}>{COPY.home.writeGoals}</MainButton>
-        ) : old?.kind === 'complete' ? (
-          <MainButton onPress={onNew}>{COPY.home.newPlan}</MainButton>
+        ) : next === 'complete' ? (
+          <MainButton onPress={onNew}>{PLAN_WORDS.newPlan}</MainButton>
         ) : undefined
       }
     >
@@ -158,14 +128,14 @@ export function TodayTab({
         {SAYS.date(day, isoWeekday(day))}
       </TitleRow>
       {notice}
-      {old && !alarm ? (
-        <>
-          <TalkLine>{old.title}</TalkLine>
-          {'help' in old && old.help ? <Text tone="muted">{old.help}</Text> : null}
-        </>
-      ) : (
-        <TalkLine reserve={alarm ? undefined : reserve}>{alarm?.text ?? talk ?? ''}</TalkLine>
-      )}
+      <TalkLine reserve={alarm ? undefined : reserve}>{alarm?.text ?? line}</TalkLine>
+      {alarm
+        ? null
+        : more.map((text) => (
+            <Text key={text} tone="muted">
+              {text}
+            </Text>
+          ))}
       {alarm?.onYes ? (
         <View style={styles.chips}>
           <Chip accent onPress={alarm.onYes}>
@@ -189,9 +159,9 @@ export function TodayTab({
           {SAYS.onOtherDays(rest.otherDays)}
         </Text>
       ) : null}
-      {rest.later > 0 ? (
+      {rest.inPlan > 0 ? (
         <Text center tone="muted" top={rest.otherDays > 0 ? 0 : spacing.md}>
-          {SAYS.othersInPlan(rest.later)}
+          {SAYS.othersInPlan(rest.inPlan)}
         </Text>
       ) : null}
     </Screen>

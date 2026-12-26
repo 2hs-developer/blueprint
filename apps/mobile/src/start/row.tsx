@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useColors } from '../account';
 import { CheckSquare, type Press } from './controls';
 import { Icon } from './icon';
-import { Text, useLargeText } from './text';
+import { ColorDot, Text, useLargeText } from './text';
 
 /** The line over every row but the first. It leaves 16 free at both ends, none in a sheet. */
 export function RowLine({ start = 16, end = 16 }: { start?: number; end?: number }) {
@@ -34,6 +34,7 @@ export function Row({
   size = 'normal',
   icon,
   value,
+  color,
   checked,
   chosen,
   first,
@@ -50,6 +51,8 @@ export function Row({
   icon?: StartIconName;
   /** Blue words before the arrow. */
   value?: string | null;
+  /** Its own colour: say its name in `name`. */
+  color?: string | null;
   checked?: boolean;
   chosen?: boolean;
   /** No line over it. */
@@ -84,6 +87,7 @@ export function Row({
     >
       {first ? null : <RowLine {...(inSheet ? { start: 0, end: 0 } : {})} />}
       {icon ? <Icon name={icon} style={{ marginRight: spacingFine.xs }} /> : null}
+      <ColorDot color={color} />
       <View style={styles.grow}>
         {beside ? (
           <Text>

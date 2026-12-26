@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { useAccount } from '../src/account';
 import { extra } from '../src/lib/supabase';
@@ -17,12 +17,12 @@ export default function RootScreen() {
   const toStart = !!extra.startFlow && (account.status === 'guest' || needsOnboarding);
 
   useEffect(() => {
-    if (toStart) router.replace('/start');
-    else if (needsOnboarding) router.replace('/onboarding/profile');
+    if (needsOnboarding && !toStart) router.replace('/onboarding/profile');
   }, [toStart, needsOnboarding, router]);
 
   if (account.status === 'unconfigured') return <SetupNeeded />;
-  if (toStart) return <LoadingScreen />;
+  // Only once this screen is in front: under a link to another one it waits.
+  if (toStart) return <Redirect href="/start" />;
   if (account.status === 'guest') return <GuestTour />;
   if (account.status === 'loading' || needsOnboarding) return <LoadingScreen />;
   if (!account.profileLoaded && !account.profileError) return <LoadingScreen />;

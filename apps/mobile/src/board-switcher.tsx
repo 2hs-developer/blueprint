@@ -1,4 +1,4 @@
-import { COPY, spacing, type BoardSummary } from '@blueprint/client';
+import { PLAN_WORDS, spacing, type BoardSummary } from '@blueprint/client';
 import { View } from 'react-native';
 import { useColors } from './account';
 import { CheckIcon, PlusIcon } from './icons';
@@ -38,7 +38,7 @@ export function BoardSwitcher({
       <Row
         key={board.id}
         minHeight={72}
-        label={`${board.title}, ${detail}${current ? ', 지금 보는 보드' : ''}`}
+        label={`${board.title}, ${detail}${current ? ', 지금 보는 계획' : ''}`}
         onPress={onPress}
       >
         <View style={layout.grow}>
@@ -52,15 +52,15 @@ export function BoardSwitcher({
     );
   };
   return (
-    <Sheet open={open} onClose={onClose} title={COPY.home.boards}>
+    <Sheet open={open} onClose={onClose} title={PLAN_WORDS.plans}>
       {active.map((item) => row(item, () => onChoose(item.board.id)))}
-      <Row label={COPY.home.newPlan} onPress={onNew}>
+      <Row label={PLAN_WORDS.newPlan} onPress={onNew}>
         <PlusIcon />
-        <T style={layout.grow}>{COPY.home.newPlan}</T>
+        <T style={layout.grow}>{PLAN_WORDS.newPlan}</T>
       </Row>
       {archived.length > 0 ? (
         <View style={{ marginTop: spacing.md }}>
-          <SectionTitle>{COPY.home.archived}</SectionTitle>
+          <SectionTitle>{PLAN_WORDS.archived}</SectionTitle>
           {archived.map((item) => row(item, () => onArchived(item.board.id)))}
         </View>
       ) : null}

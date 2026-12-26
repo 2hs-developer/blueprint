@@ -1,5 +1,5 @@
 import { createQuickActions, createRemindersApi, deviceClock, goalSaves } from '@blueprint/client';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import {
   createContext,
   useContext,
@@ -113,7 +113,8 @@ export function RemindersProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!path || !ready) return;
     setPath(null);
-    router.push(path);
+    // The home that is open already, not a second one over it.
+    router.dismissTo(path as Href);
   }, [path, ready, router]);
 
   return <RemindersContext.Provider value={engine}>{children}</RemindersContext.Provider>;

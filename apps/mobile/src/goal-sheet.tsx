@@ -8,6 +8,7 @@ import {
   formatDay,
   goalSaves,
   periodLabel,
+  repeatFrom,
   repeatLabel,
   repeatOffer,
   saveGoalProgress,
@@ -40,7 +41,6 @@ import {
   TitleView,
 } from './goal-views';
 import { RightIcon } from './icons';
-import { repeatFrom } from './plan/days';
 import { ProgressReadOnly, ProgressSlider } from './progress-slider';
 import { Sheet, SheetContent } from './screen';
 import { AppButton, Row, T, TitleField, layout } from './ui';

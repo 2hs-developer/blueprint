@@ -1,4 +1,12 @@
-import { START_COPY, itemRuleText, spacing } from '@blueprint/client';
+import {
+  START_COPY,
+  itemRuleText,
+  spacing,
+  pickedOf,
+  startWords,
+  swapOf,
+  withItem,
+} from '@blueprint/client';
 import { countPlan, dueWithin } from '@blueprint/core';
 import type { PlanItem } from '@blueprint/shared-types';
 import { useState } from 'react';
@@ -23,7 +31,6 @@ import {
   WishLine,
 } from '../start';
 import { DraftItemSheet, PeriodSheet } from './draft-sheets';
-import { pickedOf, startWords, swapOf, withItem } from './model';
 import type { Flow } from './use-flow';
 
 const { three: THREE, pick: PICK, common } = START_COPY;

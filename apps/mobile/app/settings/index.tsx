@@ -168,7 +168,9 @@ export default function SettingsScreen() {
     setActionError(null);
     try {
       await account.signOut();
-      router.dismissTo('/');
+      // Nothing under it stays: "back" must not show what was there.
+      if (router.canDismiss()) router.dismissAll();
+      router.replace('/');
     } catch (cause) {
       setActionError(toAppError(cause).message);
       setBusy(false);

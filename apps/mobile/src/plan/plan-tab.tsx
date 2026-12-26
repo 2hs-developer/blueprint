@@ -1,21 +1,18 @@
 import {
   COPY,
+  PLAN_WORDS,
   START_COPY,
+  goalSide,
+  layoutOf,
+  planProgressOf,
   spacing,
   spacingFine,
-  targetOfSquare,
-  type BoardDetail,
-  type OpenedHome,
+  timesOf,
+  type AddTarget,
+  type PlanArea,
+  type PlanRead,
 } from '@blueprint/client';
-import {
-  itemState,
-  placementsFromCells,
-  progressOptionsFor,
-  projectMandalart,
-  ruleOn,
-  type StartWord,
-} from '@blueprint/core';
-import type { GoalNode, PlanFormat } from '@blueprint/shared-types';
+import type { PlanFormat } from '@blueprint/shared-types';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import {
@@ -31,71 +28,16 @@ import {
   TitleRow,
   WishLine,
 } from '../start';
-import type { SheetTarget } from '../goal-sheet';
 import { PlanShape, shapeName, useShape, type ShapeArea } from './shapes';
+import { withColor } from './words';
 
 const { plan: SAYS, three: THREE, common } = START_COPY;
 
-/** An area with its items, wherever the board keeps it. */
-export interface PlanArea {
-  goal: GoalNode;
-  percent: number;
-  items: GoalNode[];
-  /** Where a new item can be written; null when the area is full or below the board. */
-  add: Extract<SheetTarget, { kind: 'add' }> | null;
-}
-
-/** The areas in board order, those below the board last. */
-export function areasOf(detail: BoardDetail) {
-  const board = projectMandalart(
-    detail.goals,
-    placementsFromCells(detail.cells),
-    progressOptionsFor(detail.board),
-  );
-  const addTo = (square: Parameters<typeof targetOfSquare>[2] | undefined) => {
-    const target = square && targetOfSquare(detail, board, square);
-    return target?.kind === 'add' ? target : null;
-  };
-  const places = board.areas.map((area) => {
-    const goal = area.sub.goal;
-    return {
-      position: area.position_index,
-      area: goal
-        ? {
-            goal,
-            percent: area.achievement_pct,
-            items: area.actions.flatMap((square) => (square.goal ? [square.goal] : [])),
-            add: addTo(area.actions.find((square) => !square.goal)),
-          }
-        : null,
-      add: goal ? null : addTo(area.sub),
-    };
-  });
-  const more: PlanArea[] = board.more_areas.map(({ goal, actions, achievement_pct }) => ({
-    goal,
-    percent: achievement_pct,
-    items: actions,
-    add: null,
-  }));
-  return { places, more, core: board.core.goal, percent: board.achievement_pct };
-}
-
-export const findArea = (detail: BoardDetail, goalId: string): PlanArea | null => {
-  const { places, more } = areasOf(detail);
-  return (
-    [...places.flatMap(({ area }) => (area ? [area] : [])), ...more].find(
-      (area) => area.goal.id === goalId,
-    ) ?? null
-  );
-};
-
-/** S-start-14. `detail`: the plan with what is still being saved. */
+/** S-start-14. `plan`: with what is still being saved. */
 export function PlanTab({
-  home,
-  detail,
+  plan,
   shape,
   counts,
-  before,
   notice,
   boards,
   tabs,
@@ -108,12 +50,10 @@ export function PlanTab({
   onMenu,
   onSettings,
 }: {
-  home: OpenedHome;
-  detail: BoardDetail;
+  plan: PlanRead;
   shape: PlanFormat;
   /** How often each repeating item was done; null while it is not known. */
   counts: ReadonlyMap<string, number> | null;
-  before: StartWord | null;
   notice: ReactNode;
   /** How many plans there are, the archived ones included. */
   boards: number;
@@ -121,81 +61,48 @@ export function PlanTab({
   onWish(): void;
   onShape(): void;
   onArea(goalId: string): void;
-  onAdd(target: Extract<SheetTarget, { kind: 'add' }>): void;
+  onAdd(target: AddTarget): void;
   onBoards(): void;
   onNew(): void;
   onMenu(): void;
   onSettings(): void;
 }) {
-  const { model, week } = home;
-  const { board } = detail;
-  const { places, more, core, percent } = areasOf(detail);
+  const { board } = plan.detail;
+  const layout = layoutOf(plan);
+  const { areas, addArea, more, core, percent } = layout;
   /** Only a plan from before is filled in place by place. */
   const fills = !board.period_start && !board.is_archived;
 
-  const ruled = new Set(
-    week.rules
-      .filter((rule) =>
-        ruleOn(
-          week.rules.filter((other) => other.goal_node_id === rule.goal_node_id),
-          model.starts_on ?? model.day,
-        ),
-      )
-      .map((rule) => rule.goal_node_id),
-  );
-  const isDone = (goal: GoalNode) => goal.status === 'done' || goal.progress_pct >= 100;
-  const isDoing = (goal: GoalNode) => {
-    if (isDone(goal)) return false;
-    if (model.chosen) return itemState(goal) !== 'later';
-    return goal.progress_pct > 0 || ruled.has(goal.id);
-  };
-
-  const shapeArea = ({ goal, percent: pct, items }: PlanArea): ShapeArea => ({
+  const shapeArea = ({ goal, percent: pct, actions }: PlanArea): ShapeArea => ({
     key: goal.id,
     title: goal.title,
     value: common.percent(pct),
     zero: pct === 0,
-    name: SAYS.areaName(goal.title, pct),
-    items: items.map((item) => ({
-      key: item.id,
-      title: item.title,
-      ...(isDoing(item) || isDone(item)
-        ? before
-          ? { mark: THREE.fromDay(before) }
-          : { value: common.percent(item.progress_pct), zero: item.progress_pct === 0 }
-        : {}),
-    })),
+    color: goal.color,
+    name: withColor(SAYS.areaName(goal.title, pct), goal.color),
+    items: actions.map((item) => {
+      const { side, zero } = goalSide(plan, item);
+      return {
+        key: item.id,
+        title: item.title,
+        color: item.color,
+        name: withColor(item.title, item.color),
+        ...(side ? { value: side, zero } : {}),
+      };
+    }),
     onPress: () => onArea(goal.id),
   });
-  const cells = places.map(({ position, area, add }) => {
+  const cells = areas.map((area, index) => {
     if (area) return shapeArea(area);
-    if (!fills || !add) return null;
-    return {
-      name: COPY.board.emptyArea(position < 4 ? position + 1 : position),
-      onPress: () => onAdd(add),
-    };
+    const add = addArea[index];
+    return fills && add
+      ? { name: COPY.board.emptyArea(index + 1), onPress: () => onAdd(add) }
+      : null;
   });
   const drawn = useShape({ shape, areas: cells });
-  const free = fills ? places.find(({ add }) => add)?.add : null;
-  const empty = places.every(({ area }) => !area) && more.length === 0;
-
-  const all = [...places.flatMap(({ area }) => (area ? [area] : [])), ...more].flatMap((area) =>
-    area.items.map((item) => ({ item, area: area.goal.title })),
-  );
-  const doing = all
-    .filter(({ item }) => isDoing(item))
-    .sort((a, b) => b.item.progress_pct - a.item.progress_pct);
-  const finished = all.filter(({ item }) => isDone(item));
-  const waiting = all.some(({ item }) => !isDoing(item) && !isDone(item));
-  const timesOf = (goal: GoalNode) => {
-    const n = counts?.get(goal.id) ?? 0;
-    if (n === 0 || !ruled.has(goal.id)) return null;
-    const rule = ruleOn(
-      week.rules.filter((one) => one.goal_node_id === goal.id),
-      model.starts_on ?? model.day,
-    );
-    return SAYS.times(n, rule?.kind === 'daily');
-  };
+  const free = fills ? addArea.find((add) => add !== null) : null;
+  const empty = areas.every((area) => !area) && more.length === 0;
+  const { doing, finished, waiting } = planProgressOf(plan, layout);
 
   return (
     <Screen tabs={tabs}>
@@ -203,15 +110,25 @@ export function PlanTab({
         {THREE.title(board.period_end ?? `${board.year}-12-31`)}
       </TitleRow>
       {notice}
-      <WishLine pencil={false} name={THREE.editWish} onPress={onWish}>
+      {board.is_archived ? <Text tone="muted">{PLAN_WORDS.archivedNow}</Text> : null}
+      <WishLine
+        pencil={false}
+        name={withColor(THREE.editWish, core?.color)}
+        color={core?.color}
+        onPress={onWish}
+      >
         {core?.title ?? board.title}
       </WishLine>
       <View style={{ marginTop: spacingFine.snug, marginBottom: spacingFine.xs }}>
         <PickerButton onPress={onShape}>{shapeName(drawn)}</PickerButton>
       </View>
-      {empty && fills ? (
+      {empty ? (
         <Text tone="muted" style={{ marginBottom: spacingFine.snug }}>
-          {drawn === 'mandalart' ? COPY.board.emptyHelp : COPY.board.emptyHelpOutline}
+          {!fills
+            ? PLAN_WORDS.empty
+            : drawn === 'mandalart'
+              ? COPY.board.emptyHelp
+              : COPY.board.emptyHelpOutline}
         </Text>
       ) : null}
       <PlanShape
@@ -228,7 +145,7 @@ export function PlanTab({
         }}
       />
       {free && drawn === 'task_list' ? (
-        <TextButton onPress={() => onAdd(free)}>{COPY.board.addArea}</TextButton>
+        <TextButton onPress={() => onAdd(free)}>{PLAN_WORDS.addArea}</TextButton>
       ) : null}
       {waiting ? (
         <Text small center top={spacingFine.snug}>
@@ -240,16 +157,26 @@ export function PlanTab({
         <>
           <Heading top={spacing.xl}>{SAYS.doing}</Heading>
           <Card top={spacingFine.snug}>
-            {doing.map(({ item, area }, index) => (
-              <ProgressItem
-                key={item.id}
-                first={index === 0}
-                area={area}
-                title={item.title}
-                times={timesOf(item)}
-                percent={item.progress_pct}
-              />
-            ))}
+            {doing.map(({ goal, area }, index) => {
+              const times = timesOf(plan, goal, counts);
+              return (
+                <ProgressItem
+                  key={goal.id}
+                  first={index === 0}
+                  area={area}
+                  title={goal.title}
+                  color={goal.color}
+                  name={[
+                    area,
+                    withColor(goal.title, goal.color),
+                    ...(times ? [times] : []),
+                    common.percent(goal.progress_pct),
+                  ].join(', ')}
+                  times={times}
+                  percent={goal.progress_pct}
+                />
+              );
+            })}
           </Card>
         </>
       ) : null}
@@ -257,12 +184,14 @@ export function PlanTab({
         <>
           <Heading top={spacing.xl}>{SAYS.finished}</Heading>
           <Card top={spacingFine.snug}>
-            {finished.map(({ item, area }, index) => (
+            {finished.map(({ goal, area }, index) => (
               <ProgressItem
-                key={item.id}
+                key={goal.id}
                 first={index === 0}
                 area={area}
-                title={item.title}
+                title={goal.title}
+                color={goal.color}
+                name={[area, withColor(goal.title, goal.color), SAYS.finishedMark].join(', ')}
                 done={SAYS.finishedMark}
               />
             ))}
@@ -273,14 +202,14 @@ export function PlanTab({
       <Card top={spacing.xl}>
         {boards > 1 ? (
           <Row first size="snug" small={board.title} onPress={onBoards}>
-            {COPY.home.boards}
+            {PLAN_WORDS.plans}
           </Row>
         ) : null}
         <Row first={boards <= 1} size="snug" onPress={onNew}>
-          {COPY.home.newPlan}
+          {PLAN_WORDS.newPlan}
         </Row>
-        <Row size="snug" onPress={onMenu}>
-          {COPY.board.menu}
+        <Row size="snug" small={PLAN_WORDS.thisPlanHelp} onPress={onMenu}>
+          {PLAN_WORDS.thisPlan}
         </Row>
       </Card>
     </Screen>

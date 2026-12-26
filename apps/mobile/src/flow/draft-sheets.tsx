@@ -1,9 +1,7 @@
-import { START_COPY, spacing, spacingFine } from '@blueprint/client';
-import { dueWithin } from '@blueprint/core';
-import type { PlanItem } from '@blueprint/shared-types';
-import { useState } from 'react';
-import { ItemFields } from '../plan/item-fields';
 import {
+  START_COPY,
+  spacing,
+  spacingFine,
   changesOf,
   dateOf,
   daysInMonth,
@@ -11,9 +9,13 @@ import {
   itemOf,
   partsOf,
   titleErrorOf,
-} from '../plan/item-form';
+  cutByEnd,
+} from '@blueprint/client';
+import { dueWithin } from '@blueprint/core';
+import type { PlanItem } from '@blueprint/shared-types';
+import { useState } from 'react';
+import { ItemFields } from '../plan/item-fields';
 import { Chips, DateSelects, Sheet, Text, TextButton } from '../start';
-import { cutByEnd } from './model';
 import type { Flow } from './use-flow';
 
 const { edit: EDIT, period: PERIOD } = START_COPY;

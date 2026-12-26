@@ -1,16 +1,17 @@
-import { START_COPY, startDayLetter } from '@blueprint/client';
-import { View } from 'react-native';
-import { Chips, CircleButtons, DateSelects, ErrorText, MultilineField, Text } from '../start';
 import {
+  START_COPY,
   daysInMonth,
   firstDueDate,
   partsOf,
   pickedDue,
+  startDayLetter,
   titleErrorOf,
   withWeekday,
   type ItemForm,
   type Often,
-} from './item-form';
+} from '@blueprint/client';
+import { View } from 'react-native';
+import { Chips, CircleButtons, DateSelects, ErrorText, MultilineField, Text } from '../start';
 
 const COPY_EDIT = START_COPY.edit;
 const OFTEN: readonly Often[] = ['daily', 'weekdays', 'weekly', 'once'];

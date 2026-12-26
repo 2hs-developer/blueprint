@@ -1,4 +1,4 @@
-import { START_COPY, itemRuleText } from '@blueprint/client';
+import { START_COPY, itemRuleText, pickedOf, startWords } from '@blueprint/client';
 import { dueWithin } from '@blueprint/core';
 import { memo, useCallback, useEffect, useRef } from 'react';
 import { View } from 'react-native';
@@ -16,7 +16,6 @@ import {
   Title,
   TopRow,
 } from '../start';
-import { pickedOf, startWords } from './model';
 import type { Flow } from './use-flow';
 
 const { pick: PICK } = START_COPY;

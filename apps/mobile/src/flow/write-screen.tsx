@@ -1,4 +1,4 @@
-import { COPY, START_COPY, spacing } from '@blueprint/client';
+import { PLAN_WORDS, START_COPY, spacing, localClock } from '@blueprint/client';
 import { PLAN_TEXT_MAX_LENGTH } from '@blueprint/shared-types';
 import { startChoice } from '@blueprint/core';
 import { useRouter } from 'expo-router';
@@ -22,7 +22,6 @@ import {
   Title,
   TopRow,
 } from '../start';
-import { localClock } from './model';
 import type { Flow } from './use-flow';
 
 const { line: LINE, common, hard: HARD } = START_COPY;
@@ -59,7 +58,7 @@ export function WriteScreen({ flow }: { flow: Flow }) {
             onChoose={() => undefined}
             onArchived={(id) => {
               setSwitcher(false);
-              router.push(`/b/${id}`);
+              router.dismissTo({ pathname: '/', params: { board: id, tab: 'plan' } });
             }}
             onNew={() => setSwitcher(false)}
             onClose={() => setSwitcher(false)}
@@ -83,7 +82,7 @@ export function WriteScreen({ flow }: { flow: Flow }) {
                   <View style={{ flexDirection: 'row' }}>
                     {flow.boards.length > 0 ? (
                       <SmallAction onPress={() => setSwitcher(true)}>
-                        {COPY.home.boards}
+                        {PLAN_WORDS.plans}
                       </SmallAction>
                     ) : null}
                     <IconButton

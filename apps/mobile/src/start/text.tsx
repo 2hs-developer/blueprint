@@ -57,6 +57,15 @@ export function Text({
   );
 }
 
+/** The colour a goal was given. Whoever draws it also says its name. */
+export function ColorDot({ color }: { color: string | null | undefined }) {
+  return color ? (
+    <View
+      style={{ width: 10, height: 10, borderRadius: 5, flexShrink: 0, backgroundColor: color }}
+    />
+  ) : null;
+}
+
 /** An error where it happened. It is read out at once. */
 export function ErrorText({ children, top = spacing.sm }: { children: string } & Spaced) {
   return (

@@ -1,9 +1,8 @@
-import { COPY, START_COPY, type OpenedHome } from '@blueprint/client';
+import { COPY, START_COPY, canRemindOnFirstDay, type OpenedHome } from '@blueprint/client';
 import { isQuietMinute, type StartWord } from '@blueprint/core';
 import { useEffect, useState } from 'react';
 import { useReminderEngine, useReminders } from '../reminders/provider';
 import { secureStorage } from '../lib/storage';
-import { canRemindOnFirstDay } from './days';
 
 const KEY = 'blueprint.start.alarm';
 const TIME = '08:00';

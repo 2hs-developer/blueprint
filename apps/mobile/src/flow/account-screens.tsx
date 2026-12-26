@@ -1,4 +1,4 @@
-import { LEGAL, START_COPY, spacing } from '@blueprint/client';
+import { START_COPY, legalNotices, mailboxOf, spacing } from '@blueprint/client';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, View, type TextInput } from 'react-native';
 import {
@@ -20,7 +20,7 @@ import {
 import type { Flow } from './use-flow';
 
 const { join: JOIN, mailJoin: MAIL_JOIN, login: LOGIN, mailLogin: MAIL_LOGIN } = START_COPY;
-const { agree: AGREE, mail: MAIL, common } = START_COPY;
+const { agree: AGREE, mail: MAIL } = START_COPY;
 
 /**
  * No simple login is set up yet, so S-start-02 and S-start-04 would have one
@@ -77,7 +77,7 @@ function Agreement({
 }
 
 const LegalText = ({ name }: { name: LegalName }) =>
-  LEGAL[name].paragraphs.map((text, index) => (
+  legalNotices('new')[name].paragraphs.map((text, index) => (
     <Text key={text} top={index === 0 ? 0 : spacing.md}>
       {text}
     </Text>
@@ -201,26 +201,18 @@ export function MailLoginScreen({ flow, notice }: { flow: Flow; notice?: string 
   );
 }
 
-const MAILBOXES: readonly [RegExp, string][] = [
-  [/@naver\.com$/i, 'https://mail.naver.com'],
-  [/@(gmail|googlemail)\.com$/i, 'https://mail.google.com'],
-  [/@(daum\.net|hanmail\.net)$/i, 'https://mail.daum.net'],
-];
-
 /**
  * Where the mail can be read. An iPhone opens its mail app; Android offers no
  * address for that, so there it is the mailbox of a company we know, or none.
  */
-const mailboxOf = (email: string): string | null =>
-  Platform.OS === 'ios'
-    ? 'message://'
-    : (MAILBOXES.find(([address]) => address.test(email.trim()))?.[1] ?? null);
+const inboxOf = (email: string): string | null =>
+  Platform.OS === 'ios' ? 'message://' : mailboxOf(email);
 
 /** S-start-07. */
 export function MailScreen({ flow }: { flow: Flow }) {
   const { mail, account } = flow;
   const [cannotOpen, setCannotOpen] = useState(false);
-  const mailbox = cannotOpen ? null : mailboxOf(account.email);
+  const mailbox = cannotOpen ? null : inboxOf(account.email);
   const [already, loginNow] = MAIL.already;
   const Pressed = mailbox ? TextButton : MainButton;
   const pressed = (
@@ -314,7 +306,7 @@ export function AgreeSheet({ flow }: { flow: Flow }) {
               {AGREE.why}
             </Text>
           )}
-          {errors.form ? <ErrorText top={spacing.md}>{common.offline}</ErrorText> : null}
+          {errors.form ? <ErrorText top={spacing.md}>{errors.form}</ErrorText> : null}
           <MainButton
             top={20}
             disabled={!all}
@@ -322,7 +314,7 @@ export function AgreeSheet({ flow }: { flow: Flow }) {
             why={all ? undefined : AGREE.why}
             onPress={() => void agree()}
           >
-            {agreeFor === 'hand' ? AGREE.submitStart : AGREE.submitPlan}
+            {agreeFor === 'line' ? AGREE.submitPlan : AGREE.submitStart}
           </MainButton>
         </>
       )}

@@ -25,7 +25,9 @@ export default function DeleteAccountScreen() {
     setError(null);
     try {
       await deleteAccount();
-      router.dismissTo('/');
+      // Nothing under it stays: "back" must not show what was there.
+      if (router.canDismiss()) router.dismissAll();
+      router.replace('/');
     } catch (cause) {
       const { code, message } = toAppError(cause);
       if (code === 'session_expired') {

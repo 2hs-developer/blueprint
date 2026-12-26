@@ -13,6 +13,7 @@ import {
   goalHistory,
   previewProgress,
   repeatFormOf,
+  repeatFrom,
   repeatNotice,
   ruleFromForm,
   spacing,
@@ -20,7 +21,6 @@ import {
   type GoalHistoryEntry,
 } from '@blueprint/client';
 import type { CellFields, GoalPeriod, ProgressLog } from '@blueprint/shared-types';
-import { repeatFrom } from './plan/days';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useColors } from './account';
@@ -285,7 +285,7 @@ export function RepeatView({ context, onDone }: ViewProps) {
     void save(() =>
       result.rule
         ? apis.habits.setRepeat(goal.id, result.rule, today)
-        : apis.habits.clearRepeat(goal.id),
+        : apis.habits.clearRepeat(goal.id, today),
     ).then((ok) => ok && onDone());
   }
 

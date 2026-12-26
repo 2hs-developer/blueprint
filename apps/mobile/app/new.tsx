@@ -17,7 +17,7 @@ export default function NewPlanScreen() {
       onCreated={(boardId, drafted) =>
         drafted
           ? router.dismissTo({ pathname: '/', params: { board: boardId } })
-          : router.replace(`/b/${boardId}`)
+          : router.dismissTo({ pathname: '/', params: { board: boardId, tab: 'plan' } })
       }
     />
   );

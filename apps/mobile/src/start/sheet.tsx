@@ -14,12 +14,16 @@ import {
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '../account';
 import { IconButton, SmallAction } from './controls';
-import { Heading } from './text';
+import { ColorDot, Heading } from './text';
 
 interface SheetProps {
   open: boolean;
   onClose(): void;
+  /** Only "완료"; left out: the same as closing in any other way. */
+  onDone?: () => void;
   title: string;
+  /** The colour of what the sheet is about. */
+  color?: string | null;
   /** A sheet to change something: "완료" instead of the cross. */
   done?: boolean;
   /** What was pressed to open it: a screen reader goes back there. */
@@ -63,7 +67,7 @@ export function Sheet({ open, onClose, ...rest }: SheetProps) {
   );
 }
 
-function Inside({ onClose, title, done, children }: Omit<SheetProps, 'open'>) {
+function Inside({ onClose, onDone, title, color, done, children }: Omit<SheetProps, 'open'>) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -97,11 +101,14 @@ function Inside({ onClose, title, done, children }: Omit<SheetProps, 'open'>) {
         <View style={[styles.sheet, wide ? styles.round : null, { backgroundColor: c.surface }]}>
           <View style={styles.top}>
             <View ref={heading} accessible accessibilityRole="header" style={styles.title}>
-              <Heading>{title}</Heading>
+              <ColorDot color={color} />
+              <View style={styles.titleText}>
+                <Heading>{title}</Heading>
+              </View>
             </View>
             <View style={styles.close}>
               {done ? (
-                <SmallAction tone="accent" onPress={onClose}>
+                <SmallAction tone="accent" onPress={onDone ?? onClose}>
                   {START_COPY.common.done}
                 </SmallAction>
               ) : (
@@ -149,7 +156,8 @@ const styles = StyleSheet.create({
     paddingTop: spacingFine.snug,
     paddingHorizontal: spacing.lg,
   },
-  title: { flex: 1, minWidth: 0 },
+  title: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  titleText: { flexShrink: 1, minWidth: 0 },
   close: { marginRight: -spacingFine.snug },
   scroll: { flexGrow: 0, flexShrink: 1 },
 });

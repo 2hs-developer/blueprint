@@ -1,12 +1,19 @@
-import { START_COPY, radius, spacing, spacingFine, touchTargetSmall } from '@blueprint/client';
+import {
+  START_COPY,
+  radius,
+  spacing,
+  spacingFine,
+  touchTargetSmall,
+  type WeekMark,
+} from '@blueprint/client';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useColors } from '../account';
 import { useReducedMotion } from '../ui';
-import { TickCircle, WeekMarks, type Press, type WeekMark } from './controls';
+import { TickCircle, WeekMarks, type Press } from './controls';
 import { Icon } from './icon';
 import { RowLine } from './row';
-import { Text, joinLines, useGrown, useLargeText, type Spaced } from './text';
+import { ColorDot, Text, joinLines, useGrown, useLargeText, type Spaced } from './text';
 
 export function Card({ top, children }: Spaced & { children: ReactNode }) {
   const c = useColors();
@@ -29,9 +36,10 @@ export function WrittenBox({ children, top = spacingFine.roomy }: { children: st
 export function WishLine({
   children,
   pencil = true,
+  color,
   name,
   onPress,
-}: Press & { children: string; pencil?: boolean }) {
+}: Press & { children: string; pencil?: boolean; color?: string | null }) {
   const large = useLargeText();
   return (
     <Pressable
@@ -40,6 +48,11 @@ export function WishLine({
       onPress={onPress}
       style={({ pressed }) => [styles.wish, pressed ? styles.pressed : null]}
     >
+      {color ? (
+        <View style={{ marginTop: large ? 15 : 7 }}>
+          <ColorDot color={color} />
+        </View>
+      ) : null}
       <Text tone="small" style={styles.shrink}>
         {children}
       </Text>
@@ -95,6 +108,8 @@ export function ProgressItem({
   times,
   percent,
   done,
+  color,
+  name,
   first,
 }: {
   area: string;
@@ -102,16 +117,26 @@ export function ProgressItem({
   times?: string | null;
   percent?: number;
   done?: string;
+  color?: string | null;
+  /** For a screen reader, when the words on the screen are not all. */
+  name?: string;
   /** No line over it. */
   first?: boolean;
 }) {
   const large = useLargeText();
   return (
-    <View accessible style={[styles.progressItem, first ? null : styles.belowLine]}>
+    <View
+      accessible
+      accessibilityLabel={name}
+      style={[styles.progressItem, first ? null : styles.belowLine]}
+    >
       {first ? null : <RowLine start={0} end={0} />}
       <Text small>{area}</Text>
       <View style={[styles.progressLine, large ? styles.wrap : null]}>
-        <Text style={large ? null : styles.grow}>{title}</Text>
+        <View style={[styles.progressName, large ? styles.whole : styles.grow]}>
+          <ColorDot color={color} />
+          <Text style={styles.shrink}>{title}</Text>
+        </View>
         <View style={styles.progressEnd}>
           {times ? <Text small>{times}</Text> : null}
           <Text medium tone={percent === 0 ? 'small' : 'accent'}>
@@ -130,6 +155,7 @@ export interface NineCell {
   value?: string;
   /** Nothing done yet: the value is grey. */
   zero?: boolean;
+  color?: string | null;
   /** What a screen reader says for the box. */
   name?: string;
   onPress?: () => void;
@@ -232,6 +258,11 @@ function Box({
   ];
   const content = cell ? (
     <View style={styles.boxText} onLayout={(event) => onHeight(event.nativeEvent.layout.height)}>
+      {cell.color ? (
+        <View style={styles.boxDot}>
+          <ColorDot color={cell.color} />
+        </View>
+      ) : null}
       <Text
         center
         small={small}
@@ -384,7 +415,7 @@ export function TodayItem({
           <Icon name="next" style={large ? { marginTop: 9, marginRight: 3 } : styles.todayNext} />
         </Pressable>
         {week ? (
-          <View style={{ marginTop: spacingFine.snug }}>
+          <View style={{ marginTop: spacingFine.snug, marginRight: spacingFine.snug }}>
             <WeekMarks {...week} />
           </View>
         ) : null}
@@ -431,6 +462,7 @@ export function RoundPicture({ icon }: { icon: 'mail' | 'finished' }) {
 const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
   grow: { flex: 1, minWidth: 0 },
+  whole: { maxWidth: '100%' },
   shrink: { flexShrink: 1, minWidth: 0 },
   wrap: { flexWrap: 'wrap' },
   card: { borderRadius: radius.md, overflow: 'hidden' },
@@ -459,9 +491,11 @@ const styles = StyleSheet.create({
   progressItem: { paddingTop: 14, paddingBottom: spacing.md, paddingHorizontal: spacing.md },
   belowLine: { paddingTop: 15 },
   progressLine: { flexDirection: 'row', columnGap: spacingFine.snug },
+  progressName: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   progressEnd: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm, flexShrink: 0 },
   box: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   boxText: { maxWidth: '100%' },
+  boxDot: { alignItems: 'center', marginBottom: spacingFine.xs },
   exampleText: { lineHeight: 18 },
   example: { padding: spacing.md, borderRadius: radius.lg },
   exampleTitle: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

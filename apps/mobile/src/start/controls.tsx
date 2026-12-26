@@ -7,6 +7,7 @@ import {
   touchTarget,
   touchTargetSmall,
   type StartIconName,
+  type WeekMark,
 } from '@blueprint/client';
 import { useState, type ReactNode } from 'react';
 import {
@@ -16,6 +17,7 @@ import {
   Pressable,
   StyleSheet,
   View,
+  useWindowDimensions,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -376,15 +378,11 @@ export function TickCircle({
 
 /** done: filled. open: a day or a time still to come, or passed. today: due now. off: no circle. */
 export type MarkState = 'done' | 'open' | 'today' | 'off';
-export interface WeekMark {
-  text: string;
-  state: MarkState;
-}
-
 /** The week of one item, read out as one sentence. */
 export function WeekMarks({ marks, name }: { marks: readonly WeekMark[]; name: string }) {
   const c = useColors();
-  const side = useLargeText() ? 56 : 32;
+  const large = useLargeText();
+  const side = large ? 56 : 32;
   const looks = {
     done: { backgroundColor: c.accent },
     open: { borderWidth: 1, borderColor: c.bullet },
@@ -392,13 +390,20 @@ export function WeekMarks({ marks, name }: { marks: readonly WeekMark[]; name: s
     off: null,
   };
   return (
-    <View accessible accessibilityRole="image" accessibilityLabel={name} style={styles.marks}>
+    <View
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={name}
+      style={[styles.marks, large ? styles.wrap : null]}
+    >
       {marks.map(({ text, state }) => (
         <View
           key={text}
           style={[
             styles.middle,
-            { width: side, height: side, borderRadius: side / 2 },
+            // A narrow phone makes them smaller: a week is one line. Large text needs two.
+            large ? { width: side } : { flexBasis: side, flexShrink: 1, maxWidth: side },
+            { aspectRatio: 1, borderRadius: side / 2 },
             looks[state],
           ]}
         >
@@ -415,7 +420,14 @@ export function WeekMarks({ marks, name }: { marks: readonly WeekMark[]; name: s
   );
 }
 
-/** Weekdays (several) or a number of times (one), in 44px circles. */
+/** Seven circles of 44 with 34 between them, and 24 at both sides of a sheet. */
+const SEVEN = 342;
+const SHEET_SIDES = 48;
+
+/**
+ * Weekdays (several) or a number of times (one), in 44px circles on one line.
+ * On a narrow phone the circles are smaller and what is pressed stays 44 high.
+ */
 export function CircleButtons({
   options,
   isOn,
@@ -431,8 +443,9 @@ export function CircleButtons({
   name: string;
 }) {
   const c = useColors();
+  const narrow = useWindowDimensions().width - SHEET_SIDES < SEVEN;
   return (
-    <View accessibilityLabel={name} style={styles.circles}>
+    <View accessibilityLabel={name} style={[styles.circles, narrow ? { gap: 2 } : null]}>
       {options.map((option, index) => {
         const on = isOn(option.value);
         return (
@@ -444,16 +457,27 @@ export function CircleButtons({
             aria-pressed={on}
             onPress={() => onPress(option.value)}
             style={(state) => [
-              styles.circle,
-              // 34 are left between seven circles of 44 in 342: whole ones each.
-              { marginLeft: index === 0 ? 0 : index === 1 || index === 6 ? 5 : 6 },
-              on ? { backgroundColor: c.accent } : { borderWidth: 1, borderColor: c.inputBorder },
+              styles.circlePress,
+              narrow
+                ? styles.circleNarrow
+                : {
+                    width: touchTargetSmall,
+                    // 34 are left between seven circles: whole ones each.
+                    marginLeft: index === 0 ? 0 : index === 1 || index === 6 ? 5 : 6,
+                  },
               faded(state),
             ]}
           >
-            <CircleText most={21} tone={on ? 'onAccent' : 'text'}>
-              {option.text}
-            </CircleText>
+            <View
+              style={[
+                styles.circle,
+                on ? { backgroundColor: c.accent } : { borderWidth: 1, borderColor: c.inputBorder },
+              ]}
+            >
+              <CircleText most={21} tone={on ? 'onAccent' : 'text'}>
+                {option.text}
+              </CircleText>
+            </View>
           </Pressable>
         );
       })}
@@ -570,11 +594,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     flexShrink: 0,
   },
-  marks: { flexDirection: 'row', flexWrap: 'wrap', gap: spacingFine.xs },
-  circles: { flexDirection: 'row', flexWrap: 'wrap', marginTop: spacingFine.snug },
+  marks: { flexDirection: 'row', gap: spacingFine.xs },
+  wrap: { flexWrap: 'wrap' },
+  circles: { flexDirection: 'row', marginTop: spacingFine.snug },
+  circlePress: { minHeight: touchTargetSmall, alignItems: 'center', justifyContent: 'center' },
+  circleNarrow: { flex: 1, minWidth: 0, maxWidth: touchTargetSmall + 6 },
   circle: {
-    width: touchTargetSmall,
-    height: touchTargetSmall,
+    width: '100%',
+    maxWidth: touchTargetSmall,
+    aspectRatio: 1,
     borderRadius: touchTargetSmall / 2,
     alignItems: 'center',
     justifyContent: 'center',

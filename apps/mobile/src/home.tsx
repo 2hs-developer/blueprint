@@ -1,18 +1,26 @@
 import {
   COPY,
   HOME_PICK_LIMIT,
+  PLAN_WORDS,
   START_COPY,
+  allAreas,
   chooseHomeBoard,
   createStartApi,
   deviceClock,
   goalSaves,
+  habitDaysOf,
+  layoutOf,
+  planReadOf,
   radius,
   shownProgress,
   spacing,
+  startWordOf,
   toAppError,
+  wishOf,
   withShown,
   type BoardSummary,
   type OpenedHome,
+  type PlanRead,
   type SavesPage,
 } from '@blueprint/client';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -31,10 +39,8 @@ import { extra } from './lib/supabase';
 import { useBack } from './lib/use-back';
 import { useLatestLoad } from './lib/use-latest-load';
 import { NewPlan } from './new-plan';
-import { listCheckCounts } from './plan/check-counts';
-import { habitDaysOf, startWordOf, wishOf } from './plan/days';
 import { useBoardFormat, withDefaultView } from './plan-formats';
-import { PlanTab, findArea } from './plan/plan-tab';
+import { PlanTab } from './plan/plan-tab';
 import { ShapeSheet } from './plan/shapes';
 import {
   AreaContent,
@@ -82,12 +88,22 @@ const TICK_MESSAGES: readonly string[] = [
 const isOn = ({ board }: BoardSummary, today: string) =>
   board.period_start != null && (board.period_end == null || board.period_end >= today);
 
+/** A plan from before keeps the sheet it had; one made here has the new ones. */
+const isOld = ({ model, detail }: OpenedHome) => !model.chosen && !detail.board.period_start;
+
+const areaOf = (plan: PlanRead, goalId: string) =>
+  allAreas(layoutOf(plan)).find(({ goal }) => goal.id === goalId) ?? null;
+
 /** The two tabs: what to do today, and the whole plan. */
 export function Home() {
   const apis = usePlanApis();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const wanted = useLocalSearchParams<{ board?: string }>().board || null;
+  /** `goal`, `tab`: what a notification or another screen asks to be opened, once. */
+  const params = useLocalSearchParams<{ board?: string; goal?: string; tab?: string }>();
+  const wanted = params.board || null;
+  const linked = params.goal || null;
+  const toPlan = linked !== null || params.tab === 'plan';
   const { toast, show } = useToast();
   const [read, setRead] = useState<Loaded | null>(null);
   const [failure, setFailure] = useState<{ wanted: string | null } | null>(null);
@@ -113,12 +129,15 @@ export function Home() {
       // Only decides which board opens first; not worth failing the home for.
       wanted ? null : apis.today.lastWorkedOnBoard().catch(() => null),
     ]);
-    const main = chooseHomeBoard(boards, wanted, last)?.board.id ?? null;
+    const usual = chooseHomeBoard(boards, wanted, last)?.board.id ?? null;
+    // An archived plan is only looked at when it is asked for, never on Today.
+    const kept = boards.some(({ board }) => board.id === wanted && board.is_archived);
+    const main = kept ? wanted : usual;
     const active = boards.filter(({ board }) => !board.is_archived);
     const on = active.filter((item) => isOn(item, clock.today)).map(({ board }) => board.id);
     const before = active.filter(({ board }) => board.period_start == null);
     const old = chooseHomeBoard(before, wanted, last)?.board.id;
-    const today = on.length > 0 ? [...on, ...(old ? [old] : [])] : main ? [main] : [];
+    const today = on.length > 0 ? [...on, ...(old ? [old] : [])] : usual ? [usual] : [];
     const homes = await Promise.all(
       [...new Set([...today, ...(main ? [main] : [])])].map((id) =>
         apis.today.openHome(id, clock, HOME_PICK_LIMIT),
@@ -179,20 +198,38 @@ export function Home() {
 
   const planId = plan?.detail.board.id ?? null;
   const readPlan = loaded?.plan ?? null;
-  const client = apis?.client;
+  const habits = apis?.habits;
   useEffect(() => {
-    if (onToday || !readPlan || !client) return;
+    if (onToday || !readPlan || !habits) return;
     let current = true;
     const boardId = readPlan.detail.board.id;
     // Without the numbers the rows only lack "12일".
-    listCheckCounts(client, boardId).then(
+    habits.listCheckCounts(boardId).then(
       (values) => current && setCounts({ boardId, values }),
       () => undefined,
     );
     return () => {
       current = false;
     };
-  }, [onToday, readPlan, client]);
+  }, [onToday, readPlan, habits]);
+
+  useEffect(() => {
+    if (!toPlan || !loaded || loaded.wanted !== wanted) return;
+    setTab('plan');
+    router.setParams({ goal: undefined, tab: undefined });
+    const goal = loaded.plan?.detail.goals.find(({ id }) => id === linked);
+    if (!loaded.plan || !goal) return;
+    const boardId = loaded.plan.detail.board.id;
+    if (goal.level === 'sub') setSheets({ boardId, open: [{ kind: 'area', goalId: goal.id }] });
+    else if (isOld(loaded.plan)) {
+      setTarget({ boardId, sheet: { kind: 'goal', goalId: goal.id } });
+    } else {
+      setSheets({
+        boardId,
+        open: [goal.level === 'core' ? { kind: 'wish' } : { kind: 'item', goalId: goal.id }],
+      });
+    }
+  }, [toPlan, linked, loaded, wanted, router]);
 
   const { format, choose } = useBoardFormat(
     readPlan?.detail ?? null,
@@ -217,7 +254,13 @@ export function Home() {
     },
     show,
   );
-  useBack(!onToday && !!plan, () => setTab('today'));
+  const archived = plan?.detail.board.is_archived ?? false;
+  function toTab(next: StartTab) {
+    // Away from an archived plan: back to the ones that are on.
+    if (next === 'today' && archived) router.setParams({ board: undefined });
+    setTab(next);
+  }
+  useBack(!onToday && !!plan, () => toTab('today'));
 
   if (!apis || !start) return <LoadingScreen />;
 
@@ -277,7 +320,11 @@ export function Home() {
       onChoose={(id) =>
         go(() => (isOnline() ? router.setParams({ board: id }) : show(COPY.common.offline)))
       }
-      onArchived={(id) => go(() => router.push(`/b/${id}`))}
+      onArchived={(id) =>
+        go(() =>
+          isOnline() ? router.setParams({ board: id, tab: 'plan' }) : show(COPY.common.offline),
+        )
+      }
       onNew={() => go(newPlan)}
       onClose={() => setSwitcher(false)}
     />
@@ -292,8 +339,8 @@ export function Home() {
         nav={
           <>
             {loaded.boards.length > 0 ? (
-              <BoardButton label={COPY.home.boards} onPress={() => setSwitcher(true)}>
-                {COPY.home.boards}
+              <BoardButton label={PLAN_WORDS.plans} onPress={() => setSwitcher(true)}>
+                {PLAN_WORDS.plans}
               </BoardButton>
             ) : (
               <Brand />
@@ -312,11 +359,11 @@ export function Home() {
     );
   }
 
+  // Only an archived plan is there, and it is being left.
+  if (onToday && today.length === 0) return <LoadingScreen />;
+
   const homeOf = (boardId: string | undefined) =>
     [plan, ...today].find((home) => home.detail.board.id === boardId) ?? null;
-  /** A plan from before keeps the sheet it had; one made here has the new ones. */
-  const isOld = ({ model, detail }: OpenedHome) => !model.chosen && !detail.board.period_start;
-
   function push(home: OpenedHome, sheet: PlanSheet) {
     const boardId = home.detail.board.id;
     setSheets((now) => ({
@@ -356,22 +403,20 @@ export function Home() {
         one.kind === 'wish' ? sheetHome : there(one.kind === 'new' ? one.areaId : one.goalId),
       )
       .at(-1) ?? null;
-  const area =
-    sheetHome && sheet?.kind === 'area' ? findArea(sheetHome.detail, sheet.goalId) : null;
-  const newIn =
-    sheetHome && sheet?.kind === 'new' ? findArea(sheetHome.detail, sheet.areaId) : null;
+  const sheetPlan = sheetHome ? planReadOf(sheetHome) : null;
+  const area = sheetPlan && sheet?.kind === 'area' ? areaOf(sheetPlan, sheet.goalId) : null;
+  const newIn = sheetPlan && sheet?.kind === 'new' ? areaOf(sheetPlan, sheet.areaId) : null;
   const item =
     sheetHome && sheet?.kind === 'item'
       ? (sheetHome.detail.goals.find((goal) => goal.id === sheet.goalId) ?? null)
       : null;
   const itemSheet =
-    sheetHome && (item || newIn) ? (
+    sheetHome && sheetPlan && (item || newIn) ? (
       <ItemSheet
         key={item?.id ?? 'new'}
         goal={item}
         area={newIn}
-        home={sheetHome}
-        detail={sheetHome.detail}
+        plan={sheetPlan}
         before={startWordOf(sheetHome.model, deviceDay)}
         apis={apis}
         start={start}
@@ -385,7 +430,7 @@ export function Home() {
   const areaAdd = area?.add;
 
   const targetHome = homeOf(target?.boardId);
-  const tabs = <BottomTabs active={tab} onSelect={setTab} />;
+  const tabs = <BottomTabs active={tab} onSelect={toTab} />;
   const notice = <LoadNotice failed={failed} onRetry={load} />;
 
   return (
@@ -443,27 +488,27 @@ export function Home() {
     >
       {onToday ? (
         <TodayTab
-          plans={today}
-          words={words}
+          plans={today.map(planReadOf)}
           alarm={alarm}
           notice={notice}
           tabs={tabs}
-          onToggle={(home, pick) => {
-            toggle(pick, !pick.done, { day: home.model.day, board: home.detail.board });
+          onToggle={({ home, detail }, pick) => {
+            toggle(pick, !pick.done, { day: home.day, board: detail.board });
             if (pick.done) announce(START_COPY.today.saidUndone(pick.title));
           }}
-          onOpen={(home, pick) => openItem(home, pick.goal_id)}
+          onOpen={({ detail }, pick) => {
+            const home = homeOf(detail.board.id);
+            if (home) openItem(home, pick.goal_id);
+          }}
           onWrite={() => setTab('plan')}
           onNew={newPlan}
           onSettings={settings}
         />
       ) : (
         <PlanTab
-          home={plan}
-          detail={plan.detail}
+          plan={planReadOf(plan)}
           shape={format}
           counts={counts?.boardId === planId ? counts.values : null}
-          before={startWordOf(plan.model, deviceDay)}
           notice={notice}
           boards={loaded.boards.length}
           tabs={tabs}
@@ -482,11 +527,11 @@ export function Home() {
         />
       )}
       <ShapeSheet open={shapes} shape={format} onChoose={choose} onClose={() => setShapes(false)} />
-      {area && sheetHome ? (
-        <StartSheet open title={area.goal.title} onClose={pop}>
+      {area && sheetHome && sheetPlan ? (
+        <StartSheet open title={area.goal.title} color={area.goal.color} onClose={pop}>
           <AreaContent
             area={area}
-            home={sheetHome}
+            plan={sheetPlan}
             onItem={(goalId) => openItem(sheetHome, goalId)}
             onAdd={
               areaAdd

@@ -1,12 +1,22 @@
 import {
   COPY,
+  EMPTY_FORM,
+  PLAN_WORDS,
   START_COPY,
+  changesOf,
   currentRule,
-  itemRuleText,
+  formFromTitle,
+  formOf,
+  goalRuleText,
+  isDoing,
+  isFinished,
+  repeatFrom,
   spacing,
   spacingFine,
-  type BoardDetail,
-  type OpenedHome,
+  titleErrorOf,
+  type ItemForm,
+  type PlanArea,
+  type PlanRead,
   type StartApi,
 } from '@blueprint/client';
 import { itemState, type StartWord } from '@blueprint/core';
@@ -24,18 +34,8 @@ import {
   Text,
   TextButton,
 } from '../start';
-import { repeatFrom } from './days';
 import { ItemFields } from './item-fields';
-import {
-  EMPTY_FORM,
-  changesOf,
-  formFromTitle,
-  formOf,
-  repeatOf,
-  titleErrorOf,
-  type ItemForm,
-} from './item-form';
-import type { PlanArea } from './plan-tab';
+import { LEAVES_UNSAVED, isOver, onClosing, overText, withColor, type ClosedBy } from './words';
 
 const { area: AREA, edit: EDIT, wish: WISH } = START_COPY;
 export const announce = (text: string) => AccessibilityInfo.announceForAccessibility(text);
@@ -48,10 +48,10 @@ export type PlanSheet =
   | { kind: 'wish' };
 
 /** The rule an item has, or will start with, as its form takes it. */
-export function formOfGoal(goal: GoalNode, { model, week }: OpenedHome): ItemForm {
+export function formOfGoal(goal: GoalNode, { home, habits }: PlanRead): ItemForm {
   return formOf({
     title: goal.title,
-    repeat: currentRule(week.rules, goal.id, model.starts_on ?? model.day),
+    repeat: currentRule(habits.rules, goal.id, home.starts_on ?? home.day),
     time_of_day: goal.time_of_day ?? 'any',
     due_date: goal.target_date,
   });
@@ -60,41 +60,46 @@ export function formOfGoal(goal: GoalNode, { model, week }: OpenedHome): ItemFor
 /** S-start-15 after the start. */
 export function AreaContent({
   area,
-  home,
+  plan,
   onItem,
   onAdd,
   onMenu,
 }: {
   area: PlanArea;
-  home: OpenedHome;
+  plan: PlanRead;
   onItem(goalId: string): void;
   onAdd?: () => void;
   /** The area's own name, memo, colour and removal; null without a place on the board. */
   onMenu?: () => void;
 }) {
+  const { home } = plan;
   return (
     <>
-      {area.items.map((item, index) => {
-        const done = item.status === 'done' || item.progress_pct >= 100;
-        const doing = home.model.chosen && !done && itemState(item) !== 'later';
-        const form = formOfGoal(item, home);
-        const rule = itemRuleText({ ...form, repeat: repeatOf(form) });
+      {area.actions.length === 0 ? <Text tone="muted">{PLAN_WORDS.empty}</Text> : null}
+      {area.actions.map((item, index) => {
+        const done = isFinished(item);
+        const doing = home.chosen && !done && isDoing(plan, item);
+        const { often, due_date } = formOfGoal(item, plan);
+        const over = !done && isOver({ repeat: often !== 'once', due_date }, home.day);
+        const rule = over ? overText(due_date!) : goalRuleText(plan, item);
+        const small = home.chosen || often !== 'once' || due_date ? rule : null;
+        const value = doing
+          ? AREA.doing
+          : done
+            ? START_COPY.plan.finishedMark
+            : home.chosen
+              ? null
+              : START_COPY.common.percent(item.progress_pct);
         return (
           <Row
             key={item.id}
             inSheet
             first={index === 0}
             size="tight"
-            small={home.model.chosen || form.often !== 'once' || form.due_date ? rule : null}
-            value={
-              doing
-                ? AREA.doing
-                : done
-                  ? START_COPY.plan.finishedMark
-                  : home.model.chosen
-                    ? null
-                    : START_COPY.common.percent(item.progress_pct)
-            }
+            small={small}
+            value={value}
+            color={item.color}
+            name={[withColor(item.title, item.color), small, value].filter(Boolean).join(', ')}
             onPress={() => onItem(item.id)}
           >
             {item.title}
@@ -108,7 +113,7 @@ export function AreaContent({
       ) : null}
       {onMenu ? (
         <TextButton quiet start onPress={onMenu}>
-          {COPY.board.areaMenu}
+          {PLAN_WORDS.editArea}
         </TextButton>
       ) : null}
     </>
@@ -128,8 +133,7 @@ export type Save = (goalId: string, run: () => Promise<unknown>) => Promise<stri
 export function ItemSheet({
   goal,
   area,
-  home,
-  detail,
+  plan,
   before,
   apis,
   start,
@@ -140,8 +144,7 @@ export function ItemSheet({
   /** Null: a new item for `area`. */
   goal: GoalNode | null;
   area: PlanArea | null;
-  home: OpenedHome;
-  detail: BoardDetail;
+  plan: PlanRead;
   before: StartWord | null;
   apis: PlanApis;
   start: Pick<StartApi, 'updateItem'>;
@@ -150,14 +153,17 @@ export function ItemSheet({
   onMore(goalId: string): void;
   onClose(): void;
 }) {
+  const { detail } = plan;
   const { board } = detail;
-  const [read] = useState<ItemForm>(() => (goal ? formOfGoal(goal, home) : EMPTY_FORM));
+  const [read] = useState<ItemForm>(() => (goal ? formOfGoal(goal, plan) : EMPTY_FORM));
   const [form, setForm] = useState(read);
   /** How often was answered by hand: the name does not change it any more. */
   const [touched, setTouched] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [noWeekday, setNoWeekday] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  /** It could not be saved as it is: then only "완료" tries again. */
+  const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const cell = goal ? detail.cells.find((item) => item.goal_node_id === goal.id) : undefined;
@@ -175,7 +181,7 @@ export function ItemSheet({
       } else if (change.kind === 'repeat') {
         await (change.rule
           ? apis.habits.setRepeat(goalId, change.rule, from)
-          : apis.habits.clearRepeat(goalId));
+          : apis.habits.clearRepeat(goalId, from));
       } else if (change.kind === 'time') {
         await start.updateItem(goalId, { time_of_day: change.time_of_day });
       }
@@ -192,7 +198,10 @@ export function ItemSheet({
       return;
     }
     const problem = titleErrorOf(form.title, read.title);
-    if (problem) return setError(problem);
+    if (problem) {
+      setFailed(true);
+      return setError(problem);
+    }
     if (goal && !stage && changesOf(read, form).length === 0) return onClose();
     setBusy(true);
     const title = form.title.trim();
@@ -204,11 +213,24 @@ export function ItemSheet({
         })
       : await addNew(title, stage ?? 'later');
     setBusy(false);
-    if (wrong) return setFailure(wrong);
+    if (wrong) {
+      setFailed(true);
+      return setFailure(wrong);
+    }
     if (stage === 'doing') announce(EDIT.saidStarted(title, word));
     if (stage === 'later') announce(EDIT.saidStopped(title));
     onClose();
   }
+
+  const close = (by: ClosedBy) => {
+    if (busy) return;
+    if (onClosing(by, failed) === 'leave') onClose();
+    else void finish();
+  };
+  const changed = () => {
+    setFailed(false);
+    setFailure(null);
+  };
 
   /** What was made already when a later step failed is not made twice. */
   const [made, setMade] = useState<{ id: string; cellId: string } | null>(null);
@@ -232,7 +254,14 @@ export function ItemSheet({
   }
 
   return (
-    <Sheet open done title={goal ? EDIT.title : EDIT.titleAdd} onClose={() => void finish()}>
+    <Sheet
+      open
+      done
+      title={goal ? EDIT.title : EDIT.titleAdd}
+      color={goal?.color}
+      onDone={() => close('done')}
+      onClose={() => close('away')}
+    >
       <ItemFields
         form={form}
         before={read.title}
@@ -244,17 +273,20 @@ export function ItemSheet({
         noWeekday={noWeekday}
         canDate={!goal || cell !== undefined}
         onChange={(next) => {
+          changed();
           setTouched(true);
           setNoWeekday(next === null);
           if (next) setForm(next);
         }}
         onTitle={(title) => {
           setError(null);
+          changed();
           setForm(goal || touched ? { ...form, title } : formFromTitle(form, title));
         }}
         onDone={() => void finish()}
       />
       {failure ? <ErrorText top={spacing.md}>{failure}</ErrorText> : null}
+      {failed ? <Text small>{LEAVES_UNSAVED}</Text> : null}
       {state === 'done' ? null : doing ? (
         <View style={{ marginTop: spacing.md }}>
           <TextButton quiet start disabled={busy} onPress={() => void finish('later')}>
@@ -269,7 +301,7 @@ export function ItemSheet({
       )}
       {goal && cell ? (
         <TextButton quiet start top={spacingFine.snug} onPress={() => onMore(goal.id)}>
-          {COPY.goal.more}
+          {PLAN_WORDS.more}
         </TextButton>
       ) : null}
     </Sheet>
@@ -291,20 +323,32 @@ export function WishSheet({
 }) {
   const [text, setText] = useState(wish);
   const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
-  async function finish() {
+  async function finish(by: ClosedBy) {
     const next = text.trim();
     if (busy) return;
-    if (next === '') return setError(WISH.empty);
+    if (onClosing(by, failed) === 'leave') return onClose();
+    if (next === '') {
+      setFailed(true);
+      return setError(WISH.empty);
+    }
     if (next === wish.trim()) return onClose();
     setBusy(true);
     const wrong = await onSave(next);
     setBusy(false);
-    if (wrong) setError(wrong);
-    else onClose();
+    if (!wrong) return onClose();
+    setFailed(true);
+    setError(wrong);
   }
   return (
-    <Sheet open done title={WISH.title} onClose={() => void finish()}>
+    <Sheet
+      open
+      done
+      title={WISH.title}
+      onDone={() => void finish('done')}
+      onClose={() => void finish('away')}
+    >
       <MultilineField
         name={WISH.title}
         value={text}
@@ -314,9 +358,11 @@ export function WishSheet({
         onChange={(next) => {
           setText(next);
           setError(null);
+          setFailed(false);
         }}
-        onEnter={() => void finish()}
+        onEnter={() => void finish('done')}
       />
+      {failed ? <Text small>{LEAVES_UNSAVED}</Text> : null}
     </Sheet>
   );
 }

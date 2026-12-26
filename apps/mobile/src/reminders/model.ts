@@ -150,15 +150,17 @@ export function withoutAnswered(
   );
 }
 
-/** Where a tap on the notification leads (screen-spec: `/b/:boardId?goal=:goalId`). */
+/** Where a tap on the notification leads: the plan, with the sheet of its goal. */
 export function reminderPath(
   item: Pick<ReminderSuggestion, 'board_id' | 'goal_id' | 'reminder_id'>,
 ): string {
   const query = [
+    `board=${item.board_id}`,
     ...(item.goal_id ? [`goal=${item.goal_id}`] : []),
     ...(item.reminder_id ? [`reminder=${item.reminder_id}`] : []),
+    'tab=plan',
   ].join('&');
-  return `/b/${item.board_id}${query ? `?${query}` : ''}`;
+  return `/?${query}`;
 }
 
 /** The payload of one of our notifications; null for anything else. */

@@ -1,13 +1,16 @@
-import { LEGAL, spacing } from '@blueprint/client';
+import { legalNotices, spacing } from '@blueprint/client';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { QuietNav, Screen } from '../../src/screen';
+import { extra } from '../../src/lib/supabase';
 import { T } from '../../src/ui';
 
 /** Terms and privacy notices (draft text shared with the web app). */
 export default function LegalScreen() {
   const { doc } = useLocalSearchParams<{ doc: string }>();
   const router = useRouter();
-  const notice = doc === 'privacy' ? LEGAL.privacy : LEGAL.terms;
+  const notice = legalNotices(extra.startFlow ? 'new' : 'old')[
+    doc === 'privacy' ? 'privacy' : 'terms'
+  ];
   return (
     <Screen
       gap={spacing.md}

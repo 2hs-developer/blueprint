@@ -3,7 +3,7 @@ import type { PlanFormat } from '@blueprint/shared-types';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useColors } from '../account';
-import { Card, NineBoxes, Row, Sheet, Text, useLargeText } from '../start';
+import { Card, ColorDot, NineBoxes, Row, Sheet, Text, useLargeText } from '../start';
 
 /** One area in any of the shapes. Before the start its value is a count, later a percent. */
 export interface ShapeArea {
@@ -12,10 +12,20 @@ export interface ShapeArea {
   value: string;
   /** Nothing done yet: the value is grey. */
   zero: boolean;
-  /** For a screen reader. */
+  color?: string | null;
+  /** For a screen reader, with the name of the colour. */
   name: string;
   /** What the list shows under the area. `mark`: a blue word, `value`: how far. */
-  items: readonly { key: string; title: string; value?: string; zero?: boolean; mark?: string }[];
+  items: readonly {
+    key: string;
+    title: string;
+    /** For a screen reader, when it is more than the title. */
+    name?: string;
+    value?: string;
+    zero?: boolean;
+    mark?: string;
+    color?: string | null;
+  }[];
   /** Left out: the area cannot be opened. */
   onPress?: () => void;
 }
@@ -74,6 +84,7 @@ export function PlanShape(props: PlanShapeProps) {
               size="snug"
               first={index === 0}
               value={area.value}
+              color={area.color}
               name={area.name}
               onPress={area.onPress}
             >
@@ -95,7 +106,10 @@ function ListShape({ areas, more = [] }: PlanShapeProps) {
         <Pressable
           key={area.key}
           accessibilityRole="button"
-          accessibilityLabel={[area.name, ...area.items.map((item) => item.title)].join(', ')}
+          accessibilityLabel={[
+            area.name,
+            ...area.items.map((item) => item.name ?? item.title),
+          ].join(', ')}
           disabled={!area.onPress}
           onPress={area.onPress}
           style={({ pressed }) => [
@@ -104,6 +118,7 @@ function ListShape({ areas, more = [] }: PlanShapeProps) {
           ]}
         >
           <View style={styles.line}>
+            <ColorDot color={area.color} />
             <Text style={styles.grow}>{area.title}</Text>
             <Text medium={!area.zero} tone={area.zero ? 'small' : 'accent'}>
               {area.value}
@@ -111,6 +126,7 @@ function ListShape({ areas, more = [] }: PlanShapeProps) {
           </View>
           {area.items.map((item) => (
             <View key={item.key} style={styles.item}>
+              <ColorDot color={item.color} />
               <Text tone="muted" style={styles.grow}>
                 {item.title}
               </Text>
@@ -154,6 +170,7 @@ function MapShape({ areas, whole, look }: PlanShapeProps) {
               { backgroundColor: pressed ? c.surfaceAlt : c.surface },
             ]}
           >
+            <ColorDot color={area?.color} />
             <Text center>{area ? area.title : '+'}</Text>
             {area ? (
               <Text center medium={!area.zero} tone={area.zero ? 'small' : 'accent'}>
@@ -270,10 +287,10 @@ const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   list: { gap: spacing.sm },
   area: { padding: spacing.md, borderRadius: radius.md },
-  line: { flexDirection: 'row', gap: spacingFine.snug },
+  line: { flexDirection: 'row', alignItems: 'center', gap: spacingFine.snug },
   item: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
     gap: spacingFine.snug,
     paddingVertical: spacingFine.xs,
   },
