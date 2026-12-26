@@ -18,3 +18,4 @@ export * from './boards/model.js';
 export * from './boards/draft.js';
 export * from './today/model.js';
 export * from './today/api.js';
+export * from './offline/index.js';
