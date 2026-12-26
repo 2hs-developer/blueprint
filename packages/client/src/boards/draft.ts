@@ -1,7 +1,8 @@
 import { GenerateBoardDraftResultSchema, type DraftFallbackReason } from '@blueprint/shared-types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { BoardsApi } from './api.js';
-import { planFromInput } from './model.js';
+import { startTimer, stopTimer } from '../timers.js';
+import { TITLE_LIMITS, planFromInput, type PlanToCreate } from './model.js';
 
 export const DRAFT_FUNCTION = 'generate-board-draft';
 
@@ -21,11 +22,80 @@ export const DRAFT_FALLBACK_MESSAGES: Record<DraftFallbackReason, string> = {
   invalid_output: 'AI 초안을 만들지 못해 빈 보드로 시작했어요. 직접 채워 보세요.',
 };
 
+/** The client stops waiting for a draft after this long. */
+export const DRAFT_TIMEOUT_MS = 30_000;
+
+/** A draft to look at before anything is saved, or why there is none. */
+export type PlanDraft =
+  { ok: true; plan: PlanToCreate } | { ok: false; reason: DraftFallbackReason };
+
 /**
- * S-02 "start with this": asks the in-app AI for a draft, then creates the
- * board. The board is always created; when the draft fails for any reason
- * (not deployed, offline function, limit, timeout, bad answer) it starts
- * with the user's text as the core goal and empty squares (REQ-03).
+ * Step 1 of a new plan: asks the in-app AI for sub goals and actions. Creates
+ * nothing and never throws; any failure (not deployed, offline, limit,
+ * timeout, bad answer) comes back as a reason.
+ */
+export async function draftPlan(
+  client: SupabaseClient,
+  text: string,
+  year: number,
+  options: { timeoutMs?: number } = {},
+): Promise<PlanDraft> {
+  const blank = planFromInput(text, year);
+  const prompt = blank.memo ?? blank.core_goal;
+  let timer: unknown;
+  const timeout = new Promise<'timeout'>((resolve) => {
+    timer = startTimer(() => resolve('timeout'), options.timeoutMs ?? DRAFT_TIMEOUT_MS);
+  });
+  try {
+    const answer = await Promise.race([
+      client.functions.invoke(DRAFT_FUNCTION, { body: { prompt, year } }),
+      timeout,
+    ]);
+    if (answer === 'timeout') return { ok: false, reason: 'timeout' };
+    const result = answer.error ? null : GenerateBoardDraftResultSchema.safeParse(answer.data);
+    if (!result?.success) return { ok: false, reason: 'provider_error' };
+    if (!result.data.draft) return { ok: false, reason: result.data.reason };
+    const { core_goal, sub_goals } = result.data.draft;
+    const better = core_goal.length <= TITLE_LIMITS.core ? core_goal : blank.core_goal;
+    return {
+      ok: true,
+      plan: {
+        ...blank,
+        title: better.length <= TITLE_LIMITS.board ? better : blank.title,
+        core_goal: better,
+        // The user's own words stay with the plan when the AI rephrased them.
+        memo: better === prompt ? null : prompt,
+        sub_goals: sub_goals ?? [],
+      },
+    };
+  } catch {
+    return { ok: false, reason: 'provider_error' };
+  } finally {
+    stopTimer(timer);
+  }
+}
+
+/** Step 2: creates the board, drafted or blank. Returns its id. */
+export async function createPlan(api: BoardsApi, plan: PlanToCreate): Promise<string> {
+  const { memo, ...input } = plan;
+  const boardId = await api.createBoard(input);
+  if (memo) {
+    try {
+      const detail = await api.getBoard(boardId);
+      const core = detail?.cells.find((cell) => cell.level === 'core');
+      if (core) await api.saveGoal(boardId, core.id, { memo });
+    } catch {
+      // The board exists; failing here would make the user create it twice.
+    }
+  }
+  return boardId;
+}
+
+/**
+ * Both steps in one go, without a preview. The board is always created; when
+ * the draft fails for any reason it starts with the user's text as the core
+ * goal and empty squares (REQ-03). Screens with a preview use
+ * `createNewPlanFlow` instead.
  */
 export async function startPlan(
   client: SupabaseClient,
@@ -33,20 +103,8 @@ export async function startPlan(
   text: string,
   year: number,
 ): Promise<StartedPlan> {
-  const plan = planFromInput(text, year);
-  let reason: DraftFallbackReason = 'provider_error';
-  try {
-    const { data, error } = await client.functions.invoke(DRAFT_FUNCTION, {
-      body: { prompt: plan.core_goal, year },
-    });
-    const result = error ? null : GenerateBoardDraftResultSchema.safeParse(data);
-    if (result?.success && result.data.draft) {
-      const boardId = await api.createBoard({ ...plan, sub_goals: result.data.draft.sub_goals });
-      return { boardId, drafted: true };
-    }
-    if (result?.success && !result.data.draft) reason = result.data.reason;
-  } catch {
-    // Fall through: an empty board is still a good start.
-  }
-  return { boardId: await api.createBoard(plan), drafted: false, reason };
+  const draft = await draftPlan(client, text, year);
+  if (draft.ok) return { boardId: await createPlan(api, draft.plan), drafted: true };
+  const boardId = await createPlan(api, planFromInput(text, year));
+  return { boardId, drafted: false, reason: draft.reason };
 }

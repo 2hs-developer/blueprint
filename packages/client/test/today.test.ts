@@ -671,6 +671,34 @@ describe('today api', () => {
     expect(sent.every((args) => !('p_is_undo' in args))).toBe(true);
   });
 
+  it('takes a completion back to the progress from before it, as an undo', async () => {
+    const saved = goal(22, 'action', 11, 1, 70).cell;
+    const done = { ...sample().logs[0]!, habit_date: null, habit_checked: null, is_undo: false };
+    const pick = { kind: 'goal' as const, goal_id: saved.goal_node_id, cell_id: saved.id };
+    const withHistory = (previous_pct: number) =>
+      fake({
+        progress_logs: { data: [{ ...done, previous_pct, new_pct: 100 }], error: null },
+        update_progress: { data: saved, error: null },
+      });
+    const sentBy = async (previous: number) => {
+      const { api, calls } = withHistory(previous);
+      await api.uncompleteGoal(pick, CLOCK);
+      return calls.find((call) => call.target === 'update_progress')!.args[0];
+    };
+    expect(await sentBy(70)).toMatchObject({ p_progress_pct: 70, p_status: null, p_is_undo: true });
+    expect(await sentBy(0)).toMatchObject({ p_progress_pct: 0, p_status: 'todo', p_is_undo: true });
+  });
+
+  it('names the board worked on last, or none', async () => {
+    const row = {
+      logged_at: CLOCK.now,
+      goal_nodes: { board_id: BOARD, boards: { is_archived: false } },
+    };
+    const some = fake({ progress_logs: { data: [row], error: null } });
+    expect(await some.api.lastWorkedOnBoard()).toBe(BOARD);
+    expect(await fake().api.lastWorkedOnBoard()).toBeNull();
+  });
+
   it('completes a habit by checking today, and unchecks it again', async () => {
     const saved = goal(32, 'action', 12, 1, 1).goal;
     const { api, calls } = fake({ set_habit_check: { data: saved, error: null } });

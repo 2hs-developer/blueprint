@@ -19,19 +19,23 @@ import {
   describeScopes,
   exampleProjection,
   foldedSteps,
+  fontSize,
   formatRelativeTime,
   isComplete,
   isValidEmail,
   labelFor,
   profileFromAnswers,
   progressOf,
+  radius,
   reopenStep,
   resolveTheme,
   signupBlocker,
+  spacing,
   startFlow,
   startOnboarding,
   toAppError,
   toCssVariables,
+  touchTarget,
 } from '../src/index.js';
 
 describe('theme tokens', () => {
@@ -69,13 +73,32 @@ describe('theme tokens', () => {
     }
   });
 
-  it('defines one button spec with a 44px touch target', () => {
+  it('defines one button spec and keeps touch targets above 44px', () => {
     expect(button).toMatchObject({
-      minHeight: 44,
+      minHeight: 56,
       paddingHorizontal: 16,
-      radius: 14,
-      fontSize: 13,
+      radius: 16,
+      fontSize: 16,
+      fontWeight: '500',
     });
+    expect(touchTarget).toBeGreaterThanOrEqual(44);
+  });
+
+  it('uses only the spacing and type steps of the confirmed design', () => {
+    expect([...new Set(Object.values(spacing))]).toEqual([8, 16, 24, 32, 40]);
+    expect([...new Set(Object.values(fontSize))].sort((a, b) => a - b)).toEqual([
+      13, 16, 20, 24, 40,
+    ]);
+    expect([...new Set(Object.values(radius))]).toEqual([8, 16, 24, 999]);
+  });
+
+  it('keeps outlines visible (3:1) and preview text readable', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      const c = colors[theme];
+      expect(contrastRatio(c.outline, c.canvas), theme).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(c.outline, c.surface), theme).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(c.text, c.previewTileFilled), theme).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   it('resolves the three theme modes', () => {

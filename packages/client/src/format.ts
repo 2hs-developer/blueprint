@@ -21,3 +21,19 @@ export function describeScopes(scopes: readonly string[]): string {
   if (write) return '쓰기';
   return '읽기 전용';
 }
+
+/** "3월 31일", or "2028년 3월 31일" when it is not this year. */
+export function formatDay(date: string, thisYear: number): string {
+  const [year, month, day] = date.split('-').map(Number);
+  const short = `${month}월 ${day}일`;
+  return year === thisYear ? short : `${year}년 ${short}`;
+}
+
+/** "3월 9일 오전 8:12" in the device's time zone. */
+export function formatMoment(iso: string, thisYear: number): string {
+  const at = new Date(iso);
+  const day = [at.getFullYear(), at.getMonth() + 1, at.getDate()].join('-');
+  const hour = at.getHours();
+  const minute = String(at.getMinutes()).padStart(2, '0');
+  return `${formatDay(day, thisYear)} ${hour < 12 ? '오전' : '오후'} ${hour % 12 || 12}:${minute}`;
+}

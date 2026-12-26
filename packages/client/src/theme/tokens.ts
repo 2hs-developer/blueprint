@@ -1,7 +1,8 @@
 import type { ThemeMode } from '@blueprint/shared-types';
 
 /**
- * Design tokens shared by web and mobile (PRD 2.1, screen-spec UX-04).
+ * Design tokens shared by web and mobile. Values follow the confirmed design
+ * (docs/design/final-v2.html section A, changed by options.html and D-46).
  * Neutral canvas; Blueprint Cobalt only for active state, the primary action
  * and progress bars. Defined here once — apps must not hard-code colors.
  */
@@ -24,6 +25,15 @@ export interface ThemeColors {
   dangerSoft: string;
   success: string;
   overlay: string;
+  /** Empty check circles, sheet handles, position dots (3:1 on the canvas). */
+  outline: string;
+  /** Border of a text field that sits on the canvas. */
+  inputBorder: string;
+  /** Squares of the "what you will get" preview, before and after typing. */
+  previewTile: string;
+  previewTileFilled: string;
+  /** Dots in front of read-only lists. Decorative. */
+  bullet: string;
 }
 
 export type ThemeName = 'light' | 'dark';
@@ -44,6 +54,11 @@ export const colors: Record<ThemeName, ThemeColors> = {
     dangerSoft: '#FDECEA',
     success: '#157F3B',
     overlay: 'rgba(15, 17, 21, 0.45)',
+    outline: '#808999',
+    inputBorder: '#D3D8E1',
+    previewTile: '#E6E9EF',
+    previewTileFilled: '#D9E2FF',
+    bullet: '#A3ABBA',
   },
   dark: {
     canvas: '#0F1115',
@@ -60,27 +75,65 @@ export const colors: Record<ThemeName, ThemeColors> = {
     dangerSoft: '#3A1C1A',
     success: '#4CC38A',
     overlay: 'rgba(0, 0, 0, 0.6)',
+    outline: '#737D8F',
+    inputBorder: '#3A4250',
+    previewTile: '#1F232C',
+    previewTileFilled: '#26325C',
+    bullet: '#5F6878',
   },
 };
 
-export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28 } as const;
-
-export const radius = { sm: 8, md: 14, lg: 20, pill: 999 } as const;
-
-export const fontSize = { caption: 12, body: 15, label: 13, title: 22, hero: 28 } as const;
-
-/** One button spec for every primary and secondary button (UX-04). No exceptions. */
-export const button = {
-  minHeight: 44,
-  paddingHorizontal: 16,
-  radius: 14,
-  fontSize: 13,
-  fontWeight: '800',
-  lineHeight: 1.2,
+/**
+ * Every gap and padding is one of 8, 16, 24, 32, 40. Screen side padding 24,
+ * inside a group 8, between groups 16-24, between large areas 40.
+ */
+export const spacing = {
+  /** @deprecated Same as `sm`; kept until the mobile screens are rebuilt. */
+  xs: 8,
+  sm: 8,
+  md: 16,
+  lg: 24,
+  xl: 32,
+  xxl: 40,
 } as const;
 
-/** Minimum touch target (UX-05). */
-export const touchTarget = 44;
+/** sm: skeletons. md: buttons, inputs, tiles, cards in a list. lg: large cards, sheets. */
+export const radius = { sm: 8, md: 16, lg: 24, pill: 999 } as const;
+
+/**
+ * caption: secondary information. body: everything people read or press.
+ * heading: sheet titles. title: the one sentence of a screen. display: the
+ * number of a small widget.
+ */
+export const fontSize = {
+  caption: 13,
+  body: 16,
+  heading: 20,
+  title: 24,
+  display: 40,
+  /** @deprecated Use `caption`. Kept until the mobile screens are rebuilt. */
+  label: 13,
+  /** @deprecated Use `title`. Kept until the mobile screens are rebuilt. */
+  hero: 24,
+} as const;
+
+/** `bold` is only for 20px and up (taste rule T-9); emphasis below that is colour. */
+export const fontWeight = { regular: '400', medium: '500', bold: '700' } as const;
+
+export const lineHeight = { body: 1.5, heading: 1.4, title: 1.35, display: 1.3 } as const;
+
+/** One button spec for every primary and secondary button. */
+export const button = {
+  minHeight: 56,
+  paddingHorizontal: 16,
+  radius: 16,
+  fontSize: 16,
+  fontWeight: '500',
+  lineHeight: 1.5,
+} as const;
+
+/** Icon buttons and quiet buttons. Never below 44 (UX-05). */
+export const touchTarget = 48;
 
 /** Picks light or dark for a theme mode. `system` follows the device. */
 export function resolveTheme(mode: ThemeMode, systemPrefersDark: boolean): ThemeName {
