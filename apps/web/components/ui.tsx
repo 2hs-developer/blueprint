@@ -370,7 +370,12 @@ export function Sheet({
       }}
       onClose={() => {
         // The browser can still close it by itself (a second Escape).
-        if (wanted.current && !ref.current?.open) onClose();
+        if (!wanted.current || ref.current?.open) return;
+        onClose();
+        // The owner kept it, for example because something could not be saved.
+        window.setTimeout(() => {
+          if (wanted.current && ref.current && !ref.current.open) ref.current.showModal();
+        }, 0);
       }}
       onPointerDown={(event) => {
         pressedOutside.current = event.target === ref.current;

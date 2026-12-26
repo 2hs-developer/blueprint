@@ -15,7 +15,8 @@
 - 보기(View)는 `lib/boards.ts`의 등록부에 등록한다. 지금은 만다라트(`components/mandalart-view.tsx`) 하나다. 새 보기는 계산 규칙(`packages/core`)과 화면 부품을 만들어 등록하면 붙고, 목표 데이터는 옮기지 않는다.
 - 로그인은 Supabase Auth(`@supabase/ssr`의 브라우저 클라이언트, 세션은 쿠키). 사용자가 볼 수 있는 데이터는 DB의 RLS가 정한다.
 - 저장소 루트 `.env`의 `SUPABASE_URL` · `SUPABASE_ANON_KEY`를 읽는다(`next.config.ts`). 서버 전용 키는 웹에 넣지 않는다.
-- Phase 1은 온라인 전용: 연결이 없으면 "인터넷 연결이 필요해요" + `다시 시도`를 보여 주고 입력은 유지한다.
+- 오프라인(#9): 마지막으로 본 계획을 IndexedDB에 사용자별로 둔다(`lib/offline.ts`, 규칙은 `packages/client`의 `offline`). 홈과 보드는 연결 없이 열리고, 완료 · 되돌리기 · 진행률 · 습관 체크는 기기에 담았다가 연결되면 순서대로 보낸다. 나머지 편집은 연결이 필요하다. 로그아웃과 탈퇴 때 모두 지운다.
+- 서비스 워커(`public/sw.js`)는 홈 · 보드의 빈 껍데기와 `/_next/static` 파일만 보관한다. 페이지는 늘 네트워크를 먼저 쓰므로 새 배포가 바로 보인다. 로그인 정보와 계획 데이터는 보관하지 않는다. `next dev`에서는 등록하지 않는다. 끄려면 파일을 지우지 말고, 캐시를 지우고 `registration.unregister()`를 부르는 `sw.js`를 배포한다.
 
 ```powershell
 pnpm --filter @blueprint/web dev

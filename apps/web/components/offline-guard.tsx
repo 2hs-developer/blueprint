@@ -2,11 +2,13 @@
 
 import { COPY } from '@blueprint/client';
 import { useEffect, useRef } from 'react';
+import { goOffline } from '../lib/offline';
 import { useToast } from './ui';
 
 /**
- * Without a connection, opening another page ends on the browser's own error
- * page, outside the app. Links then stay here and say what to do instead.
+ * Without a connection only the home and the boards open, from this device.
+ * Other links would end on the browser's own error page, outside the app: they
+ * stay here and say what to do instead.
  */
 export function OfflineGuard() {
   const { toast, show, visible } = useToast();
@@ -23,7 +25,7 @@ export function OfflineGuard() {
       if (!link?.href || link.origin !== window.location.origin) return;
       event.preventDefault();
       event.stopPropagation();
-      show(COPY.common.offline);
+      if (!goOffline(link.href)) show(COPY.common.offline);
     };
     window.addEventListener('click', onClick, true);
     return () => window.removeEventListener('click', onClick, true);

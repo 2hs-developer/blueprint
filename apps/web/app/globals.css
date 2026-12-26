@@ -372,6 +372,30 @@ button {
   color: var(--bp-accent);
 }
 
+.notice-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+}
+
+.notice-line > p {
+  flex: 1 1 100%;
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+fieldset:disabled .sheet-row,
+fieldset:disabled .chip {
+  color: var(--bp-text-muted);
+  cursor: default;
+}
+
 /* Surfaces ---------------------------------------------------------------- */
 .card {
   display: block;

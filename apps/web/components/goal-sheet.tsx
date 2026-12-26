@@ -18,12 +18,14 @@ import {
   type BoardDetail,
   type GoalHistoryEntry,
   type GoalShown,
-  type HabitWeek,
+  type HomeHabits,
 } from '@blueprint/client';
 import type { HabitDay } from '@blueprint/core';
 import type { Cell, GoalNode, GoalRepeatRule } from '@blueprint/shared-types';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { PlanApis } from '../lib/boards';
+import { memoDrafts } from '../lib/memo-drafts';
+import { isOnline, useOfflineStatus, type GoalChanges } from '../lib/offline';
 import type { Completable } from './completion';
 import {
   ColorView,
@@ -35,6 +37,7 @@ import {
   RepeatView,
   StatusView,
   TitleView,
+  saveMemo,
 } from './goal-views';
 import { RightIcon } from './icons';
 import { ProgressReadOnly, ProgressSlider } from './progress-slider';
@@ -69,6 +72,7 @@ export interface GoalContext {
   cell: Cell;
   detail: BoardDetail;
   apis: PlanApis;
+  changes: GoalChanges;
   /** Goals below this one decide its progress. */
   derived: boolean;
   rule: GoalRepeatRule | null;
@@ -89,9 +93,11 @@ export interface GoalContext {
 interface GoalSheetProps {
   target: SheetTarget | null;
   detail: BoardDetail;
-  week: HabitWeek;
+  week: HomeHabits;
   habitDays: ReadonlyMap<string, HabitDay>;
   apis: PlanApis;
+  /** Saves that also work without a connection; null while there is no board. */
+  changes: GoalChanges | null;
   /** Reloads the board after a saved change. */
   onSaved(): Promise<void>;
   /** Completes or takes back; the page shows the message with undo. */
@@ -146,12 +152,29 @@ function repeatNoticeOf(
   };
 }
 
+/** Settings that need a connection: they can be read, not changed. */
+export function OnlineOnly({ children }: { children: ReactNode }) {
+  const offline = useOfflineStatus()?.online === false;
+  return (
+    <>
+      {offline ? <p className="caption">{COPY.common.offline}</p> : null}
+      <fieldset disabled={offline}>{children}</fieldset>
+    </>
+  );
+}
+
 function EditGoal({
   goal: read,
   cell,
   start,
+  changes,
   ...props
-}: GoalSheetProps & { goal: GoalNode; cell: Cell; start: 'main' | 'more' }) {
+}: GoalSheetProps & {
+  goal: GoalNode;
+  cell: Cell;
+  start: 'main' | 'more';
+  changes: GoalChanges;
+}) {
   const { detail, week, habitDays, apis, onToggle, onClose } = props;
   const { toast, show: say } = useToast();
   const [view, setView] = useState<View>(start);
@@ -171,14 +194,17 @@ function EditGoal({
   const tell = (message: string, action?: ToastAction) =>
     mounted.current ? say(message, action) : goalSaves.tell(message, action);
 
-  async function setProgress(value: number, undo = false) {
+  /** `undoOf`: the value that is taken back. */
+  async function setProgress(value: number, undoOf?: number) {
+    const undo = undoOf !== undefined;
     if (toggled.current && !undo) return;
     const { result, from } = await saveGoalProgress(
       goalSaves,
       read.id,
       { value, loaded: read.progress_pct, undo },
       () =>
-        apis.boards.saveProgress(
+        changes.setProgress(
+          undo ? { ...read, progress_pct: undoOf } : read,
           cell.id,
           value === 0 ? { progress_pct: 0, status: 'todo' } : { progress_pct: value },
           { undo },
@@ -190,7 +216,7 @@ function EditGoal({
     else if (from !== null) {
       tell(value === 100 ? COPY.toast.completed : COPY.toast.progress(value), {
         label: COPY.common.undo,
-        run: () => void setProgress(from, true),
+        run: () => void setProgress(from, value),
         goalId: read.id,
       });
     }
@@ -209,6 +235,7 @@ function EditGoal({
     cell,
     detail,
     apis,
+    changes,
     derived,
     rule,
     repeating: new Set(week.rules.map((item) => item.goal_node_id)),
@@ -236,6 +263,22 @@ function EditGoal({
     },
   };
   const back = () => setView('more');
+
+  /** Closes the sheet or goes back, after saving a memo that was typed. */
+  const leaves = useRef(0);
+  async function leaveMemo(leave: () => void) {
+    const mine = (leaves.current += 1);
+    const memo = memoDrafts.leave(goal.id);
+    if (memo !== null && !(await saveMemo(context, memo))) return;
+    // Pressed again meanwhile: that press has left already.
+    if (mounted.current && mine === leaves.current) leave();
+  }
+  // The page can also take the sheet away, as the browser's back button does.
+  const saveTyped = useRef(() => undefined as void);
+  useEffect(() => {
+    saveTyped.current = () => void leaveMemo(() => undefined);
+  });
+  useEffect(() => () => saveTyped.current(), []);
 
   const row = (target: View, label: string, value?: string) => (
     <li>
@@ -360,37 +403,43 @@ function EditGoal({
   }
 
   const undoEntry = (entry: GoalHistoryEntry) =>
-    context.save(() => apis.today.undoChange(entry.undo!), COPY.toast.undone);
+    context.save(() => changes.undoChange(entry.undo!), COPY.toast.undone);
+
+  const goBack = view === 'due' || (view === 'repeat' && action) ? () => setView('main') : back;
 
   return (
     <Sheet
       open
-      onClose={onClose}
+      onClose={view === 'memo' ? () => void leaveMemo(onClose) : onClose}
       title={VIEW_TITLES[view]}
-      onBack={view === 'due' || (view === 'repeat' && action) ? () => setView('main') : back}
+      onBack={view === 'memo' ? () => void leaveMemo(back) : goBack}
     >
-      {view === 'due' ? (
-        <DueView context={context} onDone={() => setView('main')} />
-      ) : view === 'title' ? (
-        <TitleView context={context} onDone={back} />
-      ) : view === 'memo' ? (
-        <MemoView context={context} onDone={back} />
-      ) : view === 'status' ? (
+      {view === 'status' ? (
         <StatusView context={context} onDone={back} />
-      ) : view === 'period' ? (
-        <PeriodView context={context} onDone={back} />
-      ) : view === 'repeat' ? (
-        <RepeatView context={context} onDone={action ? () => setView('main') : back} />
-      ) : view === 'color' ? (
-        <ColorView context={context} onDone={back} />
       ) : view === 'history' ? (
         <HistoryView context={context} onUndo={undoEntry} />
       ) : (
-        <DeleteView
-          context={context}
-          onCancel={back}
-          onDeleted={() => mounted.current && onClose()}
-        />
+        <OnlineOnly>
+          {view === 'due' ? (
+            <DueView context={context} onDone={() => setView('main')} />
+          ) : view === 'title' ? (
+            <TitleView context={context} onDone={back} />
+          ) : view === 'memo' ? (
+            <MemoView context={context} onDone={back} />
+          ) : view === 'period' ? (
+            <PeriodView context={context} onDone={back} />
+          ) : view === 'repeat' ? (
+            <RepeatView context={context} onDone={action ? () => setView('main') : back} />
+          ) : view === 'color' ? (
+            <ColorView context={context} onDone={back} />
+          ) : (
+            <DeleteView
+              context={context}
+              onCancel={back}
+              onDeleted={() => mounted.current && onClose()}
+            />
+          )}
+        </OnlineOnly>
       )}
       {toast}
     </Sheet>
@@ -422,6 +471,8 @@ function AddGoal({
           event.preventDefault();
           setTouched(true);
           if (problem || busy) return;
+          // What was typed stays.
+          if (!isOnline()) return say(COPY.common.offline);
           setBusy(true);
           apis.boards
             .addGoal(detail.board.id, target, title.trim())
@@ -472,15 +523,22 @@ function AddGoal({
 
 /** S-04: one goal at a time, on a sheet over the home or the board. */
 export function GoalSheet(props: GoalSheetProps) {
-  const { target, detail } = props;
+  const { target, detail, changes } = props;
   if (!target) return null;
   if (target.kind === 'add') {
     return <AddGoal key={`${target.parentCellId}-${target.position}`} {...props} target={target} />;
   }
   const goal = detail.goals.find((item) => item.id === target.goalId);
   const cell = detail.cells.find((item) => item.goal_node_id === target.goalId);
-  if (!goal || !cell) return null;
+  if (!goal || !cell || !changes) return null;
   return (
-    <EditGoal key={goal.id} {...props} goal={goal} cell={cell} start={target.start ?? 'main'} />
+    <EditGoal
+      key={goal.id}
+      {...props}
+      changes={changes}
+      goal={goal}
+      cell={cell}
+      start={target.start ?? 'main'}
+    />
   );
 }

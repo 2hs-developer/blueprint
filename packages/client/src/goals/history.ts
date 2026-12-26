@@ -51,13 +51,20 @@ function habitDate(date: string): string {
   return `${month}월 ${day}일`;
 }
 
+type ProgressStep = Pick<ProgressLog, 'previous_pct' | 'new_pct' | 'is_undo'>;
+
 /**
  * The progress a finished goal had just before it was completed, from its
  * history (newest first). 0 when the history does not say.
  */
-export function progressBeforeDone(logs: readonly ProgressLog[]): number {
+export function progressBeforeDone(logs: readonly ProgressStep[]): number {
+  return findProgressBeforeDone(logs) ?? 0;
+}
+
+/** The same, for a history that may be cut short: null when it does not say. */
+export function findProgressBeforeDone(logs: readonly ProgressStep[]): number | null {
   const completion = logs.find(
     (log) => !log.is_undo && log.new_pct >= 100 && log.previous_pct < 100,
   );
-  return completion?.previous_pct ?? 0;
+  return completion?.previous_pct ?? null;
 }

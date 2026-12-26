@@ -1,5 +1,11 @@
 import { applyProgressInput, clampPct } from '@blueprint/core';
-import { GoalNodeSchema, IdSchema, type GoalNode, type GoalStatus } from '@blueprint/shared-types';
+import {
+  GoalNodeSchema,
+  IdSchema,
+  type GoalNode,
+  type GoalStatus,
+  type ProgressLog,
+} from '@blueprint/shared-types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError, toAppError } from '../account/errors.js';
 import { newChangeId } from '../change-id.js';
@@ -11,6 +17,7 @@ import type {
   ProgressChangeInput,
 } from '../boards/api.js';
 import type { HabitsApi } from '../boards/habits.js';
+import { findProgressBeforeDone, progressBeforeDone } from '../goals/history.js';
 import { startOfLocalDay, type TodayApi } from '../today/api.js';
 import {
   PROGRESS_STEP,
@@ -90,6 +97,8 @@ export interface PlanRead {
   home: HomeModel;
   /** This week's habit rules and checks. */
   habits: HomeHabits;
+  /** Today's changes and each goal's last one before today (see `OpenedHome`). */
+  logs: ProgressLog[];
 }
 
 /**
@@ -162,8 +171,11 @@ export function createOfflineApi(options: OfflineApiOptions) {
   let settled = 0;
   let running: Promise<void> | null = null;
   let runAgain = false;
-  /** Own saves per goal: a screen that has not re-read yet still shows `from`. */
-  const ownSaves = new Map<string, { from: number; to: number }>();
+  /**
+   * Own saves per goal since it was last read, one after the other: a screen
+   * that has not re-read yet still shows one of the values in `from`.
+   */
+  const ownSaves = new Map<string, { from: Set<number>; to: number }>();
   const listeners = new Set<(status: OfflineStatus) => void>();
   let status: OfflineStatus = initialStatus();
 
@@ -252,7 +264,11 @@ export function createOfflineApi(options: OfflineApiOptions) {
       const settledBefore = settled;
       let value: T;
       try {
+        // Without a login the server answers, but as if there were no plans:
+        // that must not take the place of what is saved here.
+        await assertSameUser(at);
         value = await withTimeout(load(), readTimeoutMs);
+        await assertSameUser(at);
       } catch (error) {
         const failure = toAppError(error);
         if (failure.code !== 'offline') throw failure;
@@ -322,31 +338,32 @@ export function createOfflineApi(options: OfflineApiOptions) {
     boardId: string,
     clock: TodayClock,
     limit?: number,
+    /** `saved_only`: the list of boards got no answer either, so do not wait again. */
+    options: { saved_only?: boolean } = {},
   ): Promise<OfflineRead<PlanRead> | null> {
     if (!IdSchema.safeParse(boardId).success) return null;
     const at = current();
     const dayStart = startOfLocalDay(clock);
-    const fresh = await fetchFresh(
-      at,
-      async (): Promise<SavedPlan | null> => {
-        const [detail, todayLogs, lastLogs, week] = await Promise.all([
-          boards.getBoard(boardId),
-          today.listTodayLogs(boardId, dayStart),
-          today.listLastLogs(boardId, dayStart),
-          habits.listWeek(boardId, clock.today),
-        ]);
-        if (!detail) return null;
-        const { rules, checks } = week;
-        return { detail, logs: [...todayLogs, ...lastLogs], rules, checks };
-      },
-      async (plan) => {
-        if (!plan) return at.store.removeCache(planRecord(boardId));
-        if (plan.detail.board.user_id !== at.userId) throw new AppError('session_expired');
-        await at.store.writeCache(planRecord(boardId), plan, now().toISOString());
-        // The screen gets the server's values now, own saves included.
-        for (const goal of plan.detail.goals) ownSaves.delete(goal.id);
-      },
-    );
+    const load = async (): Promise<SavedPlan | null> => {
+      const [detail, todayLogs, lastLogs, week] = await Promise.all([
+        boards.getBoard(boardId),
+        today.listTodayLogs(boardId, dayStart),
+        today.listLastLogs(boardId, dayStart),
+        habits.listWeek(boardId, clock.today),
+      ]);
+      if (!detail) return null;
+      const { rules, checks } = week;
+      return { detail, logs: [...todayLogs, ...lastLogs], rules, checks };
+    };
+    const fresh = options.saved_only
+      ? null
+      : await fetchFresh(at, load, async (plan) => {
+          if (!plan) return at.store.removeCache(planRecord(boardId));
+          if (plan.detail.board.user_id !== at.userId) throw new AppError('session_expired');
+          await at.store.writeCache(planRecord(boardId), plan, now().toISOString());
+          // The screen gets the server's values now, own saves included.
+          for (const goal of plan.detail.goals) ownSaves.delete(goal.id);
+        });
     let plan: SavedPlan;
     let saved_at: string | null = null;
     if (fresh) {
@@ -367,6 +384,7 @@ export function createOfflineApi(options: OfflineApiOptions) {
         detail: shown.detail,
         home: buildHomeModel(shown.detail, shown.logs, clock, limit, week),
         habits: week,
+        logs: shown.logs,
       },
       saved_at,
     };
@@ -486,8 +504,11 @@ export function createOfflineApi(options: OfflineApiOptions) {
   /** Takes a finished change out of the queue and into the saved plan. */
   async function settle(at: Session, change: QueuedChange, outcome: Outcome): Promise<void> {
     const queue = await editQueue(at, async (stored) => {
+      // Before anyone can see that it left the queue.
+      settled += 1;
       if (!stored.changes.some((item) => item.id === change.id)) return null;
       if (outcome.kind === 'saved') {
+        rememberOwn(change);
         // First the plan, then the queue: applying a change twice is harmless.
         const saved = await readSavedPlan(at, change.board_id);
         if (saved) {
@@ -504,11 +525,15 @@ export function createOfflineApi(options: OfflineApiOptions) {
         notices: notice ? [...stored.notices, notice] : stored.notices,
       };
     });
-    settled += 1;
-    if (outcome.kind === 'saved' && change.kind === 'progress') {
-      ownSaves.set(change.goal_id, { from: change.base_pct, to: change.target_pct });
-    }
     update({ ...counts(queue), ...dataChanged() });
+  }
+
+  function rememberOwn(change: QueuedChange): void {
+    if (change.kind !== 'progress') return;
+    const own = ownSaves.get(change.goal_id);
+    // Not from where the last one ended: the screen has read the goal since.
+    const from = own?.to === change.base_pct ? own.from : new Set<number>();
+    ownSaves.set(change.goal_id, { from: from.add(change.base_pct), to: change.target_pct });
   }
 
   /** Sends the queue in order. Returns why it stopped, or null when it is empty. */
@@ -579,7 +604,14 @@ export function createOfflineApi(options: OfflineApiOptions) {
         if (!at || !connected) break;
         let failure: AppError | null;
         try {
-          if ((await readQueue(at)).changes.length === 0) continue;
+          const queue = await readQueue(at);
+          if (queue.changes.length === 0) {
+            // Another tab has sent what this one still counts.
+            if (session === at && status.waiting > 0) {
+              update({ ...counts(queue), sync: 'done', sync_error: null });
+            }
+            continue;
+          }
           update({ sync: 'syncing', sync_error: null });
           failure = await lock('blueprint.offline.sync', () => drain(at));
           if (session === at) update(counts(await readQueue(at)));
@@ -625,17 +657,12 @@ export function createOfflineApi(options: OfflineApiOptions) {
             '아직 저장하지 못한 변경이 너무 많아요. 인터넷에 연결해서 저장한 뒤에 다시 시도해 주세요.',
           );
         }
-        // Own changes that are still waiting are not someone else's.
-        const added =
-          next.kind === 'progress' && earlier?.kind === 'progress'
-            ? { ...next, base_pct: earlier.target_pct }
-            : next;
-        return { ...stored, changes: [...stored.changes, added] };
+        return { ...stored, changes: [...stored.changes, onOwn(next, earlier)] };
       });
       update({ ...counts(queue), ...dataChanged() });
     } catch (error) {
       if (error instanceof AppError && error.code !== 'unknown') throw error;
-      return sendWithoutQueue(at, next, toAppError(error));
+      return sendWithoutQueue(at, onOwn(next), toAppError(error));
     }
     if (withdrawn) return 'saved';
     await sync();
@@ -644,6 +671,13 @@ export function createOfflineApi(options: OfflineApiOptions) {
     if (queue.changes.some((item) => item.id === id)) return 'waiting';
     const notice = queue.notices.find((item) => item.kind !== 'damaged' && item.change.id === id);
     return notice?.kind === 'kept_other' || notice?.kind === 'refused' ? notice.kind : 'saved';
+  }
+
+  /** Own changes, waiting or not read by the screen yet, are not someone else's. */
+  function onOwn(next: QueuedChange, earlier?: QueuedChange): QueuedChange {
+    if (next.kind !== 'progress') return next;
+    if (earlier?.kind === 'progress') return { ...next, base_pct: earlier.target_pct };
+    return next.is_undo ? next : { ...next, base_pct: seenPct(next.goal_id, next.base_pct) };
   }
 
   /** Taking back a change that was never sent: neither needs to be sent. */
@@ -676,6 +710,7 @@ export function createOfflineApi(options: OfflineApiOptions) {
     if (!connected || status.waiting > 0) throw storageError;
     const outcome = await deliver(at, next, async () => true);
     settled += 1;
+    if (outcome.kind === 'saved') rememberOwn(next);
     const notice = noticeOf(next, outcome);
     update({ notices: notice ? [...status.notices, notice] : status.notices, ...dataChanged() });
     return outcome.kind === 'withdrawn' ? 'saved' : outcome.kind;
@@ -684,7 +719,7 @@ export function createOfflineApi(options: OfflineApiOptions) {
   /** What the person saw, corrected for an own save the screen has not read yet. */
   function seenPct(goalId: string, shownPct: number): number {
     const own = ownSaves.get(goalId);
-    return own && own.from === shownPct ? own.to : shownPct;
+    return own?.from.has(shownPct) ? own.to : shownPct;
   }
 
   async function changeProgress(
@@ -699,12 +734,54 @@ export function createOfflineApi(options: OfflineApiOptions) {
       goal_id: goal.goal_id,
       cell_id: goal.cell_id,
       title: goal.title,
-      base_pct: target.undo ? goal.progress_pct : seenPct(goal.goal_id, goal.progress_pct),
+      base_pct: goal.progress_pct,
       target_pct: target.pct,
       target_status: target.status,
       note: target.note ?? null,
       is_undo: target.undo ?? false,
     });
+  }
+
+  /**
+   * The progress a goal had before it was completed: from the whole history on
+   * the server, else from the saved one, which holds only today's changes and
+   * the last one before. Null when that does not say.
+   */
+  async function findBeforeDone(at: Session, boardId: string, goalId: string) {
+    const waiting = (await readQueue(at).catch(() => null))?.changes ?? [];
+    const own = waiting
+      .flatMap((item) =>
+        item.kind === 'progress' && item.goal_id === goalId
+          ? [{ previous_pct: item.base_pct, new_pct: item.target_pct, is_undo: item.is_undo }]
+          : [],
+      )
+      .reverse();
+    const askServer = async (): Promise<number | null> => {
+      try {
+        // Without a login the server answers with an empty history.
+        await assertSameUser(at);
+        const logs = await withTimeout(boards.listLogs(goalId), readTimeoutMs);
+        await assertSameUser(at);
+        return progressBeforeDone([...own, ...logs]);
+      } catch (error) {
+        const { code } = toAppError(error);
+        if (code === 'offline') answered = false;
+        else if (code !== 'session_expired') throw error;
+        update({});
+        return null;
+      }
+    };
+    const asked = connected && answered;
+    if (asked) {
+      const pct = await askServer();
+      if (pct !== null) return pct;
+    }
+    const saved = (await readSavedPlan(at, boardId))?.data.logs
+      .filter((log) => log.goal_node_id === goalId)
+      .sort((a, b) => Date.parse(b.logged_at) - Date.parse(a.logged_at));
+    const pct = findProgressBeforeDone([...own, ...(saved ?? [])]);
+    // The connection may be back without anyone having noticed.
+    return pct === null && connected && !asked ? askServer() : pct;
   }
 
   function setHabitCheck(
@@ -789,6 +866,17 @@ export function createOfflineApi(options: OfflineApiOptions) {
     readPlan,
     sync,
 
+    /**
+     * Counts what waits on this device, other tabs included. Call it before
+     * asking whether to sign out: the status only knows this tab's changes.
+     */
+    async recount(): Promise<number> {
+      const at = current();
+      const queue = await readQueue(at);
+      if (session === at) update(counts(queue));
+      return queue.changes.length;
+    },
+
     /** Marks a pick done; for a habit, checks today's date. */
     async completeGoal(
       boardId: string,
@@ -798,6 +886,31 @@ export function createOfflineApi(options: OfflineApiOptions) {
       return pick.kind === 'habit'
         ? setHabitCheck(boardId, pick, clock.today, true)
         : changeProgress(boardId, pick, { pct: 100, status: 'done' });
+    },
+
+    /**
+     * Takes a completion back: a goal returns to the progress it had before,
+     * a habit loses the check of the date in `clock`. Rejects when nothing on
+     * this device says what that progress was: a guess would lose it.
+     */
+    async uncompleteGoal(
+      boardId: string,
+      pick: Pick<HomePick, 'kind' | 'goal_id' | 'cell_id' | 'title'>,
+      clock: Pick<TodayClock, 'today'>,
+    ): Promise<ChangeResult> {
+      if (pick.kind === 'habit') return setHabitCheck(boardId, pick, clock.today, false);
+      const pct = await findBeforeDone(current(), boardId, pick.goal_id);
+      if (pct === null) {
+        throw new AppError(
+          'offline',
+          '완료하기 전 진행률을 이 기기에서 알 수 없어요. 인터넷에 연결하고 다시 시도해 주세요.',
+        );
+      }
+      return changeProgress(
+        boardId,
+        { ...pick, progress_pct: 100 },
+        { pct, status: statusOf(pct), undo: true },
+      );
     },
 
     /** Adds one step to a goal's progress. Quick taps add up. */
@@ -824,6 +937,8 @@ export function createOfflineApi(options: OfflineApiOptions) {
       goal: Pick<GoalNode, 'id' | 'board_id' | 'title' | 'progress_pct' | 'status'>,
       cellId: string,
       input: ProgressChangeInput,
+      /** `undo`: takes a change back; `goal.progress_pct` is the value that one set. */
+      options: { undo?: boolean } = {},
     ): Promise<ChangeResult> {
       const note = input.note?.trim() || null;
       if (input.progress_pct === undefined && input.status === undefined) {
@@ -834,7 +949,7 @@ export function createOfflineApi(options: OfflineApiOptions) {
       return changeProgress(
         goal.board_id,
         { goal_id: goal.id, cell_id: cellId, title: goal.title, progress_pct: goal.progress_pct },
-        { pct: target.progress_pct, status: target.status, note },
+        { pct: target.progress_pct, status: target.status, note, undo: options.undo },
       );
     },
 

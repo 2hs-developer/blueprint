@@ -2,12 +2,14 @@
 
 import { createLatestLoad } from '@blueprint/client';
 import { useEffect, useRef, useState } from 'react';
+import { READ_AGAIN } from './offline';
 
 /**
  * Reads what a screen shows: at first, whenever `read` changes (another
- * board), when the connection returns, and when the user comes back to the
- * tab, as a new day, another device or an AI may have changed it. Returns the reload, which never
- * changes and always reads what is on screen now.
+ * board), when the connection goes or returns, when waiting changes were
+ * sent, and when the user comes back to the tab, as a new day, another device
+ * or an AI may have changed it. Returns the reload, which never changes and
+ * always reads what is on screen now.
  */
 export function useLatestLoad<T>(
   read: (() => Promise<T>) | null,
@@ -27,12 +29,13 @@ export function useLatestLoad<T>(
     if (!read) return;
     void loader.open(read);
     const onVisible = () => document.visibilityState === 'visible' && void loader.reload();
-    const onOnline = () => void loader.reload();
+    const onChange = () => void loader.reload();
+    const events = ['online', 'offline', READ_AGAIN];
     document.addEventListener('visibilitychange', onVisible);
-    window.addEventListener('online', onOnline);
+    for (const event of events) window.addEventListener(event, onChange);
     return () => {
       document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('online', onOnline);
+      for (const event of events) window.removeEventListener(event, onChange);
       loader.close();
     };
   }, [loader, read]);

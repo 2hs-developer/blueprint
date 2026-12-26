@@ -50,38 +50,38 @@ export interface NoticeText {
   switch_label: string | null;
 }
 
+/** One short sentence; the button next to it offers the other choice. */
 export function describeNotice(notice: SyncNotice): NoticeText {
   switch (notice.kind) {
     case 'replaced_other':
       return {
-        message: `'${notice.change.title}' 목표를 다른 곳에서도 ${notice.other_pct}%로 바꿨어요. 더 나중에 바꾼 ${notice.change.target_pct}%로 저장했어요.`,
+        message: `'${notice.change.title}' 목표는 더 나중에 바꾼 ${notice.change.target_pct}%로 저장했어요.`,
         switch_label: `${notice.other_pct}%로 바꾸기`,
       };
     case 'kept_other':
       return {
-        message: `'${notice.change.title}' 목표를 다른 곳에서 ${notice.other_pct}%로 바꿔서 그대로 뒀어요. 이 기기에서 바꾼 ${notice.change.target_pct}%는 저장하지 않았어요.`,
+        message: `'${notice.change.title}' 목표는 다른 곳에서 바꾼 ${notice.other_pct}%로 뒀어요.`,
         switch_label: `${notice.change.target_pct}%로 바꾸기`,
       };
     case 'refused': {
       const { title } = notice.change;
       if (notice.reason === 'goal_gone') {
         return {
-          message: `'${title}' 목표를 찾을 수 없어서 바꾼 내용을 저장하지 못했어요. 이미 지워졌을 수 있어요.`,
+          message: `'${title}' 목표를 찾을 수 없어서 저장하지 못했어요.`,
           switch_label: null,
         };
       }
       return {
         message:
           notice.reason === 'goal_changed'
-            ? `'${title}' 목표의 설정이 달라져서 바꾼 내용을 저장하지 못했어요. 목표를 확인해 주세요.`
-            : `'${title}' 목표에서 바꾼 내용을 여러 번 보냈지만 저장하지 못했어요.`,
+            ? `'${title}' 목표의 설정이 달라져서 저장하지 못했어요.`
+            : `'${title}' 목표에서 바꾼 것을 저장하지 못했어요.`,
         switch_label: '다시 보내기',
       };
     }
     case 'damaged':
       return {
-        message:
-          '이 기기에 담아 둔 변경 일부를 읽지 못해서 저장하지 못했어요. 최근에 바꾼 목표를 확인해 주세요.',
+        message: '이 기기에 담아 둔 변경 일부를 읽지 못해서 저장하지 못했어요.',
         switch_label: null,
       };
   }

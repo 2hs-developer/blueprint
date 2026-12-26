@@ -6,9 +6,10 @@ import {
   toggleGoal,
   type Completable,
   type SavesPage,
-  type TodayApi,
 } from '@blueprint/client';
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
+
+import type { GoalChanges } from '../lib/offline';
 
 export type { Completable };
 
@@ -18,7 +19,7 @@ export type { Completable };
  * local date the screen was read for.
  */
 export function useCompletion(
-  today: TodayApi | null,
+  changes: GoalChanges | null,
   reload: SavesPage['reload'],
   show: SavesPage['show'],
   screenDay: string | undefined,
@@ -33,11 +34,11 @@ export function useCompletion(
 
   const toggle = useCallback(
     (item: Completable, done: boolean) => {
-      if (!today) return;
+      if (!changes) return;
       const now = deviceClock().today;
-      toggleGoal(goalSaves, today, item, done, { today: now, screen: screenDay ?? now });
+      toggleGoal(goalSaves, changes, item, done, { today: now, screen: screenDay ?? now });
     },
-    [today, screenDay],
+    [changes, screenDay],
   );
 
   return { pending, shown, toggle };

@@ -3,6 +3,7 @@
 import { COPY, TITLE_LIMITS, titleProblem, toAppError, type BoardsApi } from '@blueprint/client';
 import type { Board } from '@blueprint/shared-types';
 import { useEffect, useRef, useState } from 'react';
+import { OnlineOnly } from './goal-sheet';
 import { RightIcon } from './icons';
 import { Button, ConfirmDialog, ErrorBanner, Sheet, TitleField } from './ui';
 
@@ -162,47 +163,51 @@ export function BoardMenu({
   return (
     <Sheet open onClose={close} title={board.title}>
       {error ? <ErrorBanner message={error} /> : null}
-      <ul className="sheet-content is-tight">
-        <li>
-          <button type="button" className="sheet-row" onClick={() => go('rename')}>
-            <span>{COPY.boardMenu.rename}</span>
-            <span className="value">
-              <RightIcon small />
-            </span>
-          </button>
-        </li>
-        <li>
-          <button type="button" className="sheet-row" onClick={() => go('duplicate')}>
-            <span>{COPY.boardMenu.duplicate}</span>
-            <span className="value">
-              <RightIcon small />
-            </span>
-          </button>
-        </li>
-        <li>
-          <button
-            type="button"
-            className="sheet-row"
-            disabled={busy}
-            onClick={() =>
-              void run(
-                () => api.updateBoard(board.id, { is_archived: !board.is_archived }),
-                () =>
-                  onChanged(
-                    board.is_archived ? COPY.boardMenu.restoredToast : COPY.boardMenu.archivedToast,
-                  ),
-              )
-            }
-          >
-            {board.is_archived ? COPY.boardMenu.restore : COPY.boardMenu.archive}
-          </button>
-        </li>
-        <li>
-          <button type="button" className="sheet-row is-danger" onClick={() => go('delete')}>
-            {COPY.boardMenu.remove}
-          </button>
-        </li>
-      </ul>
+      <OnlineOnly>
+        <ul className="sheet-content is-tight">
+          <li>
+            <button type="button" className="sheet-row" onClick={() => go('rename')}>
+              <span>{COPY.boardMenu.rename}</span>
+              <span className="value">
+                <RightIcon small />
+              </span>
+            </button>
+          </li>
+          <li>
+            <button type="button" className="sheet-row" onClick={() => go('duplicate')}>
+              <span>{COPY.boardMenu.duplicate}</span>
+              <span className="value">
+                <RightIcon small />
+              </span>
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              className="sheet-row"
+              disabled={busy}
+              onClick={() =>
+                void run(
+                  () => api.updateBoard(board.id, { is_archived: !board.is_archived }),
+                  () =>
+                    onChanged(
+                      board.is_archived
+                        ? COPY.boardMenu.restoredToast
+                        : COPY.boardMenu.archivedToast,
+                    ),
+                )
+              }
+            >
+              {board.is_archived ? COPY.boardMenu.restore : COPY.boardMenu.archive}
+            </button>
+          </li>
+          <li>
+            <button type="button" className="sheet-row is-danger" onClick={() => go('delete')}>
+              {COPY.boardMenu.remove}
+            </button>
+          </li>
+        </ul>
+      </OnlineOnly>
     </Sheet>
   );
 }

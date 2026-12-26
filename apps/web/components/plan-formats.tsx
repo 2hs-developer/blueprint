@@ -12,6 +12,7 @@ import {
 import { addBoardView, setDefaultView } from '@blueprint/core';
 import type { BoardView, PlanFormat } from '@blueprint/shared-types';
 import { useEffect, useRef, useState, type ComponentType } from 'react';
+import { isOnline, useOfflineStatus } from '../lib/offline';
 import { CheckIcon, DownIcon, ListIcon, MindmapIcon, NineIcon } from './icons';
 import { Sheet } from './ui';
 
@@ -115,7 +116,9 @@ export function withDefaultView(views: readonly BoardView[], view: BoardView): B
 /**
  * The format a board is shown in. A choice is on screen at once and saved
  * behind it, one at a time and in order. When the newest choice cannot be
- * saved, the last saved format comes back with a message. Answers for a board
+ * saved, the last saved format comes back with a message. Without a connection
+ * the choice only changes what is on screen, and is saved when it returns.
+ * Answers for a board
  * that is no longer on screen change nothing here.
  */
 export function useBoardFormat(
@@ -130,10 +133,14 @@ export function useBoardFormat(
   const newest = useRef(0);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
 
+  /** Chosen without a connection. */
+  const unsaved = useRef<PlanFormat | null>(null);
+
   // Another board, or none: what was chosen before has nothing to say here.
   useEffect(
     () => () => {
       newest.current += 1;
+      unsaved.current = null;
       setChosen(null);
     },
     [boardId],
@@ -144,6 +151,8 @@ export function useBoardFormat(
     newest.current += 1;
     const mine = newest.current;
     setChosen({ boardId, format });
+    unsaved.current = isOnline() ? null : format;
+    if (unsaved.current) return;
     const save = queue.current.then(() => api.switchFormat(boardId, format));
     queue.current = save.catch(() => undefined);
     save.then(
@@ -160,6 +169,12 @@ export function useBoardFormat(
       },
     );
   }
+
+  const online = useOfflineStatus()?.online ?? true;
+  useEffect(() => {
+    if (online && unsaved.current) choose(unsaved.current);
+    // Only when the connection returns.
+  }, [online]);
 
   const saved: PlanFormat = detail ? planFormatOf(detail) : 'mandalart';
   return { format: chosen?.boardId === boardId ? chosen!.format : saved, choose };
