@@ -1,4 +1,5 @@
 import {
+  CellSchema,
   DEFAULT_REMINDER_SETTINGS,
   WidgetSnapshotSchema,
   type Board,
@@ -143,21 +144,15 @@ function pair(
     updated_by: 'user',
     ...extra,
   };
-  const {
-    user_id: _user,
-    parent_goal_id: _parent,
-    period: _period,
-    created_at: _at,
-    ...rest
-  } = goal;
   return {
     goal,
-    cell: {
-      ...rest,
+    // The schema drops the columns a cell does not have.
+    cell: CellSchema.parse({
+      ...goal,
       id: uuid(n + 500),
       goal_node_id: goal.id,
       parent_cell_id: parent === null ? null : uuid(parent + 500),
-    },
+    }),
   };
 }
 
