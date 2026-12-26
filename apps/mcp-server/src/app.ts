@@ -2,7 +2,12 @@ import { MCP_TOOL_NAMES } from '@blueprint/shared-types';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { z } from 'zod';
-import { createBearerAuthenticator, type AuthContext, type Authenticator } from './auth.js';
+import {
+  createBearerAuthenticator,
+  RateLimitError,
+  type AuthContext,
+  type Authenticator,
+} from './auth.js';
 import type { Rpc } from './rpc.js';
 import { findTool, runTool, TOOLS, type ToolContext } from './tools.js';
 
@@ -27,7 +32,28 @@ function statusFor(code: string): number {
   if (code === 'insufficient_scope') return 403;
   if (code.endsWith('_not_found')) return 404;
   if (code === 'internal_error' || code === 'database_error') return 500;
+  if (HOURLY_LIMITS.has(code)) return 429;
   return 400;
+}
+
+/** Limits that free up with time, unlike "50 boards". */
+const HOURLY_LIMITS = new Set(['too_many_progress_updates', 'too_many_cell_updates']);
+
+/** Seconds until an hourly limit is worth trying again. */
+function retryAfter(code: string, now: string): number {
+  // Cells are counted per clock hour, progress over the last 60 minutes.
+  if (code !== 'too_many_cell_updates') return 3600;
+  return 3600 - (Math.floor(Date.parse(now) / 1000) % 3600);
+}
+
+/** How many calls an MCP body carries: a batch is a JSON array. */
+function countCalls(body: string): number {
+  try {
+    const parsed: unknown = JSON.parse(body);
+    return Array.isArray(parsed) ? Math.max(1, parsed.length) : 1;
+  } catch {
+    return 1; // The transport answers malformed JSON.
+  }
 }
 
 /**
@@ -43,7 +69,8 @@ function statusFor(code: string): number {
  * REST run the same tool definitions (src/tools.ts): same validation, same
  * logic, same errors.
  *
- * Stateless: every request is bound to the caller's own user id.
+ * Stateless: every request is bound to the caller's own user id. Limits are
+ * counted in the database (20261226000900), so they hold across instances.
  */
 export function createApp(options: AppOptions): (request: Request) => Promise<Response> {
   const authenticate = options.authenticate ?? createBearerAuthenticator(options.rpc);
@@ -62,10 +89,24 @@ export function createApp(options: AppOptions): (request: Request) => Promise<Re
       { 'www-authenticate': 'Bearer realm="blueprint"' },
     );
 
-  async function signIn(request: Request): Promise<AuthContext | Response> {
+  async function signIn(request: Request, calls = 1): Promise<AuthContext | Response> {
     try {
-      return (await authenticate(request)) ?? unauthorized();
-    } catch {
+      return (await authenticate(request, calls)) ?? unauthorized();
+    } catch (error) {
+      if (error instanceof RateLimitError) {
+        const wait =
+          error.retryAfter > 90 ? `${Math.ceil(error.retryAfter / 60)}분` : `${error.retryAfter}초`;
+        return json(
+          429,
+          {
+            error: {
+              code: 'too_many_requests',
+              message: `요청이 너무 많아요. ${wait} 뒤에 다시 시도해 주세요.`,
+            },
+          },
+          { 'retry-after': String(error.retryAfter) },
+        );
+      }
       return json(503, { error: { code: 'auth_unavailable', message: 'Try again shortly.' } });
     }
   }
@@ -78,7 +119,8 @@ export function createApp(options: AppOptions): (request: Request) => Promise<Re
         { allow: 'POST' },
       );
     }
-    const auth = await signIn(request);
+    const body = await request.text();
+    const auth = await signIn(request, countCalls(body));
     if (auth instanceof Response) return auth;
     const context: ToolContext = { rpc: options.rpc, auth, now, log };
 
@@ -113,7 +155,9 @@ export function createApp(options: AppOptions): (request: Request) => Promise<Re
       enableJsonResponse: true,
     });
     await server.connect(transport);
-    return transport.handleRequest(request);
+    return transport.handleRequest(
+      new Request(request.url, { method: 'POST', headers: request.headers, body }),
+    );
   }
 
   async function handleRest(request: Request, pathname: string): Promise<Response> {
@@ -158,9 +202,12 @@ export function createApp(options: AppOptions): (request: Request) => Promise<Re
     }
     const outcome = await runTool(tool, body, { rpc: options.rpc, auth, now, log }, 'rest');
     if (outcome.ok) return json(200, outcome.data);
-    return json(statusFor(outcome.code), {
-      error: { code: outcome.code, message: outcome.message },
-    });
+    const status = statusFor(outcome.code);
+    return json(
+      status,
+      { error: { code: outcome.code, message: outcome.message } },
+      status === 429 ? { 'retry-after': String(retryAfter(outcome.code, now())) } : {},
+    );
   }
 
   return async (request) => {
