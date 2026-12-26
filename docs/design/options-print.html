@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blueprint 비교 시안 — 종이에 뽑기</title>
+<style>
+/* ---------- Page chrome (same as options-views.html) ---------- */
+*{box-sizing:border-box}
+:root{--z:1;--gap:40px}
+body{margin:0;background:#E9ECF1;color:#14161A;font:400 16px/1.6 "Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;word-break:keep-all}
+.doc{width:max-content;max-width:100%;margin:0 auto;padding:48px 24px 96px}
+.doc > h1{font-size:32px;line-height:1.3;margin:0 0 16px}
+.lead{margin:0;color:#4F5665;max-width:760px}
+.doc section{margin-top:96px}
+.doc h2{font-size:24px;line-height:1.35;margin:0 0 8px}
+.doc section > .lead{margin-bottom:32px}
+/* One column per option, one row per step. Only the phones shrink; the page text never does. */
+.cols{display:grid;grid-template-columns:repeat(3,calc(391px*var(--z)));grid-template-rows:repeat(4,auto);gap:24px var(--gap);margin-top:64px}
+.opt{display:grid;grid-row:span 4;grid-template-rows:subgrid}
+.opt-h{padding:0 8px}
+.opt-h h2{font-size:20px;line-height:1.4;margin:0}
+.opt-h h2 span{color:#1F48DB;margin-right:8px}
+.opt-h p{margin:8px 0 0;color:#4F5665;text-wrap:balance}
+figure{margin:0;display:flex;flex-direction:column;justify-content:flex-end}
+figcaption{font-size:14px;color:#4F5665;margin:0 0 8px 8px;text-wrap:balance}
+.box{background:#fff;border-radius:24px;padding:16px 32px;max-width:1253px}
+.box > div{display:grid;grid-template-columns:160px 1fr;gap:24px;padding:16px 0}
+.box > div + div{border-top:1px solid #E3E6EB}
+.box b{font-weight:400;color:#2B59FF}
+.box p{margin:0;max-width:760px}.box p + p{margin-top:8px}
+@media (max-width:1349px){:root{--z:.9;--gap:24px}}
+@media (max-width:1169px){:root{--z:.8}}
+@media (max-width:1049px){:root{--z:.7}}
+@media (max-width:934px){:root{--z:.62}}
+@media (max-width:839px){:root{--z:.46}}
+@media (max-width:640px){:root{--z:.82}.cols{grid-template-columns:auto;grid-template-rows:none;justify-content:center;gap:64px}.opt{grid-row:auto;grid-template-rows:none;gap:24px}.box{padding:8px 24px}.box > div{grid-template-columns:1fr;gap:8px}}
+
+
+.cols{grid-template-rows:repeat(3,auto)}.opt{grid-row:span 3}
+.nb{white-space:nowrap}.lead,.box p{text-wrap:pretty}
+
+/* ---------- Product UI: tokens and parts copied from options-views.html ---------- */
+.phone{--canvas:#F6F7F9;--surface:#FFFFFF;--surface-alt:#EEF0F4;--border:#E3E6EB;--text:#14161A;--muted:#5B6270;--accent:#2B59FF;--on-accent:#FFFFFF;--accent-soft:#E9EEFF;--accent-text:#1F48DB;--outline:#808999;--overlay:rgba(15,17,21,.45);--bezel:#14161A;zoom:var(--z);width:375px;height:812px;position:relative;overflow:hidden;border-radius:40px;margin:8px;background:var(--canvas);color:var(--text);box-shadow:0 0 0 8px var(--bezel);font-size:16px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
+.phone *{margin:0;padding:0}
+:where(.phone) button,:where(.phone) textarea{font:inherit;color:inherit;background:none;border:0;cursor:pointer;word-break:inherit;overflow-wrap:inherit}
+.phone :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.phone ul{list-style:none}
+.phone h1{font-size:24px;line-height:1.35;font-weight:700;text-wrap:balance}
+.phone h2,.phone h3{font-size:20px;line-height:1.4;font-weight:700}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column}
+.sb{height:48px;flex:none;display:flex;align-items:center}
+.phone .sb{padding:0 32px}
+.homebar{position:absolute;left:50%;bottom:8px;width:136px;height:4px;border-radius:2px;background:var(--text);opacity:.8;z-index:9;transform:translateX(-50%)}
+.i{width:24px;height:24px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.i.sm{width:16px;height:16px}
+.grow{flex:1}
+.nav{height:56px;flex:none;display:flex;align-items:center;justify-content:space-between}
+.phone .nav{padding:0 24px}
+.icon-btn{width:48px;height:48px;display:flex;align-items:center;flex:none}
+.icon-btn.end{justify-content:flex-end}
+.logo{width:32px;height:32px;border-radius:8px;background:#fff;display:block}
+.hero{flex:none}
+.phone .hero{padding:24px 24px 16px}
+.phone .hero p{margin-top:8px;color:var(--muted);text-wrap:balance}
+.cap{font-size:13px;color:var(--muted)}
+.bottom{flex:none}
+.phone .bottom{padding:16px 24px 40px}
+.btn{min-height:56px;width:100%;border-radius:16px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:500;background:var(--accent);color:var(--on-accent)}
+.btn.off{background:#E3E6EB;color:var(--muted);cursor:default}
+.ta{flex:none;display:block;width:327px;height:80px;border-radius:16px;background:var(--surface);border:1px solid #D3D8E1!important;resize:none}
+.phone .ta{margin:8px 24px 16px;padding:16px;cursor:text}
+.ta::placeholder{color:var(--muted);opacity:1}
+.chips{flex:none;display:flex;gap:8px}
+.phone .chips{padding:0 24px}
+.chip{min-height:48px;border-radius:999px;background:var(--surface-alt)}
+.phone .chip{padding:8px 16px}
+.view{flex:none;touch-action:pan-y}
+.phone .view{margin:0 24px}
+.phone .chips + .view{margin-top:24px}
+/* B: small pictures of each format */
+.pick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;flex:none}
+.phone .pick{margin:0 24px}
+.pick button{height:72px;border-radius:16px;background:var(--surface);color:var(--muted);font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+.pick button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-text);box-shadow:inset 0 0 0 2px var(--accent)}
+
+/* ---------- Paper: real units (mm, pt), black and grey only ---------- */
+.paper{background:#fff;color:#000;position:relative;display:flex;flex-direction:column;word-break:keep-all;overflow-wrap:anywhere;line-height:1.3;text-align:left;font-weight:400}
+.paper *,.frag *{margin:0;padding:0;box-sizing:border-box}
+.pa{width:297mm;height:210mm;padding:9mm}
+.pb{width:210mm;height:297mm;padding:13mm 15mm 12mm}
+.pc{width:210mm;height:297mm;padding:12mm}
+.ph{display:flex;align-items:center;gap:6mm;flex:none}
+.ph > div:first-child{flex:1}
+.ph .tt{font-size:20pt;font-weight:700;line-height:1.3}
+.ph .sub{font-size:9pt;margin-top:1mm;color:#333}
+.qr{display:flex;align-items:center;gap:3mm;font-size:8pt;text-align:right;flex:none;color:#333}
+.qr svg{width:18mm;height:18mm;display:block}
+.noqr .qr{display:none}
+/* A */
+.g81{flex:1;min-height:0;display:grid;grid-template-columns:repeat(9,1fr);grid-template-rows:repeat(9,minmax(min-content,1fr));margin-top:3mm;border:.5mm solid #000}
+.g81 > div,.g9 > div{display:flex;align-items:center;justify-content:center;text-align:center;font-size:var(--fs,9pt);padding:.8mm 1mm!important;border:0 solid #8A8A8A;border-width:0 .2mm .2mm 0}
+.g81 .r{border-right:.5mm solid #000}.g81 .b{border-bottom:.5mm solid #000}
+.g81 .last{border-right:0}.g81 .low{border-bottom:0}
+.name{background:#EDEDED;font-size:11pt!important}
+.g81 .core{font-size:11pt;box-shadow:inset 0 0 0 .5mm #000}
+.g9{display:grid;grid-template-columns:repeat(3,31mm);grid-template-rows:repeat(3,19mm);border:.5mm solid #000;box-sizing:content-box;width:93mm}
+.g9 > :nth-child(3n){border-right:0}.g9 > :nth-child(n+7){border-bottom:0}
+/* B */
+.two{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:0 10mm;margin-top:6mm!important;align-content:space-between}
+.ar .h{display:flex;align-items:baseline;gap:2mm;border-bottom:.3mm solid #000;padding-bottom:1mm;margin-bottom:1mm}
+.ar .h b{font-size:13pt;font-weight:700}.ar .h span{font-size:9pt;color:#333}
+.li{display:flex;align-items:center;gap:3mm;min-height:6mm;font-size:11pt}
+.bx{width:4mm;height:4mm;border:.3mm solid #000;border-radius:.6mm;flex:none;display:block}
+.bx svg{width:100%;height:100%;display:block}
+/* C */
+.pc .two{gap:0 6mm}
+.mo{display:grid;grid-template-columns:1fr repeat(12,3.8mm);align-items:center;min-height:6mm;font-size:9pt}
+.mo + .mo{border-top:.15mm solid #BDBDBD}
+.mo.hd{border-bottom:.3mm solid #000;min-height:7mm}
+.mo.hd b{font-size:13pt;font-weight:700}
+.mo.hd i{font-style:normal;font-size:7pt;text-align:center}
+.mo s{display:block;width:3.4mm;height:3.8mm;border:.2mm solid #555;justify-self:center;text-decoration:none}
+.mo > span{padding-right:1mm}
+.ok{display:inline-block;width:3mm;height:3mm;vertical-align:-.4mm;margin-right:.8mm!important}
+/* ---------- Page: thumbnails share one scale ---------- */
+.sheetbtn{display:block;margin:0 auto;padding:0;border:0;background:none;cursor:zoom-in;font:inherit;color:inherit}
+.sheetbtn .paper{zoom:calc(var(--z)*.342);box-shadow:0 2px 24px rgba(20,22,26,.16)}
+figure.top{justify-content:center}
+.frag{background:#fff;padding:16px;border-radius:16px;width:391px;height:264px;zoom:var(--z);display:flex;align-items:center;justify-content:center;color:#000;line-height:1.3;word-break:keep-all;overflow-wrap:anywhere}
+.frag .ar{width:85mm}
+.side{display:grid;grid-template-columns:auto minmax(0,1fr);gap:48px;align-items:center;margin-top:32px}
+.side .box{padding:8px 32px}.side .box > div{grid-template-columns:120px 1fr}
+.side .box.num > div{grid-template-columns:16px 1fr}
+.side .phone{--z:1;zoom:.86}
+.side .frag{--z:1;zoom:.9}
+/* ---------- The small screen ---------- */
+.pv{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
+.pv .paper{box-shadow:0 2px 24px rgba(20,22,26,.12)}
+.pick button{padding:0 4px!important}
+.qrrow{min-height:56px;display:flex;align-items:center;justify-content:space-between;text-align:left;flex:none}
+.phone .qrrow{margin:16px 24px 0}
+.tg{width:48px;height:28px;border-radius:14px;background:var(--outline);position:relative;flex:none}
+.tg::after{content:"";position:absolute;left:4px;top:4px;width:20px;height:20px;border-radius:50%;background:#fff}
+[aria-checked=true] .tg{background:var(--accent)}[aria-checked=true] .tg::after{left:24px}
+dialog{border:0;border-radius:24px;padding:0 24px 24px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);background:#E9ECF1;color:#14161A}
+dialog::backdrop{background:rgba(15,17,21,.6)}
+.dbar{position:sticky;top:0;z-index:1;background:#E9ECF1;display:flex;align-items:center;justify-content:space-between;gap:24px;padding:12px 0}
+.dbar button{font:inherit;min-height:48px;border:0;background:none;color:#1F48DB;cursor:pointer;padding:0 8px}
+#printroot{display:none}
+@media (max-width:760px){.side{grid-template-columns:1fr;justify-items:center}}
+@media print{body.printing{background:#fff}body.printing > *:not(#printroot){display:none!important}body.printing #printroot{display:block}#printroot .paper{break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+</style>
+<body>
+<div class="doc">
+  <h1>계획을 종이에 어떤 모양으로 뽑을까요?</h1>
+  <p class="lead">세 안 모두 A4 한 장에 할 일 64개가 전부 들어가요. 종이를 누르면 크게 볼 수 있고, 실제로 뽑아 볼 수도 있어요.</p>
+  <div class="cols" id="app" style="margin-top:48px"></div>
+
+  <section>
+    <h2>아주 긴 제목이 있을 때</h2>
+    <p class="lead">B와 C는 줄을 바꾸면 돼요. 칸 크기가 정해진 A는 아래 순서로 맞춰요.</p>
+    <div class="side">
+      <div><div class="frag" id="long"></div></div>
+      <div class="box num">
+        <div><b>1</b><p>글자를 9pt에서 7pt까지 줄여요. 7pt보다 작게는 줄이지 않아요.</p></div>
+        <div><b>2</b><p>그래도 넘치면 그 줄의 높이를 늘려요. 짧은 제목만 있는 줄이 자리를 내줘요.</p></div>
+        <div><b>3</b><p>긴 제목이 너무 많아 한 장에 안 들어가면 B처럼 목록으로 뽑자고 권해요. 글자는 자르지 않아요.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>고르고 저장하는 화면</h2>
+    <p class="lead">어떤 안을 골라도 이 화면 하나면 돼요. 모양 이름을 눌러 바꿔 볼 수 있어요.</p>
+    <div class="side">
+      <div class="phone" id="scr"></div>
+      <div class="box">
+        <div><b>미리보기</b><p>내 계획이 들어간 종이를 먼저 보여 줘요<span class="nb">(T-5)</span>. 글자는 작게 보여요. 읽는 용도가 아니라 모양을 고르는 용도예요.</p></div>
+        <div><b>모양</b><p>초안에서 표를 고르던 방식과 같아요. 한 가지만 만들기로 하면 이 줄은 빠져요.</p></div>
+        <div><b>QR</b><p>처음에는 켜 두어요. 찍은 사람은 로그인 없이 계획을 볼 수만 있어요. 남에게 보이기 싫으면 끄면 돼요.</p></div>
+        <div><b>저장</b><p>누르면 PDF가 휴대폰이나 컴퓨터에 저장돼요. 프린터로 보내는 것은 휴대폰의 기본 기능을 써요.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>추천: B 영역별 목록</h2>
+    <p class="lead">취향 기준(taste.md)의 순서대로 따져 봤어요.</p>
+    <div class="box">
+      <div><b>B를 고른 이유</b><div><p>글자가 11pt로 가장 크고 여백도 가장 넉넉해요<span class="nb">(T-7)</span>. 제목이 길어져도 줄만 바꾸면 돼서 자를 일이 없어요<span class="nb">(T-6)</span>.</p><p>네모에 바로 체크할 수 있어서 확인과 실행에 도움이 돼요<span class="nb">(I-15)</span>. 체크하는 네모와 읽는 글자가 뚜렷이 나뉘어요<span class="nb">(T-4)</span>.</p></div></div>
+      <div><b>A가 밀린 이유</b><div><p>한 장에 81칸이 들어가서 가장 빽빽해요<span class="nb">(T-7)</span>. 긴 제목이 있으면 글자를 줄여야 해요.</p></div></div>
+      <div><b>C가 밀린 이유</b><div><p>달마다 칠하는 네모가 768개라 종이가 복잡해 보여요<span class="nb">(T-7)</span>. 네모 폭이 3.4mm라 굵은 펜으로는 칠하기 어려워요.</p><p>한 번이면 끝나는 일에는 열두 칸이 필요 없어요.</p></div></div>
+      <div><b>근거가 약한 곳</b><div><p>벽에 붙였을 때 가장 눈에 띄고 만다라트다운 것은 A예요. 장식으로 붙이려는 분께는 A가 나을 수 있어요.</p><p>계획표를 여러 개 주는 것이 목적이라면<span class="nb">(I-24)</span> 나중에는 A와 B를 함께 두는 것이 맞아요. B를 먼저 만들고 A를 더하는 순서를 권해요.</p><p>취향 기준은 모두 화면을 보고 하신 말씀이라, 종이에도 맞는지는 뽑아 봐야 알 수 있어요.</p></div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>만들려면 필요한 것</h2>
+    <div class="box" style="margin-top:32px">
+      <div><b>세 안 모두</b><div><p>서버: 계획을 PDF로 만드는 기능과 파일을 잠시 보관할 자리가 필요해요. 만들기 기록을 적을 표는 이미 있어요.</p><p>QR: 로그인 없이 보는 보기 전용 화면과, 그 주소를 만들고 끊는 기능이 먼저 있어야 해요. 주소를 저장할 표는 있지만 화면은 아직 없어요. 이 시안의 QR은 예시라 찍어도 열리지 않아요.</p><p>글꼴: PDF 안에 글꼴을 넣어야 어느 프린터에서나 같은 모양으로 나와요.</p></div></div>
+      <div><b>A</b><p>글자 크기를 9pt에서 7pt 사이로 맞추고 줄 높이를 늘리는 계산이 필요해요. 셋 중 확인할 것이 가장 많아요.</p></div>
+      <div><b>B</b><p>가장 간단해요. 할 일이 길어져 한 장을 넘으면 다음 장으로 이어져요.</p></div>
+      <div><b>C</b><p>달마다 칠하는 칸은 종이에만 있어요. 앱에는 달별 기록을 넣는 곳이 없어서 옮겨 적을 수 없어요.</p></div>
+      <div><b>알아 둘 점</b><p>종이에 손으로 체크한 것은 앱에 저절로 옮겨지지 않아요. 세 안 모두 앱에서 따로 체크해야 해요.</p></div>
+      <div><b>먼저 할 일</b><p>고르시기 전에 종이를 한 장씩 뽑아 보시면 좋아요. 종이를 누르면 뽑는 버튼이 나와요.</p></div>
+    </div>
+  </section>
+</div>
+<dialog id="dlg" aria-label="종이 크게 보기"><div class="dbar"><button type="button" id="dprint">이 종이 뽑아 보기</button><button type="button" id="dclose">닫기</button></div><div id="dbody"></div></dialog>
+<div id="printroot"></div>
+<script>
+/* The example draft of options-views.html: core goal, 8 areas, 8 actions each, progress in % */
+const CORE = '건강하게 이직하는 2027';
+const AREAS = [
+  ['운동', ['주 3회 30분 달리기', '계단으로 출근하기', '주말 아침 등산 가기', '자기 전 스트레칭하기', '10km 대회 완주하기', '근력 운동 주 2회', '점심 뒤 10분 걷기', '운동 기록 남기기'], [60, 100, 30, 40, 0, 50, 100, 20]],
+  ['식사', ['아침 꼭 챙겨 먹기', '물 하루 1.5L 마시기', '야식 주 1회로 줄이기', '점심 샐러드 주 2회', '커피 하루 1잔만', '도시락 주 2회 싸기', '배달 월 4회 이하로', '채소 매끼 먹기'], [50, 40, 20, 100, 60, 0, 30, 20]],
+  ['수면', ['밤 12시 전에 자기', '아침 7시에 일어나기', '자기 전 휴대폰 끄기', '낮잠 20분만 자기', '오후 커피 끊기', '침실 조명 바꾸기', '주말도 제때 일어나기', '잠든 시간 적어 두기'], [40, 50, 10, 0, 60, 100, 20, 0]],
+  ['건강 관리', ['건강검진 예약하기', '치과 검진 두 번 받기', '영양제 챙겨 먹기', '거북목 교정 운동', '독감 예방 접종하기', '체지방률 재어 보기', '안경 도수 맞추기', '상비약 채워 두기'], [100, 50, 70, 20, 0, 30, 0, 10]],
+  ['이력서', ['경력 한 줄로 정리', '성과를 숫자로 쓰기', '이력서 새로 쓰기', '자기소개서 쓰기', '동료에게 검토받기', '영문 이력서 만들기', '회사별로 고쳐 쓰기', '두 달마다 고치기'], [100, 60, 50, 20, 0, 0, 10, 40]],
+  ['경력 정리', ['대표 작업 3개 고르기', '작업 과정 글로 쓰기', '소개 사이트 만들기', '작업 사진 정리하기', '배운 점 적어 두기', '추천서 2통 부탁하기', '자격증 1개 따기', '업무 발표 한 번 하기'], [100, 40, 30, 60, 50, 0, 0, 0]],
+  ['면접', ['자주 묻는 질문 정리', '1분 자기소개 외우기', '모의 면접 5번 하기', '답변 녹음해 듣기', '회사별 질문 준비', '면접 옷 준비하기', '역질문 5개 만들기', '면접 기록 남기기'], [40, 60, 20, 0, 0, 100, 0, 0]],
+  ['회사 찾기', ['가고 싶은 10곳 적기', '채용 알림 켜 두기', '현직자 3명 만나기', '연봉 기준 정하기', '매주 공고 살펴보기', '다섯 곳에 지원하기', '회사 후기 읽기', '이직 시기 정하기'], [100, 50, 0, 50, 40, 0, 30, 20]],
+];
+const SLOTS = [0, 1, 2, 3, -1, 4, 5, 6, 7];
+const avg = a => a.reduce((s, x) => s + x, 0) / a.length;
+const PCT = AREAS.map(a => Math.floor(avg(a[2]) + .5)), TOTAL = Math.floor(avg(AREAS.map(a => avg(a[2]))) + .5);
+const DONE = AREAS.reduce((s, a) => s + a[2].filter(p => p === 100).length, 0);
+
+
+const QR = '<svg viewBox="0 0 37 37" shape-rendering="crispEdges" role="img" aria-label="보드를 여는 QR"><path d="M2 2h7v1h-7zM12 2h1v1h-1zM14 2h4v1h-4zM19 2h1v1h-1zM22 2h1v1h-1zM25 2h1v1h-1zM28 2h7v1h-7zM2 3h1v1h-1zM8 3h1v1h-1zM10 3h1v1h-1zM12 3h1v1h-1zM15 3h4v1h-4zM20 3h1v1h-1zM23 3h1v1h-1zM28 3h1v1h-1zM34 3h1v1h-1zM2 4h1v1h-1zM4 4h3v1h-3zM8 4h1v1h-1zM14 4h2v1h-2zM17 4h1v1h-1zM22 4h2v1h-2zM25 4h2v1h-2zM28 4h1v1h-1zM30 4h3v1h-3zM34 4h1v1h-1zM2 5h1v1h-1zM4 5h3v1h-3zM8 5h1v1h-1zM10 5h3v1h-3zM14 5h1v1h-1zM16 5h2v1h-2zM19 5h3v1h-3zM24 5h1v1h-1zM28 5h1v1h-1zM30 5h3v1h-3zM34 5h1v1h-1zM2 6h1v1h-1zM4 6h3v1h-3zM8 6h1v1h-1zM11 6h1v1h-1zM17 6h4v1h-4zM22 6h2v1h-2zM25 6h1v1h-1zM28 6h1v1h-1zM30 6h3v1h-3zM34 6h1v1h-1zM2 7h1v1h-1zM8 7h1v1h-1zM10 7h2v1h-2zM13 7h2v1h-2zM23 7h1v1h-1zM28 7h1v1h-1zM34 7h1v1h-1zM2 8h7v1h-7zM10 8h1v1h-1zM12 8h1v1h-1zM14 8h1v1h-1zM16 8h1v1h-1zM18 8h1v1h-1zM20 8h1v1h-1zM22 8h1v1h-1zM24 8h1v1h-1zM26 8h1v1h-1zM28 8h7v1h-7zM11 9h3v1h-3zM16 9h1v1h-1zM18 9h1v1h-1zM21 9h5v1h-5zM2 10h5v1h-5zM8 10h4v1h-4zM13 10h1v1h-1zM19 10h1v1h-1zM21 10h1v1h-1zM24 10h4v1h-4zM29 10h1v1h-1zM31 10h1v1h-1zM33 10h1v1h-1zM4 11h4v1h-4zM12 11h1v1h-1zM14 11h4v1h-4zM19 11h2v1h-2zM22 11h5v1h-5zM28 11h1v1h-1zM32 11h3v1h-3zM2 12h1v1h-1zM8 12h1v1h-1zM12 12h1v1h-1zM15 12h3v1h-3zM19 12h2v1h-2zM22 12h1v1h-1zM27 12h2v1h-2zM31 12h1v1h-1zM33 12h1v1h-1zM3 13h3v1h-3zM9 13h2v1h-2zM14 13h2v1h-2zM17 13h1v1h-1zM21 13h3v1h-3zM28 13h3v1h-3zM32 13h1v1h-1zM3 14h1v1h-1zM6 14h3v1h-3zM11 14h2v1h-2zM14 14h1v1h-1zM16 14h1v1h-1zM18 14h4v1h-4zM24 14h1v1h-1zM26 14h2v1h-2zM29 14h3v1h-3zM3 15h1v1h-1zM11 15h1v1h-1zM18 15h1v1h-1zM22 15h2v1h-2zM25 15h1v1h-1zM27 15h2v1h-2zM33 15h2v1h-2zM7 16h3v1h-3zM13 16h2v1h-2zM17 16h1v1h-1zM19 16h1v1h-1zM22 16h3v1h-3zM26 16h2v1h-2zM29 16h2v1h-2zM33 16h1v1h-1zM2 17h6v1h-6zM9 17h3v1h-3zM13 17h1v1h-1zM16 17h3v1h-3zM22 17h3v1h-3zM29 17h1v1h-1zM32 17h1v1h-1zM2 18h3v1h-3zM6 18h1v1h-1zM8 18h2v1h-2zM13 18h1v1h-1zM21 18h1v1h-1zM25 18h2v1h-2zM30 18h1v1h-1zM33 18h1v1h-1zM3 19h3v1h-3zM7 19h1v1h-1zM9 19h4v1h-4zM14 19h5v1h-5zM21 19h1v1h-1zM25 19h1v1h-1zM28 19h1v1h-1zM31 19h1v1h-1zM33 19h2v1h-2zM2 20h1v1h-1zM4 20h2v1h-2zM7 20h4v1h-4zM15 20h4v1h-4zM20 20h1v1h-1zM22 20h1v1h-1zM24 20h1v1h-1zM26 20h4v1h-4zM31 20h1v1h-1zM33 20h1v1h-1zM2 21h1v1h-1zM9 21h1v1h-1zM12 21h1v1h-1zM14 21h2v1h-2zM18 21h1v1h-1zM22 21h3v1h-3zM26 21h1v1h-1zM28 21h2v1h-2zM32 21h1v1h-1zM2 22h3v1h-3zM8 22h1v1h-1zM10 22h3v1h-3zM14 22h1v1h-1zM16 22h4v1h-4zM23 22h2v1h-2zM27 22h1v1h-1zM30 22h1v1h-1zM33 22h1v1h-1zM2 23h1v1h-1zM4 23h1v1h-1zM6 23h2v1h-2zM10 23h2v1h-2zM18 23h3v1h-3zM22 23h2v1h-2zM25 23h1v1h-1zM28 23h1v1h-1zM31 23h1v1h-1zM33 23h2v1h-2zM2 24h1v1h-1zM4 24h1v1h-1zM6 24h1v1h-1zM8 24h2v1h-2zM12 24h3v1h-3zM17 24h2v1h-2zM23 24h2v1h-2zM27 24h1v1h-1zM31 24h1v1h-1zM33 24h1v1h-1zM2 25h1v1h-1zM4 25h1v1h-1zM6 25h2v1h-2zM9 25h1v1h-1zM12 25h2v1h-2zM16 25h2v1h-2zM22 25h3v1h-3zM27 25h1v1h-1zM31 25h2v1h-2zM2 26h1v1h-1zM4 26h3v1h-3zM8 26h1v1h-1zM10 26h1v1h-1zM13 26h1v1h-1zM18 26h4v1h-4zM23 26h8v1h-8zM34 26h1v1h-1zM10 27h1v1h-1zM12 27h1v1h-1zM14 27h3v1h-3zM22 27h1v1h-1zM24 27h1v1h-1zM26 27h1v1h-1zM30 27h1v1h-1zM32 27h1v1h-1zM34 27h1v1h-1zM2 28h7v1h-7zM10 28h3v1h-3zM15 28h3v1h-3zM19 28h2v1h-2zM23 28h1v1h-1zM25 28h2v1h-2zM28 28h1v1h-1zM30 28h1v1h-1zM33 28h1v1h-1zM2 29h1v1h-1zM8 29h1v1h-1zM12 29h1v1h-1zM14 29h2v1h-2zM20 29h1v1h-1zM23 29h1v1h-1zM25 29h2v1h-2zM30 29h4v1h-4zM2 30h1v1h-1zM4 30h3v1h-3zM8 30h1v1h-1zM10 30h1v1h-1zM12 30h1v1h-1zM14 30h1v1h-1zM16 30h3v1h-3zM22 30h3v1h-3zM26 30h5v1h-5zM34 30h1v1h-1zM2 31h1v1h-1zM4 31h3v1h-3zM8 31h1v1h-1zM10 31h1v1h-1zM17 31h3v1h-3zM22 31h2v1h-2zM25 31h3v1h-3zM29 31h3v1h-3zM33 31h2v1h-2zM2 32h1v1h-1zM4 32h3v1h-3zM8 32h1v1h-1zM10 32h1v1h-1zM12 32h3v1h-3zM17 32h1v1h-1zM19 32h2v1h-2zM22 32h2v1h-2zM26 32h3v1h-3zM32 32h1v1h-1zM2 33h1v1h-1zM8 33h1v1h-1zM10 33h4v1h-4zM16 33h3v1h-3zM20 33h1v1h-1zM22 33h3v1h-3zM28 33h1v1h-1zM31 33h2v1h-2zM2 34h7v1h-7zM10 34h4v1h-4zM17 34h3v1h-3zM21 34h1v1h-1zM23 34h4v1h-4zM31 34h1v1h-1zM33 34h1v1h-1z"/></svg>';
+const OK = '<svg class="ok" viewBox="0 0 12 12" role="img" aria-label="끝낸 일"><path d="M1.5 6.5l3 3 6-7" fill="none" stroke="#000" stroke-width="1.8"/></svg>';
+const head = sub => `<div class="ph"><div><div class="tt">${CORE}</div><div class="sub">전체 ${TOTAL}% · 2026년 12월 26일 기준${sub}</div></div><div class="qr"><span>찍으면<br>보드가 열려요</span>${QR}</div></div>`;
+const done = (a, j) => AREAS[a][2][j] === 100;
+const act = (a, j) => `${done(a, j) ? OK : ''}${AREAS[a][1][j]}`;
+function gridA() {
+  let h = '';
+  for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {
+    const block = SLOTS[Math.floor(r / 3) * 3 + Math.floor(c / 3)], cell = SLOTS[(r % 3) * 3 + c % 3];
+    const cls = [c === 8 ? 'last' : c % 3 === 2 ? 'r' : '', r === 8 ? 'low' : r % 3 === 2 ? 'b' : ''];
+    let t; if (block < 0) { t = cell < 0 ? CORE : AREAS[cell][0]; cls.push(cell < 0 ? 'core' : 'name'); } else if (cell < 0) { t = AREAS[block][0]; cls.push('name'); } else t = act(block, cell);
+    h += `<div class="${cls.join(' ')}"><span>${t}</span></div>`;
+  }
+  return `<div class="g81">${h}</div>`;
+}
+const legend = ` · ${OK}끝낸 일`;
+const areaB = a => `<div class="ar"><div class="h"><b>${AREAS[a][0]}</b><span>${PCT[a]}%</span></div>${AREAS[a][1].map((t, j) => `<div class="li"><span class="bx">${done(a, j) ? OK.replace('class="ok" ', '') : ''}</span><span>${t}</span></div>`).join('')}</div>`;
+const areaC = a => `<div class="ar"><div class="mo hd"><b>${AREAS[a][0]}</b>${Array.from({ length: 12 }, (_, i) => `<i>${i + 1}</i>`).join('')}</div>${AREAS[a][1].map((t, j) => `<div class="mo"><span>${act(a, j)}</span>${'<s></s>'.repeat(12)}</div>`).join('')}</div>`;
+const N8 = [0, 1, 2, 3, 4, 5, 6, 7];
+const PAPER = {
+  A: () => `<div class="paper pa">${head(legend)}${gridA()}</div>`,
+  B: () => `<div class="paper pb">${head('')}<div class="two">${N8.map(areaB).join('')}</div></div>`,
+  C: () => `<div class="paper pc">${head(`${legend} · 숫자는 달이에요. 한 달에 한 칸씩 칠해요`)}<div class="two">${N8.map(areaC).join('')}</div></div>`,
+};
+const block9 = (a, sub) => `<div class="g9">${SLOTS.map(k => k < 0 ? `<div class="name"><span>${AREAS[a][0]}</span></div>` : `<div><span>${sub && k in sub ? sub[k] : act(a, k)}</span></div>`).join('')}</div>`;
+const OPT = [
+  ['A', '9칸 표 한 장', '계획 전체를 표 모양 그대로 봐요. 벽에 붙이면 만다라트처럼 보여요.', '할 일 9pt, 영역 이름 11pt', () => block9(0)],
+  ['B', '영역별 목록', '영역마다 할 일을 줄로 읽고, 끝낸 일은 네모에 체크해요.', '할 일 11pt, 영역 이름 13pt', () => areaB(0)],
+  ['C', '달마다 칠하는 표', '벽에 붙여 두고 열두 달 동안 한 칸씩 손으로 칠해요.', '할 일 9pt, 영역 이름 13pt, 달 숫자 7pt', () => areaC(0)]];
+document.getElementById('app').innerHTML = OPT.map(o => `<article class="opt"><div class="opt-h"><h2><span>${o[0]}</span>${o[1]}</h2><p>${o[2]}</p></div><figure class="top"><button type="button" class="sheetbtn" data-big="${o[0]}" aria-label="${o[1]} 크게 보기">${PAPER[o[0]]()}</button></figure><figure><figcaption>글자 크기: ${o[3]}</figcaption><div class="frag">${o[4]()}</div></figure></article>`).join('');
+document.getElementById('long').innerHTML = block9(7, { 0: '가고 싶은 회사 열 곳을 적고 회사마다 나와 잘 맞는 점과 걱정되는 점을 세 줄씩 정리하기', 5: '관심 있는 회사에 다니는 사람 세 명을 만나 일하는 방식과 분위기를 물어보고 바로 적어 두기' });
+document.querySelector('#long .g9').style.setProperty('--fs', '7pt');
+
+/* ---------- The small screen ---------- */
+const ic = d => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const I = { left: ic('<path d="M15 5l-7 7 7 7"/>'), A: ic([3, 10, 17].map(y => [3, 10, 17].map(x => `<rect x="${x}" y="${y}" width="4" height="4" rx="1" fill="currentColor" stroke="none"/>`).join('')).join('')), B: ic('<path d="M4 6h.01M4 12h.01M4 18h.01M9 6h11M9 12h11M9 18h11"/>'), C: ic('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>') };
+const st = { f: 'B', qr: true }, NAME = { A: '9칸 표', B: '영역별 목록', C: '달마다 칠하기' };
+const scr = document.getElementById('scr');
+function draw() {
+  scr.innerHTML = `<div class="screen"><div class="sb" aria-hidden="true">9:41</div><header class="nav"><button type="button" class="icon-btn" aria-label="뒤로">${I.left}</button></header><div class="hero"><h1>어떤 모양으로 뽑을까요?</h1><p>A4 한 장에 모두 들어가요.</p></div><div class="pv ${st.qr ? '' : 'noqr'}" role="img" aria-label="${NAME[st.f]} 미리보기">${PAPER[st.f]()}</div><button type="button" class="qrrow" role="switch" aria-checked="${st.qr}" data-qr><span>QR 넣기<br><span class="cap">찍으면 누구나 볼 수 있어요</span></span><span class="tg"></span></button><div class="pick" style="margin-top:16px">${Object.keys(NAME).map(k => `<button type="button" data-f="${k}" aria-pressed="${k === st.f}">${I[k]}<span>${NAME[k]}</span></button>`).join('')}</div><div class="bottom"><button type="button" class="btn">PDF 저장하기</button></div></div><span class="homebar" aria-hidden="true"></span>`;
+  scr.querySelector('.paper').style.zoom = st.f === 'A' ? .291 : .262;
+}
+draw();
+scr.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; let q; if (b.dataset.f) { st.f = b.dataset.f; q = `[data-f="${st.f}"]`; } else if ('qr' in b.dataset) { st.qr = !st.qr; q = '[data-qr]'; } else return; draw(); scr.querySelector(q).focus({ preventScroll: true }); });
+
+/* ---------- Enlarge and really print ---------- */
+const dlg = document.getElementById('dlg'); let big = 'A';
+document.getElementById('app').addEventListener('click', e => { const b = e.target.closest('[data-big]'); if (!b) return; big = b.dataset.big; const body = document.getElementById('dbody'); body.innerHTML = PAPER[big](); body.firstChild.style.zoom = Math.min(1, (innerWidth - 112) / (big === 'A' ? 1123 : 794)); dlg.showModal(); dlg.scrollTop = 0; });
+document.getElementById('dclose').onclick = () => dlg.close();
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+function preparePrint(k) { document.getElementById('printroot').innerHTML = `<style>@page{size:A4 ${k === 'A' ? 'landscape' : 'portrait'};margin:0}</style>${PAPER[k]()}`; document.body.classList.add('printing'); }
+document.getElementById('dprint').onclick = () => { dlg.close(); preparePrint(big); print(); };
+addEventListener('afterprint', () => document.body.classList.remove('printing'));
+</script>
+</body>
+</html>

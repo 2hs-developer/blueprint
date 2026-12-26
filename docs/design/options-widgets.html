@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blueprint 비교 시안 — 휴대폰 위젯</title>
+<style>
+/* ---------- Page chrome (same as options-views.html) ---------- */
+*{box-sizing:border-box}
+:root{--z:1;--gap:40px}
+body{margin:0;background:#E9ECF1;color:#14161A;font:400 16px/1.6 "Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;word-break:keep-all}
+.doc{width:max-content;max-width:100%;margin:0 auto;padding:48px 24px 96px}
+.doc > h1{font-size:32px;line-height:1.3;margin:0 0 16px}
+.lead{margin:0;color:#4F5665;max-width:760px}
+.doc section{margin-top:96px}
+.doc h2{font-size:24px;line-height:1.35;margin:0 0 8px}
+.doc section > .lead{margin-bottom:32px}
+/* One column per option, one row per step. Only the phones shrink; the page text never does. */
+.cols{display:grid;grid-template-columns:repeat(3,calc(391px*var(--z)));grid-template-rows:repeat(4,auto);gap:24px var(--gap);margin-top:64px}
+.opt{display:grid;grid-row:span 4;grid-template-rows:subgrid}
+.opt-h{padding:0 8px}
+.opt-h h2{font-size:20px;line-height:1.4;margin:0}
+.opt-h h2 span{color:#1F48DB;margin-right:8px}
+.opt-h p{margin:8px 0 0;color:#4F5665;text-wrap:balance}
+figure{margin:0;display:flex;flex-direction:column;justify-content:flex-end}
+figcaption{font-size:14px;color:#4F5665;margin:0 0 8px 8px;text-wrap:balance}
+.box{background:#fff;border-radius:24px;padding:16px 32px;max-width:1253px}
+.box > div{display:grid;grid-template-columns:160px 1fr;gap:24px;padding:16px 0}
+.box > div + div{border-top:1px solid #E3E6EB}
+.box b{font-weight:400;color:#2B59FF}
+.box p{margin:0;max-width:760px}.box p + p{margin-top:8px}
+@media (max-width:1349px){:root{--z:.9;--gap:24px}}
+@media (max-width:1169px){:root{--z:.8}}
+@media (max-width:1049px){:root{--z:.7}}
+@media (max-width:934px){:root{--z:.62}}
+@media (max-width:839px){:root{--z:.46}}
+@media (max-width:640px){:root{--z:.82}.cols{grid-template-columns:auto;grid-template-rows:none;justify-content:center;gap:64px}.opt{grid-row:auto;grid-template-rows:none;gap:24px}.box{padding:8px 24px}.box > div{grid-template-columns:1fr;gap:8px}}
+
+
+.cols{grid-template-rows:repeat(3,auto)}.opt{grid-row:span 3}
+.states .opt{grid-template-rows:subgrid}
+.textbtn{font:inherit;color:#1F48DB;background:none;border:0;min-height:48px;padding:0;margin-top:8px;cursor:pointer}
+.nb{white-space:nowrap}.lead,.box p{text-wrap:pretty}
+
+/* ---------- Product UI: tokens and parts copied from options-views.html ---------- */
+.phone{--canvas:#F6F7F9;--surface:#FFFFFF;--surface-alt:#EEF0F4;--border:#E3E6EB;--text:#14161A;--muted:#5B6270;--accent:#2B59FF;--on-accent:#FFFFFF;--accent-soft:#E9EEFF;--accent-text:#1F48DB;--outline:#808999;--overlay:rgba(15,17,21,.45);--bezel:#14161A;zoom:var(--z);width:375px;height:812px;position:relative;overflow:hidden;border-radius:40px;margin:8px;background:var(--canvas);color:var(--text);box-shadow:0 0 0 8px var(--bezel);font-size:16px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
+.phone *{margin:0;padding:0}
+:where(.phone) button,:where(.phone) textarea{font:inherit;color:inherit;background:none;border:0;cursor:pointer;word-break:inherit;overflow-wrap:inherit}
+.phone :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.phone ul{list-style:none}
+.phone h1{font-size:24px;line-height:1.35;font-weight:700;text-wrap:balance}
+.phone h2,.phone h3{font-size:20px;line-height:1.4;font-weight:700}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column}
+.sb{height:48px;flex:none;display:flex;align-items:center}
+.phone .sb{padding:0 32px}
+.homebar{position:absolute;left:50%;bottom:8px;width:136px;height:4px;border-radius:2px;background:var(--text);opacity:.8;z-index:9;transform:translateX(-50%)}
+.i{width:24px;height:24px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.i.sm{width:16px;height:16px}
+.grow{flex:1}
+.nav{height:56px;flex:none;display:flex;align-items:center;justify-content:space-between}
+.phone .nav{padding:0 24px}
+.icon-btn{width:48px;height:48px;display:flex;align-items:center;flex:none}
+.icon-btn.end{justify-content:flex-end}
+.logo{width:32px;height:32px;border-radius:8px;background:#fff;display:block}
+.hero{flex:none}
+.phone .hero{padding:24px 24px 16px}
+.phone .hero p{margin-top:8px;color:var(--muted);text-wrap:balance}
+.cap{font-size:13px;color:var(--muted)}
+.bottom{flex:none}
+.phone .bottom{padding:16px 24px 40px}
+.btn{min-height:56px;width:100%;border-radius:16px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:500;background:var(--accent);color:var(--on-accent)}
+.btn.off{background:#E3E6EB;color:var(--muted);cursor:default}
+.ta{flex:none;display:block;width:327px;height:80px;border-radius:16px;background:var(--surface);border:1px solid #D3D8E1!important;resize:none}
+.phone .ta{margin:8px 24px 16px;padding:16px;cursor:text}
+.ta::placeholder{color:var(--muted);opacity:1}
+.chips{flex:none;display:flex;gap:8px}
+.phone .chips{padding:0 24px}
+.chip{min-height:48px;border-radius:999px;background:var(--surface-alt)}
+.phone .chip{padding:8px 16px}
+.view{flex:none;touch-action:pan-y}
+.phone .view{margin:0 24px}
+.phone .chips + .view{margin-top:24px}
+/* B: small pictures of each format */
+.pick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;flex:none}
+.phone .pick{margin:0 24px}
+.pick button{height:72px;border-radius:16px;background:var(--surface);color:var(--muted);font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+.pick button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-text);box-shadow:inset 0 0 0 2px var(--accent)}
+
+/* ---------- Phone backdrop: neutral, not part of the design ---------- */
+.phone{width:375px;margin:0 8px;box-shadow:none;border-radius:32px}
+.phone.home{height:476px;background:#C6CCD6}
+.phone.lock{height:224px;background:#39404D;color:#fff;display:flex;flex-direction:column;align-items:center}
+.phone .home-in{padding:24px 16px}
+.pair{display:flex;justify-content:space-between}
+.apps{display:grid;grid-template-columns:repeat(2,60px);gap:32px 24px;align-content:center}
+.phone .pair .apps{margin-right:8px}
+.apps i{width:60px;height:60px;border-radius:14px;background:#B4BBC7}
+.apps.wide{grid-template-columns:repeat(4,60px);justify-content:space-between}
+.phone .apps.wide{margin:24px 8px 0}
+.phone .w-m{margin-top:24px}
+.clock{font-size:56px;line-height:1.4;font-weight:300}
+.phone .clock{margin:16px 0 12px}
+/* ---------- Widgets ---------- */
+.w{display:block;border-radius:24px;background:var(--surface);overflow:hidden;color:var(--text);text-align:left}
+.w-s{width:160px;height:160px;flex:none}
+.w-m{width:343px;height:160px}
+.mid{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.phone .mid{padding:16px}
+.mid span{text-wrap:balance}
+.ring{width:24px;height:24px;border-radius:50%;border:2px solid var(--outline);display:flex;align-items:center;justify-content:center;color:transparent}
+.ring .i{width:16px;height:16px;stroke-width:3}
+[aria-pressed=true] .ring{background:var(--accent);border-color:var(--accent);color:#fff}
+/* A: rows are 48px high, the largest target three rows allow */
+.phone .wa{padding:8px}
+/* the small one has no count line, so each row gets 72px and stays apart */
+.w-s .wrow{height:72px}
+.wa.w-m{display:grid;grid-template-columns:96px 1fr}
+.wa .side{display:flex;flex-direction:column;align-items:center;justify-content:center}
+.wa .side b{font-size:24px;line-height:1.35;font-weight:700}
+.wrow{display:flex;height:48px;align-items:center}
+.chk{width:48px;height:48px;display:flex;align-items:center;justify-content:center;flex:none}
+.go{flex:1;min-height:48px;text-align:left;line-height:1.35}
+.wrow.done .go{color:var(--muted)}
+/* B */
+.phone .wb{padding:16px}
+.wb{display:flex;flex-direction:column;align-items:center;text-align:center}
+.wb .goal{flex:1;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:20px;line-height:1.35;font-weight:700;text-wrap:balance}
+.wb .goal .cap{font-weight:400;line-height:1.5}
+.phone .wb.w-s{padding:12px}
+.acts{display:flex;gap:8px;width:100%}
+.acts button{flex:1;min-height:48px;border-radius:16px;background:var(--surface-alt)}
+.acts .main{background:var(--accent);color:#fff}
+/* C */
+.nine{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:8px;height:100%}
+.nine span{border-radius:8px;overflow:hidden;position:relative;background:var(--surface-alt);display:flex;align-items:center;justify-content:center;gap:4px;font-size:13px}
+.nine span > *{position:relative}
+.nine span > i{position:absolute;left:0;bottom:0;background:#BFCDFF}
+.nine .up > i{width:100%}.nine .ac > i{height:100%}
+.nine .c{background:var(--accent-soft);color:var(--accent-text)}
+.phone .wc{padding:16px;width:auto}
+.phone .wc.w-s{width:160px}.phone .wc.w-m{width:343px}
+/* Lock screen: one colour only */
+.acc{width:176px;min-height:76px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;color:#fff;font-size:15px;line-height:1.45}
+.acc .d{display:flex;gap:8px}.acc .d::before{content:"";width:6px;height:6px;border-radius:50%;background:#fff;margin-top:8px;flex:none}
+.acc.r{flex-direction:row;align-items:center;gap:16px}
+.mini{display:grid;grid-template-columns:repeat(3,16px);gap:4px;flex:none}
+.mini i{height:16px;border-radius:4px;background:rgba(255,255,255,.25);position:relative;overflow:hidden}
+.mini i::after{content:"";position:absolute;left:0;right:0;bottom:0;height:var(--p);background:#fff}
+.link{color:var(--accent-text)}
+.phone .mid > * + *{margin-top:8px}
+</style>
+<body>
+<div class="doc">
+  <h1>휴대폰 위젯에 무엇을 보여 줄까요?</h1>
+  <p class="lead">세 안은 위젯을 주로 어디에 쓰는지가 달라요. 회색 네모는 다른 앱 자리예요. A와 B는 직접 눌러 볼 수 있어요.</p>
+  <button type="button" class="textbtn" id="reset">처음 모습으로 되돌리기</button>
+  <div class="cols" id="app" style="margin-top:24px"></div>
+
+  <section>
+    <h2>추천안 A의 다른 모습</h2>
+    <p class="lead">하나를 끝낸 직후, 오늘 할 것이 없을 때, 로그인하지 않았을 때예요.</p>
+    <div class="cols states" id="states" style="margin-top:0"></div>
+  </section>
+
+  <section>
+    <h2>추천: A 오늘 할 것 체크</h2>
+    <p class="lead">취향 기준(taste.md)의 순서대로 따져 봤어요.</p>
+    <div class="box">
+      <div><b>A를 고른 이유</b><div><p>앱을 열지 않고 확인과 실행을 모두 할 수 있어요. 사장님이 정한 1순위<span class="nb">(I-15)</span>에 가장 잘 맞아요.</p><p>누르는 동그라미와 읽는 글자가 생김새부터 달라요<span class="nb">(T-4)</span>. 전에 그린 위젯의 큰 숫자는 뺐고, 가장 큰 글자가 보드 가운데 칸과 같은 크기예요<span class="nb">(T-1)</span>.</p></div></div>
+      <div><b>B가 밀린 이유</b><div><p>한 번에 하나만 보여서, 오늘 할 것을 다 보려면 여러 번 눌러야 해요<span class="nb">(I-15)</span>. 글자보다 버튼이 먼저 눈에 띄어요<span class="nb">(T-3)</span>.</p></div></div>
+      <div><b>C가 밀린 이유</b><div><p>얼마나 왔는지는 보이지만 오늘 무엇을 할지는 알 수 없어요. 끝냈다고 표시하지도 못해요<span class="nb">(I-15)</span>.</p><p>작은 위젯에는 영역 이름이 들어가지 않아서 어느 칸이 무엇인지 외워야 해요.</p></div></div>
+      <div><b>근거가 약한 곳</b><div><p>여백만 보면 B가 가장 편해요<span class="nb">(T-7)</span>. A는 줄 사이를 넉넉히 두었지만 세 안 중 글자가 많은 편이에요.</p><p>밀어서 조절하는 방식<span class="nb">(T-3)</span>은 위젯에서 쓸 수 없어서 세 안 모두 누르기만 해요.</p><p>위젯은 아직 골라 보신 적이 없어서, 앱 화면에서 고르신 취향을 옮겨 짐작했어요.</p></div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>휴대폰이 정해 둔 한계</h2>
+    <div class="box" style="margin-top:32px">
+      <div><b>할 수 있는 것</b><p>위젯에서는 누르기만 돼요. 글자 쓰기, 끌기, 자유로운 스크롤은 안드로이드와 아이폰 모두 어려워요. 그래서 다 들어가는 줄까지만 보여 주고, 글자는 자르지 않아요.</p></div>
+      <div><b>잠금 화면</b><div><p>아주 작고 한 가지 색으로만 나와요. 아이폰은 잠긴 동안 완료 버튼이 작동하지 않아서, 그림에도 누르는 동그라미를 넣지 않았어요. 누르면 잠금을 풀고 앱이 열려요.</p><p>안드로이드는 잠금 화면 위젯이 되는 기종과 안 되는 기종이 있어요. 잠금 화면은 아이폰부터 만드는 것이 좋아요.</p></div></div>
+      <div><b>크기</b><p>휴대폰마다 위젯 크기가 조금씩 달라요. 더 작은 휴대폰에서는 보이는 줄 수를 줄여요.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>만들려면 필요한 것</h2>
+    <div class="box" style="margin-top:32px">
+      <div><b>세 안 모두</b><div><p>위젯은 안드로이드용과 아이폰용을 따로 만들어야 해요. 앱이 오늘 할 것과 진행률을 휴대폰에 저장해 두면 위젯이 읽어요.</p><p>밝은 화면과 어두운 화면을 모두 만들고, 실제 휴대폰에 설치해서 확인해야 해요. 아이폰은 애플 개발자 계정이 있어야 해요.</p></div></div>
+      <div><b>A</b><div><p>위젯에서 누른 완료를 서버에 저장하는 길이 필요해요. 인터넷이 끊겼을 때는 휴대폰에 두었다가 나중에 보내요. 진행 기록에 위젯에서 했다고 남길 자리는 이미 있어요.</p><p>누른 뒤 몇 초 동안은 다시 눌러 취소할 수 있고, 그다음에 새 할 일이 올라와요. 습관은 오늘 한 번 한 것으로 적어요.</p><p>아이폰은 iOS 17부터 위젯 안에서 완료를 누를 수 있어요. 그보다 오래된 아이폰에서는 눌렀을 때 앱이 열려요.</p></div></div>
+      <div><b>B</b><p>A에 필요한 것이 모두 필요하고, 어떤 할 일까지 넘겨 봤는지 위젯이 기억해야 해요.</p></div>
+      <div><b>C</b><p>셋 중 가장 간단해요. 영역 8개의 진행률만 더 저장하면 되고, 위젯에서 서버로 보내는 것이 없어요.</p></div>
+    </div>
+  </section>
+</div>
+<script>
+/* The example draft of options-views.html: core goal, 8 areas, 8 actions each, progress in % */
+const CORE = '건강하게 이직하는 2027';
+const AREAS = [
+  ['운동', ['주 3회 30분 달리기', '계단으로 출근하기', '주말 아침 등산 가기', '자기 전 스트레칭하기', '10km 대회 완주하기', '근력 운동 주 2회', '점심 뒤 10분 걷기', '운동 기록 남기기'], [60, 100, 30, 40, 0, 50, 100, 20]],
+  ['식사', ['아침 꼭 챙겨 먹기', '물 하루 1.5L 마시기', '야식 주 1회로 줄이기', '점심 샐러드 주 2회', '커피 하루 1잔만', '도시락 주 2회 싸기', '배달 월 4회 이하로', '채소 매끼 먹기'], [50, 40, 20, 100, 60, 0, 30, 20]],
+  ['수면', ['밤 12시 전에 자기', '아침 7시에 일어나기', '자기 전 휴대폰 끄기', '낮잠 20분만 자기', '오후 커피 끊기', '침실 조명 바꾸기', '주말도 제때 일어나기', '잠든 시간 적어 두기'], [40, 50, 10, 0, 60, 100, 20, 0]],
+  ['건강 관리', ['건강검진 예약하기', '치과 검진 두 번 받기', '영양제 챙겨 먹기', '거북목 교정 운동', '독감 예방 접종하기', '체지방률 재어 보기', '안경 도수 맞추기', '상비약 채워 두기'], [100, 50, 70, 20, 0, 30, 0, 10]],
+  ['이력서', ['경력 한 줄로 정리', '성과를 숫자로 쓰기', '이력서 새로 쓰기', '자기소개서 쓰기', '동료에게 검토받기', '영문 이력서 만들기', '회사별로 고쳐 쓰기', '두 달마다 고치기'], [100, 60, 50, 20, 0, 0, 10, 40]],
+  ['경력 정리', ['대표 작업 3개 고르기', '작업 과정 글로 쓰기', '소개 사이트 만들기', '작업 사진 정리하기', '배운 점 적어 두기', '추천서 2통 부탁하기', '자격증 1개 따기', '업무 발표 한 번 하기'], [100, 40, 30, 60, 50, 0, 0, 0]],
+  ['면접', ['자주 묻는 질문 정리', '1분 자기소개 외우기', '모의 면접 5번 하기', '답변 녹음해 듣기', '회사별 질문 준비', '면접 옷 준비하기', '역질문 5개 만들기', '면접 기록 남기기'], [40, 60, 20, 0, 0, 100, 0, 0]],
+  ['회사 찾기', ['가고 싶은 10곳 적기', '채용 알림 켜 두기', '현직자 3명 만나기', '연봉 기준 정하기', '매주 공고 살펴보기', '다섯 곳에 지원하기', '회사 후기 읽기', '이직 시기 정하기'], [100, 50, 0, 50, 40, 0, 30, 20]],
+];
+const SLOTS = [0, 1, 2, 3, -1, 4, 5, 6, 7];
+const avg = a => a.reduce((s, x) => s + x, 0) / a.length;
+const PCT = AREAS.map(a => Math.floor(avg(a[2]) + .5)), TOTAL = Math.floor(avg(AREAS.map(a => avg(a[2]))) + .5);
+const DONE = AREAS.reduce((s, a) => s + a[2].filter(p => p === 100).length, 0);
+
+
+/* Four picks, the most the home screen shows (D-43): [area, action] */
+const PICKS = [[3, 3], [4, 2], [0, 0], [7, 4]];
+const T = p => AREAS[p[0]][1][p[1]], M = p => `${AREAS[p[0]][0]} · ${AREAS[p[0]][2][p[1]]}%`;
+const ic = d => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`, CHECK = ic('<path d="M5 12.5l4.5 4.5L19 7.5"/>');
+const LOGO = `<svg class="logo" viewBox="0 0 32 32" role="img" aria-label="Blueprint"><rect x="4.5" y="12" width="6" height="9" rx="1.6" fill="#14161A"/><rect x="7.5" y="9" width="7" height="15" rx="1.8" fill="#2B59FF"/><path d="M11 5h8.5a6 6 0 0 1 0 12H11z" fill="#14161A"/><path d="M11 15h9.5a6 6 0 0 1 0 12H11z" fill="#2B59FF"/><path d="M15.5 9.5v13M11 16h14" stroke="#2B59FF" stroke-width=".7" opacity=".7"/><path d="M15.5 10.2l1.3 4.5 4.5 1.3-4.5 1.3-1.3 4.5-1.3-4.5L9.7 16l4.5-1.3z" fill="#fff"/></svg>`;
+const MASCOT = `<svg class="mascot" width="48" height="56" viewBox="0 0 120 138" role="img" aria-label="Blueprint 종이 마스코트"><rect x="34" y="12" width="64" height="96" rx="11" fill="#DADFE7"/><ellipse cx="22" cy="88" rx="8" ry="13" fill="#F4F5F8" stroke="#C9CED8" stroke-width="1.5"/><ellipse cx="98" cy="88" rx="8" ry="13" fill="#F4F5F8" stroke="#C9CED8" stroke-width="1.5"/><rect x="38" y="106" width="18" height="24" rx="8" fill="#F4F5F8" stroke="#C9CED8" stroke-width="1.5"/><rect x="64" y="106" width="18" height="24" rx="8" fill="#F4F5F8" stroke="#C9CED8" stroke-width="1.5"/><path d="M90 6l12 9-9 5 2 9-12-9z" fill="#2B59FF"/><path d="M34 18h44l16 16v70a10 10 0 0 1-10 10H34a10 10 0 0 1-10-10V28a10 10 0 0 1 10-10z" fill="#FFFFFF" stroke="#C9CED8" stroke-width="1.5"/><path d="M78 18v10a6 6 0 0 0 6 6h10z" fill="#E6E9EF" stroke="#C9CED8" stroke-width="1.5" stroke-linejoin="round"/><ellipse cx="50" cy="66" rx="3" ry="4" fill="#14161A"/><ellipse cx="68" cy="66" rx="3" ry="4" fill="#14161A"/></svg>`;
+const HOLD = 4000; /* a finished row stays this long so a slip can be undone */
+const fresh = () => ({ done: new Set(), gone: new Set(), at: 0, b: new Set(), just: -1 });
+let S = fresh();
+const row = (i, s) => `<div class="wrow ${s.done.has(i) ? 'done' : ''}"><button type="button" class="chk" data-check="${i}" aria-pressed="${s.done.has(i)}" aria-label="${T(PICKS[i])} 완료"><span class="ring">${CHECK}</span></button><button type="button" class="go" aria-label="${T(PICKS[i])}, 앱에서 열기">${T(PICKS[i])}</button></div>`;
+const DONE_S = `<button type="button" class="w w-s mid">${MASCOT}<span>오늘 할 것을 다 했어요</span></button>`;
+const DONE_M = `<button type="button" class="w w-m mid">${MASCOT}<span>오늘 할 것을 다 했어요</span><span class="cap">내일 아침에 새로 골라 드려요</span></button>`;
+const OUT_S = `<button type="button" class="w w-s mid">${LOGO}<span class="link">로그인하고 내 계획 보기</span></button>`;
+const OUT_M = OUT_S.replace('w-s', 'w-m');
+const homeP = (s, m) => `<div class="home-in"><div class="pair">${s}<div class="apps" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>${m}<div class="apps wide" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>`;
+const lockP = x => `<div class="clock" aria-hidden="true">9:41</div>${x}`;
+const acc = (x, c) => `<button type="button" class="acc ${c || ''}">${x}</button>`;
+function A(s) {
+  const v = PICKS.map((_, i) => i).filter(i => !s.gone.has(i)), n = PICKS.length - s.done.size;
+  if (!v.length) return [homeP(DONE_S, DONE_M), lockP(acc('<span>오늘 할 것을 다 했어요</span>'))];
+  const open = v.filter(i => !s.done.has(i));
+  return [homeP(`<div class="w w-s wa">${v.slice(0, 2).map(i => row(i, s)).join('')}</div>`,
+    `<div class="w w-m wa"><div class="side"><span class="cap">오늘 할 것</span><b>${n}개</b></div><div>${v.slice(0, 3).map(i => row(i, s)).join('')}</div></div>`),
+    lockP(acc(n ? `<span>오늘 할 것 ${n}개</span>${open.slice(0, 2).map(i => `<span class="d">${T(PICKS[i])}</span>`).join('')}` : '<span>오늘 할 것을 다 했어요</span>'))];
+}
+function B(s) {
+  const v = PICKS.map((_, i) => i).filter(i => !s.b.has(i));
+  if (!v.length && s.just < 0) return [homeP(DONE_S, DONE_M), lockP(acc('<span>오늘 할 것을 다 했어요</span>'))];
+  const just = s.just >= 0, i = just ? s.just : v[s.at % v.length], p = PICKS[i];
+  const goal = m => `<button type="button" class="goal" aria-label="${T(p)}, 앱에서 열기"><span>${T(p)}</span>${m ? `<span class="cap">${just ? '끝냈어요' : M(p)}</span>` : ''}</button>`;
+  const undo = '<button type="button" data-undo>되돌리기</button>', ok = '<button type="button" class="main" data-ok>완료</button>';
+  return [homeP(`<div class="w w-s wb">${goal(0)}<div class="acts">${just ? undo : ok}</div></div>`, `<div class="w w-m wb">${goal(1)}<div class="acts">${just ? undo : `<button type="button" data-next>다른 것 보기</button>${ok}`}</div></div>`),
+    lockP(acc(just ? `<span>끝냈어요</span><span>${T(p)}</span>` : `<span>지금 할 것</span><span>${T(p)}</span>`))];
+}
+function C() {
+  const t = k => k < 0 ? TOTAL : PCT[k];
+  return [homeP(`<button type="button" class="w w-s wc" aria-label="전체 ${TOTAL}%, 보드 열기"><span class="nine" style="display:grid">${SLOTS.map(k => k < 0 ? `<span class="c"><em style="font-style:normal">${TOTAL}%</em></span>` : `<span class="up"><i style="height:${t(k)}%"></i></span>`).join('')}</span></button>`,
+    `<button type="button" class="w w-m wc" aria-label="영역 8개 진행률, 보드 열기"><span class="nine" style="display:grid">${SLOTS.map(k => k < 0 ? `<span class="c"><em style="font-style:normal">전체 ${TOTAL}%</em></span>` : `<span class="ac"><i style="width:${t(k)}%"></i><em style="font-style:normal">${AREAS[k][0]} ${t(k)}%</em></span>`).join('')}</span></button>`),
+    lockP(acc(`<span class="mini">${SLOTS.map(k => `<i style="--p:${t(k)}%"></i>`).join('')}</span><span>전체 ${TOTAL}%<br>${DONE}개 끝냄</span>`, 'r'))];
+}
+const OPT = [['A', '오늘 할 것 체크', '앱을 열지 않고 오늘 할 일을 보고, 동그라미를 눌러 바로 끝내요.', A, '동그라미를 누르면 완료, 글자를 누르면 앱이 열려요'],
+  ['B', '한 번에 하나씩', '지금 할 일 하나만 크게 보여 주고, 끝내면 다음 것으로 넘어가요.', B, '완료를 누르거나 다른 할 일로 넘겨요'],
+  ['C', '아홉 칸 진행률', '영역 8개가 얼마나 찼는지 한눈에 보여 줘요. 체크는 앱에서 해요.', C, '칸이 작아서, 어디를 눌러도 보드가 열려요']];
+const col = (h, home, lock, c1, c2) => `<article class="opt"><div class="opt-h">${h}</div><figure><figcaption>${c1}</figcaption><div class="phone home">${home}</div></figure><figure><figcaption>${c2}</figcaption><div class="phone lock">${lock}</div></figure></article>`;
+const app = document.getElementById('app');
+app.innerHTML = OPT.map(o => col(`<h2><span>${o[0]}</span>${o[1]}</h2><p>${o[2]}</p>`, '', '', o[4], '잠금 화면')).join('');
+const draw = k => { const r = OPT[k][3](S), ph = app.children[k].querySelectorAll('.phone'); ph[0].innerHTML = r[0]; ph[1].innerHTML = r[1]; };
+const all = () => OPT.forEach((_, k) => draw(k));
+all();
+const one = fresh(); one.done.add(0);
+const none = fresh(); PICKS.forEach((_, i) => { none.done.add(i); none.gone.add(i); });
+const h3 = (t, p) => `<h2>${t}</h2><p>${p}</p>`;
+document.getElementById('states').innerHTML = [
+  [h3('하나를 끝낸 직후', '체크가 잠깐 남아 있어서 잘못 눌러도 취소할 수 있어요.'), ...A(one)],
+  [h3('오늘 할 것이 없을 때', '다 했다고 알려 주고, 다른 할 일을 더 권하지 않아요.'), ...A(none)],
+  [h3('로그인하지 않았을 때', '누르면 앱의 로그인 화면이 열려요.'), homeP(OUT_S, OUT_M), lockP(acc('<span>로그인하고 내 계획 보기</span>'))],
+].map(a => col(a[0], a[1], a[2], '홈 화면', '잠금 화면')).join('');
+let epoch = 0;
+document.getElementById('reset').onclick = () => { epoch++; S = fresh(); all(); };
+app.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset, my = epoch;
+  if (d.check) { const i = +d.check, s = S; s.done.has(i) ? s.done.delete(i) : s.done.add(i); draw(0);
+    const n = app.children[0].querySelector(`[data-check="${i}"]`); if (n) n.focus({ preventScroll: true });
+    clearTimeout(s['t' + i]); if (s.done.has(i)) s['t' + i] = setTimeout(() => { if (my === epoch) { s.gone.add(i); draw(0); } }, HOLD); }
+  else if ('next' in d) { S.at++; draw(1); }
+  else if ('ok' in d) { const s = S, v = PICKS.map((_, i) => i).filter(i => !s.b.has(i)), i = v[s.at % v.length]; s.just = i; draw(1); s.tb = setTimeout(() => { if (my === epoch) { s.b.add(i); s.just = -1; draw(1); } }, HOLD); }
+  else if ('undo' in d) { clearTimeout(S.tb); S.just = -1; draw(1); }
+});
+</script>
+</body>
+</html>
