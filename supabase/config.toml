@@ -35,3 +35,15 @@ secret = "env(GOOGLE_LOGIN_CLIENT_SECRET)"
 # secret = "env(KAKAO_LOGIN_CLIENT_SECRET)"
 # # Some Kakao accounts have no e-mail address at all.
 # email_optional = true
+
+[auth.email]
+# As on the live project. Without confirmed addresses, somebody could sign up
+# with the address of another person and share their simple login: keep it on.
+enable_confirmations = true
+max_frequency = "1m0s"
+otp_length = 8
+
+[auth.mfa.totp]
+# As on the live project.
+enroll_enabled = true
+verify_enabled = true
