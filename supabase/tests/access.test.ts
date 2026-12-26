@@ -606,7 +606,30 @@ describe('write functions', () => {
         ).rows;
       const original = await shape(board.id);
       expect(original).toHaveLength(73);
-      expect(await shape(copyId)).toEqual(original);
+      // Habits are copied without their checks (20261226000400), so they
+      // start at 0% and the goals above them are recalculated. Everything
+      // else — places, titles and directly entered values — is identical.
+      const habits = (
+        await tx.query<{ title: string }>(
+          `select g.title from public.goal_nodes g
+           where g.board_id = $1
+             and exists (select 1 from public.goal_repeat_rules r where r.goal_node_id = g.id)`,
+          [board.id],
+        )
+      ).rows.map((row) => row.title);
+      expect(habits).toHaveLength(3);
+      type Shape = { level: string; title: string } & Record<string, unknown>;
+      const comparable = (rows: Shape[], habitValue: number | null) =>
+        rows.map((row) =>
+          row.level !== 'action'
+            ? { ...row, status: null, progress_pct: null, goal_pct: null }
+            : habits.includes(row.title) && habitValue !== null
+              ? { ...row, status: 'todo', progress_pct: habitValue, goal_pct: habitValue }
+              : row,
+        );
+      expect(comparable((await shape(copyId)) as Shape[], null)).toEqual(
+        comparable(original as Shape[], 0),
+      );
 
       const counts = await one<{ relations: number; views: number; logs: number; shared: number }>(
         tx,

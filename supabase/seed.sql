@@ -11,6 +11,11 @@
 -- Everything is created through the same write functions the apps use, so the
 -- Goal Graph, the mandalart cells and the calculated progress always agree.
 
+-- The sample checks are dated in the plan's year (January 2027). The guard
+-- that refuses a check for a day that has not come yet is off while the
+-- sample data is written, so a reset works on any date.
+alter table public.habit_checks disable trigger habit_checks_guard;
+
 do $$
 declare
   v_user constant uuid := '00000000-0000-4000-8000-000000000001';
@@ -162,6 +167,8 @@ begin
   );
 end;
 $$;
+
+alter table public.habit_checks enable trigger habit_checks_guard;
 
 -- One recorded AI draft request (issue #8), so access tests cover the table.
 insert into public.ai_draft_requests (user_id)

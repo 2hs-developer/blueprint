@@ -228,7 +228,7 @@ export const TOOLS: readonly ToolDefinition[] = [
     name: 'update_progress',
     title: '진행률 바꾸기',
     description:
-      'Set progress (0-100) and/or status (todo, in_progress, done) of a goal and add an optional note to its history. Only goals without goals under them can be set; a goal that has children is calculated automatically and the call is refused with derived_progress_locked.',
+      'Set progress (0-100) and/or status (todo, in_progress, done) of a goal and add an optional note to its history. Only goals without goals under them can be set; a goal that has children is calculated automatically and the call is refused with derived_progress_locked. A goal that repeats (a habit) is refused with habit_progress_locked: its progress comes from the daily checks the user makes in the app.',
     scope: 'write',
     inputShape: {
       cell_id: IdSchema,
@@ -320,6 +320,7 @@ export function findTool(name: string): ToolDefinition | undefined {
 const LIMIT_MESSAGES: Record<string, string> = {
   too_many_boards: '보드는 50개까지 만들 수 있어요. 안 쓰는 보드를 지우고 다시 시도해 주세요.',
   too_many_reminders: '리마인드가 너무 많이 쌓였어요. 지난 리마인드를 정리하고 다시 시도해 주세요.',
+  too_many_progress_updates: '진행률을 너무 자주 바꿨어요. 한 시간쯤 뒤에 다시 시도해 주세요.',
 };
 
 /** Scope check, validation, execution and logging — shared by MCP and REST. */

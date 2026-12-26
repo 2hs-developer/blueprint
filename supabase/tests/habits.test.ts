@@ -94,6 +94,12 @@ async function expectSameAsCore(tx: Transaction | PGlite, goalId: string) {
 
 beforeAll(async () => {
   db = await createDatabase();
+  // These tests use dates of the 2027 plan. The real clock's upper bound for
+  // a check (not later than today in UTC+14) is tested in integration.test.ts.
+  await db.exec(
+    `create or replace function app.latest_check_date() returns date
+     language sql stable set search_path = '' as $$ select date '2099-12-31' $$`,
+  );
   board = (await rowsOf<Board>(db, 'boards', `title = '2027 나의 청사진'`))[0] as Board;
   cells = await rowsOf<Cell>(db, 'cells', 'board_id = $1', [board.id]);
 });

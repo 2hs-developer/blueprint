@@ -123,6 +123,55 @@ describe('bearer token format', () => {
   });
 });
 
+describe('update_progress refusals an agent can pass on', () => {
+  it('explains a habit, and says in Korean when progress changed too often', async () => {
+    const board = await h.db.query<{ id: string }>(
+      `select app.create_board($1, '습관 보드', 2027, '핵심',
+         '[{"title": "영역", "actions": ["매일 걷기", "책 읽기"]}]'::jsonb, 'user') as id`,
+      [OTHER_USER],
+    );
+    const cells = await h.db.query<{ id: string; goal_node_id: string; title: string }>(
+      `select id, goal_node_id, title from public.cells where board_id = $1 and level = 'action'`,
+      [board.rows[0]!.id],
+    );
+    const walk = cells.rows.find((cell) => cell.title === '매일 걷기')!;
+    const read = cells.rows.find((cell) => cell.title === '책 읽기')!;
+    await h.db.query(
+      `select app.set_goal_repeat($1, $2, '{"kind": "daily"}'::jsonb, date '2026-12-01', 'app')`,
+      [OTHER_USER, walk.goal_node_id],
+    );
+
+    const habit = await post(h.app, 'update_progress', { cell_id: walk.id, status: 'done' }, token);
+    expect(habit.status).toBe(400);
+    const refused = (await habit.json()) as { error: { code: string; message: string } };
+    expect(refused.error.code).toBe('habit_progress_locked');
+    expect(refused.error.message).toContain('repeating habit');
+    expect(refused.error.message).toContain('daily checks the user makes in the app');
+
+    // The tool's inputs are unchanged and an ordinary goal still works.
+    const ok = await post(h.app, 'update_progress', { cell_id: read.id, progress_pct: 10 }, token);
+    expect(ok.status).toBe(200);
+
+    await h.db.query(
+      `insert into public.progress_logs (goal_node_id, previous_pct, new_pct, source)
+       select $1, 0, 10, 'mcp' from generate_series(1, 600)`,
+      [read.goal_node_id],
+    );
+    const limited = await post(
+      h.app,
+      'update_progress',
+      { cell_id: read.id, progress_pct: 20 },
+      token,
+    );
+    expect(limited.status).toBe(400);
+    const body = (await limited.json()) as { error: { code: string; message: string } };
+    expect(body.error.code).toBe('too_many_progress_updates');
+    expect(body.error.message).toContain('너무 자주');
+    // Leave the account as it was for the tests below.
+    await h.db.query(`delete from public.boards where id = $1`, [board.rows[0]!.id]);
+  });
+});
+
 describe('board limit through the tools', () => {
   it('tells the person in Korean when they have 50 boards', async () => {
     await h.db.query(

@@ -81,6 +81,17 @@ async function build(): Promise<{ db: PGlite; others: Snapshot }> {
       select '${OTHER_USER}', v_board, c.id, 'contextual', '남의 알림', now() + interval '1 day'
       from public.cells c where c.board_id = v_board and c.title = '실행 하나';
       insert into public.ai_draft_requests (user_id) values ('${OTHER_USER}');
+      -- A habit with one check (a past date, whatever day the tests run on).
+      perform app.set_goal_repeat(
+        '${OTHER_USER}',
+        (select g.id from public.goal_nodes g where g.board_id = v_board and g.title = '실행 둘'),
+        '{"kind": "daily"}'::jsonb, date '2026-12-01', 'web'
+      );
+      perform app.set_habit_check(
+        '${OTHER_USER}',
+        (select g.id from public.goal_nodes g where g.board_id = v_board and g.title = '실행 둘'),
+        date '2026-12-01', true, 'web'
+      );
     end;
     $$;
   `);
