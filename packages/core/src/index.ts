@@ -5,3 +5,4 @@ export * from './progress/rules.js';
 export * from './progress/logs.js';
 export * from './views/registry.js';
 export * from './progress/focus.js';
+export * from './progress/today.js';

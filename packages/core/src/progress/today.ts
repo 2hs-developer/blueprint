@@ -1,0 +1,411 @@
+/**
+ * "오늘 할 것" — today's picks for the home screen.
+ *
+ * Pure and deterministic: nothing here reads the clock. The caller passes the
+ * user's local date (`today`, YYYY-MM-DD) and UTC offset, so phone and web
+ * compute the same list from the same server data.
+ *
+ * THE RULE
+ *
+ * 0. Start-of-day state. The list is ranked from each goal's state at the
+ *    start of `today`, not its current state, so it does not reshuffle while
+ *    the user works through it. Start-of-day progress is the `previous_pct`
+ *    of the goal's earliest log of today (its current progress when it has no
+ *    log today). "Last touched" is the latest log before today whose progress
+ *    changed (`previous_pct != new_pct`; note-only logs do not count), and
+ *    falls back to the goal's `created_at`. Today's work shows up only as
+ *    `done_today` / `progressed_today` on a pick.
+ *
+ * 1. Candidates. Only `action` goals without children (a goal with children
+ *    is derived and cannot be acted on directly). A goal that was already
+ *    100% at the start of today is excluded. A goal completed today therefore
+ *    stays in the list, marked `done_today`. A goal that was complete and is
+ *    reopened today becomes a candidate again, ranked by its current progress.
+ *
+ * 2. Reason and order. Each candidate gets the first reason that applies; the
+ *    list is ordered by reason, then by the key given, then by board position
+ *    (area order, then position inside the area):
+ *      a. `overdue`     — has a target date 1 to 14 days in the past
+ *                         (`OVERDUE_MAX_DAYS`). Most recently missed first.
+ *      b. `due_soon`    — target date is today or within 7 days
+ *                         (`DUE_SOON_DAYS`). Nearest first.
+ *      c. `stale`       — started (progress > 0, or status `in_progress`) and
+ *                         untouched for at least the stale threshold: 2 days
+ *                         for a `day` goal, 7 for `week` or no period, 14 for
+ *                         `month`, 30 for longer periods. Longest untouched
+ *                         first (unknown counts as longest).
+ *      d. `in_progress` — started, touched recently. Highest progress first.
+ *      e. `not_started` — 0% and `todo`. First action of every area before
+ *                         the second action of any area.
+ *
+ * 3. Overdue does not occupy the list forever. A goal more than 14 days past
+ *    its target date leaves the deadline group and is ranked as if it had no
+ *    date (c, d or e; `days_left` is still reported). And at most 2 picks
+ *    (`MAX_OVERDUE_PICKS`) are `overdue` while other candidates exist.
+ *
+ * 4. Area spread. At most 2 picks (`MAX_PICKS_PER_AREA`) share an area (the
+ *    parent sub goal) while other areas have candidates. The caps of rules 3
+ *    and 4 are relaxed, the area cap first, only to fill an otherwise short
+ *    list.
+ *
+ * 5. A 0% goal can always surface. When the list is full, holds no
+ *    not-started goal and one exists, the lowest ranked pick that is not a
+ *    deadline pick (a, b) gives its place to the first not-started goal
+ *    (preferring an area with fewer than 2 picks).
+ *
+ * 6. Brand-new board. When every action goal is 0% and not started, none has
+ *    a target date and none has ever had a progress change before today, the
+ *    list is 3 picks (`FIRST_STEP_PICKS`) from 3 different areas, the first
+ *    action of each, with reason `first_step`.
+ *
+ * 7. Size. At most `limit` picks (default 5).
+ *
+ * EDGE CASES
+ *  - Archived board: `state: 'archived'`, no picks.
+ *  - No action goals: `state: 'no_actions'`, no picks.
+ *  - Every action goal complete: `state: 'all_done'`; the picks are only the
+ *    goals completed today (none on later days).
+ *  - Midnight and time zones: a log belongs to the local date of its instant
+ *    shifted by `utcOffsetMinutes`. Day counts are differences of local
+ *    calendar dates, never of 24 hour spans.
+ */
+import type { GoalPeriod, ProgressLog } from '@blueprint/shared-types';
+import { buildGoalTree, type GoalLike } from '../goal-graph/tree.js';
+
+export const TODAY_PICK_LIMIT = 5;
+export const FIRST_STEP_PICKS = 3;
+export const DUE_SOON_DAYS = 7;
+export const OVERDUE_MAX_DAYS = 14;
+export const MAX_OVERDUE_PICKS = 2;
+export const MAX_PICKS_PER_AREA = 2;
+export const DEFAULT_STALE_DAYS = 7;
+
+const STALE_DAYS_BY_PERIOD: Record<GoalPeriod, number> = {
+  day: 2,
+  week: 7,
+  month: 14,
+  quarter: 30,
+  half: 30,
+  year: 30,
+};
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const MS_PER_MINUTE = 60 * 1000;
+
+/** Why a goal is in today's list, most urgent first. */
+export type TodayReason =
+  'overdue' | 'due_soon' | 'stale' | 'in_progress' | 'not_started' | 'first_step';
+
+export type TodayState = 'archived' | 'no_actions' | 'all_done' | 'first_steps' | 'active';
+
+export type TodayGoalLike = GoalLike & {
+  target_date?: string | null;
+  period?: GoalPeriod | null;
+};
+
+/** The fields of a `progress_logs` row the rule needs. */
+export type TodayLog = Pick<ProgressLog, 'goal_node_id' | 'previous_pct' | 'new_pct' | 'logged_at'>;
+
+/** Progress history split around the start of the user's day. */
+export interface TodayActivity {
+  /** Per goal: `logged_at` of the latest progress change before today. */
+  lastProgressAt: ReadonlyMap<string, string>;
+  /** Every log of today (note-only ones included), in any order. */
+  todayLogs: readonly TodayLog[];
+}
+
+export interface TodayInput<T extends TodayGoalLike> {
+  /** Every goal of the board (core, sub and action). */
+  goals: readonly T[];
+  /** Build with `summarizeActivity`. */
+  activity: TodayActivity;
+  /** The user's local calendar date, YYYY-MM-DD. */
+  today: string;
+  /** Local time minus UTC in minutes: 540 for Korea. */
+  utcOffsetMinutes: number;
+  /** Default 5. */
+  limit?: number;
+  /** An archived board has no list. */
+  archived?: boolean;
+}
+
+export interface TodayPick<T> {
+  goal: T;
+  /** The parent sub goal; null for an action directly under the core goal. */
+  area: T | null;
+  reason: TodayReason;
+  /** Calendar days until the target date: 0 today, negative when past. Null without a date. */
+  days_left: number | null;
+  /**
+   * Calendar days since the last progress change before today, or since the
+   * goal was created when it never changed. Null when neither is known.
+   */
+  days_untouched: number | null;
+  /** Progress at the start of today. */
+  start_pct: number;
+  /** Complete now, and it was not at the start of today. */
+  done_today: boolean;
+  /** Progress changed today (it may have been changed back). */
+  progressed_today: boolean;
+}
+
+export interface TodayPicks<T> {
+  state: TodayState;
+  /** In display order. */
+  picks: TodayPick<T>[];
+  /** How many of the picks are done today. */
+  done_count: number;
+}
+
+/** The local calendar date (YYYY-MM-DD) of an instant for a UTC offset. */
+export function localDateOf(instant: string, utcOffsetMinutes: number): string {
+  const ms = Date.parse(instant);
+  if (Number.isNaN(ms) || !Number.isFinite(utcOffsetMinutes)) {
+    throw new RangeError('invalid timestamp or offset');
+  }
+  return new Date(ms + utcOffsetMinutes * MS_PER_MINUTE).toISOString().slice(0, 10);
+}
+
+function dayNumber(date: string): number {
+  const ms = /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(`${date}T00:00:00Z`) : Number.NaN;
+  if (Number.isNaN(ms)) throw new RangeError(`invalid date: ${date}`);
+  return Math.round(ms / MS_PER_DAY);
+}
+
+/** Calendar days from `from` to `to` (both YYYY-MM-DD); negative when `to` is earlier. */
+export function calendarDaysBetween(from: string, to: string): number {
+  return dayNumber(to) - dayNumber(from);
+}
+
+/** Days without a progress change after which a started goal counts as stale. */
+export function staleAfterDays(period: GoalPeriod | null | undefined): number {
+  return period ? STALE_DAYS_BY_PERIOD[period] : DEFAULT_STALE_DAYS;
+}
+
+/**
+ * Splits progress logs around the start of the user's day. Logs dated after
+ * `today` (a device clock that runs behind) count as today's.
+ */
+export function summarizeActivity(
+  logs: readonly TodayLog[],
+  today: string,
+  utcOffsetMinutes: number,
+): TodayActivity {
+  dayNumber(today);
+  const lastProgressAt = new Map<string, string>();
+  const todayLogs: TodayLog[] = [];
+  for (const log of logs) {
+    if (localDateOf(log.logged_at, utcOffsetMinutes) >= today) {
+      todayLogs.push(log);
+      continue;
+    }
+    if (log.previous_pct === log.new_pct) continue;
+    const current = lastProgressAt.get(log.goal_node_id);
+    if (current === undefined || Date.parse(log.logged_at) > Date.parse(current)) {
+      lastProgressAt.set(log.goal_node_id, log.logged_at);
+    }
+  }
+  return { lastProgressAt, todayLogs };
+}
+
+interface Candidate<T> {
+  goal: T;
+  area: T | null;
+  areaKey: string;
+  reason: TodayReason;
+  tier: number;
+  /** Ascending inside a tier. */
+  key: number;
+  boardIndex: number;
+  indexInArea: number;
+  started: boolean;
+  days_left: number | null;
+  days_untouched: number | null;
+  start_pct: number;
+  done_today: boolean;
+  progressed_today: boolean;
+}
+
+const TIER: Record<Exclude<TodayReason, 'first_step'>, number> = {
+  overdue: 0,
+  due_soon: 1,
+  stale: 2,
+  in_progress: 3,
+  not_started: 4,
+};
+
+function compareRank<T>(a: Candidate<T>, b: Candidate<T>): number {
+  if (a.tier !== b.tier) return a.tier - b.tier;
+  if (a.key !== b.key) return a.key < b.key ? -1 : 1;
+  return a.boardIndex - b.boardIndex;
+}
+
+/** Greedy selection in rank order under the area and overdue caps (rules 3 and 4). */
+function select<T>(
+  ranked: readonly Candidate<T>[],
+  limit: number,
+  areaCap: number,
+): Candidate<T>[] {
+  const taken = new Set<Candidate<T>>();
+  const perArea = new Map<string, number>();
+  let overdue = 0;
+  const passes: [respectArea: boolean, respectOverdue: boolean][] = [
+    [true, true],
+    [false, true],
+    [false, false],
+  ];
+  for (const [respectArea, respectOverdue] of passes) {
+    for (const candidate of ranked) {
+      if (taken.size >= limit) break;
+      if (taken.has(candidate)) continue;
+      const inArea = perArea.get(candidate.areaKey) ?? 0;
+      if (respectArea && inArea >= areaCap) continue;
+      if (respectOverdue && candidate.reason === 'overdue' && overdue >= MAX_OVERDUE_PICKS) {
+        continue;
+      }
+      taken.add(candidate);
+      perArea.set(candidate.areaKey, inArea + 1);
+      if (candidate.reason === 'overdue') overdue += 1;
+    }
+  }
+
+  // Rule 5: keep one place for a goal that has not been started.
+  if (taken.size >= limit && limit > 0 && ![...taken].some((item) => !item.started)) {
+    const waiting = ranked.filter(
+      (item) => !item.started && item.tier > TIER.due_soon && !taken.has(item),
+    );
+    const picked = ranked.filter((item) => taken.has(item));
+    const leaving = picked.reverse().find((item) => item.tier > TIER.due_soon);
+    if (waiting.length > 0 && leaving) {
+      taken.delete(leaving);
+      perArea.set(leaving.areaKey, (perArea.get(leaving.areaKey) ?? 1) - 1);
+      const entering =
+        waiting.find((item) => (perArea.get(item.areaKey) ?? 0) < areaCap) ?? waiting[0]!;
+      taken.add(entering);
+    }
+  }
+  return ranked.filter((item) => taken.has(item));
+}
+
+/** Picks today's goals for one board. See the file header for the rule. */
+export function pickTodayGoals<T extends TodayGoalLike>(input: TodayInput<T>): TodayPicks<T> {
+  const { goals, activity, today, utcOffsetMinutes } = input;
+  const todayNumber = dayNumber(today);
+  const limit = Math.max(0, Math.floor(input.limit ?? TODAY_PICK_LIMIT));
+  if (input.archived) return { state: 'archived', picks: [], done_count: 0 };
+
+  const tree = buildGoalTree(goals);
+
+  // Earliest log of today per goal gives the start-of-day progress.
+  const firstToday = new Map<string, TodayLog>();
+  const changedToday = new Set<string>();
+  for (const log of activity.todayLogs) {
+    if (log.previous_pct !== log.new_pct) changedToday.add(log.goal_node_id);
+    const current = firstToday.get(log.goal_node_id);
+    if (current === undefined || Date.parse(log.logged_at) < Date.parse(current.logged_at)) {
+      firstToday.set(log.goal_node_id, log);
+    }
+  }
+
+  const all: Candidate<T>[] = [];
+  let boardIndex = 0;
+  let actionCount = 0;
+  let openCount = 0;
+  const walk = (goal: T, area: T | null): void => {
+    const children = tree.childrenOf(goal.id);
+    if (goal.level === 'action' && children.length === 0) {
+      actionCount += 1;
+      const siblings = area ? tree.childrenOf(area.id) : [];
+      const doneNow = goal.status === 'done' || goal.progress_pct >= 100;
+      if (!doneNow) openCount += 1;
+      const first = firstToday.get(goal.id);
+      const dayStartPct = first ? first.previous_pct : goal.progress_pct;
+      const reopened = dayStartPct >= 100 && !doneNow;
+      if (dayStartPct < 100 || reopened) {
+        const start_pct = reopened ? goal.progress_pct : dayStartPct;
+        // Status at the start of the day is not stored; today's logs explain a change.
+        const started = start_pct > 0 || (goal.status === 'in_progress' && !first);
+        const touched = activity.lastProgressAt.get(goal.id) ?? goal.created_at;
+        const days_untouched =
+          touched === undefined
+            ? null
+            : Math.max(0, todayNumber - dayNumber(localDateOf(touched, utcOffsetMinutes)));
+        const days_left = goal.target_date ? dayNumber(goal.target_date) - todayNumber : null;
+
+        let reason: Exclude<TodayReason, 'first_step'>;
+        let key: number;
+        if (days_left !== null && days_left < 0 && days_left >= -OVERDUE_MAX_DAYS) {
+          reason = 'overdue';
+          key = -days_left;
+        } else if (days_left !== null && days_left >= 0 && days_left <= DUE_SOON_DAYS) {
+          reason = 'due_soon';
+          key = days_left;
+        } else if (!started) {
+          reason = 'not_started';
+          key = Math.max(0, siblings.indexOf(goal));
+        } else if (days_untouched === null || days_untouched >= staleAfterDays(goal.period)) {
+          reason = 'stale';
+          key = -(days_untouched ?? Number.POSITIVE_INFINITY);
+        } else {
+          reason = 'in_progress';
+          key = -start_pct;
+        }
+        all.push({
+          goal,
+          area,
+          areaKey: area?.id ?? '',
+          reason,
+          tier: TIER[reason],
+          key,
+          boardIndex,
+          indexInArea: Math.max(0, siblings.indexOf(goal)),
+          started,
+          days_left,
+          days_untouched,
+          start_pct,
+          done_today: doneNow && dayStartPct < 100,
+          progressed_today: changedToday.has(goal.id),
+        });
+      }
+      boardIndex += 1;
+      return;
+    }
+    for (const child of children) walk(child, goal.level === 'sub' ? goal : area);
+  };
+  for (const root of tree.roots) walk(root, null);
+
+  if (actionCount === 0) return { state: 'no_actions', picks: [], done_count: 0 };
+
+  const brandNew =
+    all.length === actionCount &&
+    all.every(
+      (item) =>
+        !item.started &&
+        item.start_pct === 0 &&
+        item.days_left === null &&
+        !activity.lastProgressAt.has(item.goal.id),
+    );
+
+  let chosen: Candidate<T>[];
+  if (brandNew) {
+    const ranked = all
+      .map((item) => ({ ...item, reason: 'first_step' as const, tier: 0, key: item.indexInArea }))
+      .sort(compareRank);
+    chosen = select(ranked, Math.min(limit, FIRST_STEP_PICKS), 1);
+  } else {
+    chosen = select([...all].sort(compareRank), limit, MAX_PICKS_PER_AREA);
+  }
+
+  const picks = chosen.map((item): TodayPick<T> => ({
+    goal: item.goal,
+    area: item.area,
+    reason: item.reason,
+    days_left: item.days_left,
+    days_untouched: item.days_untouched,
+    start_pct: item.start_pct,
+    done_today: item.done_today,
+    progressed_today: item.progressed_today,
+  }));
+  const state: TodayState = openCount === 0 ? 'all_done' : brandNew ? 'first_steps' : 'active';
+  return { state, picks, done_count: picks.filter((pick) => pick.done_today).length };
+}
