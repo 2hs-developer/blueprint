@@ -1,4 +1,4 @@
-import { COPY, radius, spacing, type ToastAction } from '@blueprint/client';
+import { COPY, bottomSpace, edge, radius, spacing, type ToastAction } from '@blueprint/client';
 import { useNavigation } from 'expo-router';
 import {
   type ComponentRef,
@@ -109,7 +109,7 @@ export function OverlayHost({
   );
 }
 
-const useBottomSpace = () => Math.max(spacing.xxl, useSafeAreaInsets().bottom);
+const useBottomSpace = () => bottomSpace(useSafeAreaInsets().bottom, spacing.xxl);
 
 /**
  * One screen: the top bar and the footer stay, what is between them scrolls,
@@ -140,7 +140,7 @@ export function Screen({
 } & Pick<ScrollViewProps, 'onScroll' | 'onContentSizeChange'>) {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const bottomSpace = useBottomSpace();
+  const spaceBelow = useBottomSpace();
   const navigation = useNavigation();
   const [measured, setMeasured] = useState(0);
   const state = useScreenState(footer ? measured : 0);
@@ -156,7 +156,7 @@ export function Screen({
       <KeyboardAvoidingView behavior="padding" style={[styles.flex, { backgroundColor: c.canvas }]}>
         <View style={styles.flex}>
           <View
-            style={[styles.flex, styles.column, { paddingTop: insets.top }]}
+            style={[styles.flex, styles.column, { paddingTop: insets.top + edge.top }]}
             accessibilityElementsHidden={covered}
             importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}
             aria-hidden={covered}
@@ -167,7 +167,7 @@ export function Screen({
               style={styles.flex}
               contentContainerStyle={[
                 styles.content,
-                { gap, paddingBottom: footer ? spacing.lg : bottomSpace },
+                { gap, paddingBottom: footer ? spacing.lg : spaceBelow },
               ]}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
@@ -179,7 +179,7 @@ export function Screen({
             </ScrollView>
             {footer ? (
               <View
-                style={[styles.footer, { paddingBottom: bottomSpace }]}
+                style={[styles.footer, { paddingBottom: spaceBelow }]}
                 onLayout={(event) => setMeasured(event.nativeEvent.layout.height)}
               >
                 <Fade />
@@ -293,7 +293,7 @@ function OpenSheet({
 }: Omit<Parameters<typeof Sheet>[0], 'open'>) {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const bottomSpace = useBottomSpace();
+  const spaceBelow = useBottomSpace();
   const { cover } = useScreen();
   const still = useReducedMotion();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -407,7 +407,7 @@ function OpenSheet({
           ref={scroll}
           style={styles.sheetScroll}
           contentContainerStyle={
-            dialog ? styles.dialogContent : [styles.sheetContent, { paddingBottom: bottomSpace }]
+            dialog ? styles.dialogContent : [styles.sheetContent, { paddingBottom: spaceBelow }]
           }
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -498,11 +498,11 @@ function Toast({
 }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const bottomSpace = useBottomSpace();
+  const spaceBelow = useBottomSpace();
   const { covered, footerHeight } = useScreen();
   const place = covered
     ? { top: insets.top + spacing.lg }
-    : { bottom: footerHeight > 0 ? footerHeight + spacing.md : bottomSpace };
+    : { bottom: footerHeight > 0 ? footerHeight + spacing.md : spaceBelow };
   return (
     <View style={[styles.toastArea, place]} pointerEvents="box-none">
       <View style={[styles.toast, { backgroundColor: c.text }]}>
@@ -633,7 +633,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     overflow: 'hidden',
   },
-  sheetTop: { paddingTop: spacing.sm, paddingHorizontal: spacing.lg },
+  sheetTop: { paddingTop: spacing.md, paddingHorizontal: spacing.lg },
   grab: { width: 40, height: 4, marginBottom: spacing.sm, borderRadius: 2, alignSelf: 'center' },
   sheetBar: {
     flexDirection: 'row',

@@ -28,7 +28,7 @@ export function GuestTour() {
       nav={
         <>
           <Brand />
-          <Badge label="예시 보드" />
+          <Badge label="예시 계획" />
         </>
       }
       footer={

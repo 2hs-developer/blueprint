@@ -64,8 +64,8 @@ async function written(me, line = LINE) {
   await me.sees('가입해 주세요');
 }
 async function agree(me) {
-  await me.sees('이것만 확인해 주세요');
-  await me.press('모두 동의해요');
+  await me.sees('약관에 동의해 주세요');
+  await me.press('모두 동의');
   await me.press('동의하고 계획 만들기');
 }
 
@@ -82,7 +82,7 @@ if (process.env.NONE) {
     await silent('sign-up');
     await shot(me, 'app-none-join');
     await me.press('로그인');
-    await me.sees('다시 오셨네요');
+    await me.sees('로그인해 주세요');
     await me.type('이메일 주소', 'app-plain@example.test');
     await me.type('비밀번호', 'wrong-password');
     await me.press('로그인하기');
@@ -111,7 +111,7 @@ await check('a new person: Kakao, agreement, plan', async () => {
   await written(me);
   await shot(me, 'app-join');
   await company(me, '카카오', 'yes');
-  await me.sees('이것만 확인해 주세요');
+  await me.sees('약관에 동의해 주세요');
   await wait(400);
   await shot(me, 'app-agree');
   expect(
@@ -127,7 +127,7 @@ await check('a new person: Kakao, agreement, plan', async () => {
   await me.sees('이 3개로 시작하기', 15000);
   expect(plans() === before + 1 && state.mails.length === mails, 'not one plan, or a mail');
   await me.go(`${APP}/settings`);
-  await me.sees('카카오 계정으로 로그인해요.', 15000);
+  await me.sees('로그인 방법: 카카오', 15000);
   await shot(me, 'app-settings');
 });
 await check('a member with Google goes straight on', async () => {
@@ -137,7 +137,7 @@ await check('a member with Google goes straight on', async () => {
   const before = state.users.size;
   await written(me);
   await me.press('로그인');
-  await me.sees('다시 오셨네요');
+  await me.sees('로그인해 주세요');
   await shot(me, 'app-login');
   await company(me, 'Google', 'yes');
   await me.sees('이 3개로 시작하기', 15000);
@@ -182,10 +182,10 @@ await check('without an address, and never the words of another account', async 
   await me.run(`localStorage.removeItem('bp-session')`);
   as('a-none-2', null);
   await me.go(`${APP}/login`);
-  await me.sees('다시 오셨네요', 15000);
+  await me.sees('로그인해 주세요', 15000);
   await company(me, '카카오', 'yes');
-  await me.sees('이것만 확인해 주세요');
-  await me.press('모두 동의해요');
+  await me.sees('약관에 동의해 주세요');
+  await me.press('모두 동의');
   await me.press('동의하고 시작하기');
   await me.sees('뭘 하고 싶으세요?', 15000);
   await wait(500);

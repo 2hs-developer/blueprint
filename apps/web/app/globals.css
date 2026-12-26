@@ -95,7 +95,7 @@ button {
   max-width: 480px;
   min-height: 100dvh;
   margin: 0 auto;
-  padding: 0 24px max(40px, env(safe-area-inset-bottom));
+  padding: 0 24px max(40px, env(safe-area-inset-bottom) + 16px);
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -163,7 +163,8 @@ button {
 
 /* One line: icons share a centre line and the 24px side edges. */
 .nav {
-  min-height: 56px;
+  min-height: 64px;
+  padding-top: 8px;
   flex: none;
   display: flex;
   align-items: center;
@@ -639,7 +640,7 @@ fieldset:disabled .chip {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: max(40px, env(safe-area-inset-bottom));
+  bottom: max(40px, env(safe-area-inset-bottom) + 16px);
   z-index: 50;
   display: flex;
   justify-content: center;
@@ -723,7 +724,7 @@ dialog.sheet {
 .sheet-body {
   display: flex;
   flex-direction: column;
-  padding: 8px 24px max(40px, env(safe-area-inset-bottom));
+  padding: 8px 24px max(40px, env(safe-area-inset-bottom) + 16px);
 }
 
 dialog.sheet.is-dialog {
@@ -1368,8 +1369,8 @@ main h1:focus {
     position: sticky;
     bottom: 0;
     z-index: 1;
-    margin: auto -24px calc(-1 * max(40px, env(safe-area-inset-bottom)));
-    padding: 8px 24px max(8px, env(safe-area-inset-bottom));
+    margin: auto -24px calc(-1 * max(40px, env(safe-area-inset-bottom) + 16px));
+    padding: 8px 24px max(8px, env(safe-area-inset-bottom) + 16px);
     background: var(--bp-canvas);
   }
 
@@ -1394,8 +1395,8 @@ main h1:focus {
     z-index: 1;
     margin-right: -24px;
     margin-left: -24px;
-    margin-bottom: calc(-1 * max(40px, env(safe-area-inset-bottom)));
-    padding: 24px 24px max(40px, env(safe-area-inset-bottom));
+    margin-bottom: calc(-1 * max(40px, env(safe-area-inset-bottom) + 16px));
+    padding: 24px 24px max(40px, env(safe-area-inset-bottom) + 16px);
     background: linear-gradient(to bottom, transparent, var(--bp-canvas) 24px);
   }
 

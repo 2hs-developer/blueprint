@@ -19,11 +19,11 @@ export interface StartedPlan {
 
 /** What to tell the user when the board starts empty (S-02 state table). */
 export const DRAFT_FALLBACK_MESSAGES: Record<DraftFallbackReason, string> = {
-  not_configured: '빈 보드로 시작했어요. 영역을 눌러 직접 채워 보세요.',
-  rate_limited: '오늘 쓸 수 있는 AI 초안을 모두 썼어요. 빈 보드로 시작했어요.',
-  timeout: 'AI 초안이 오래 걸려 빈 보드로 시작했어요. 직접 채워 보세요.',
-  provider_error: 'AI 초안을 만들지 못해 빈 보드로 시작했어요. 직접 채워 보세요.',
-  invalid_output: 'AI 초안을 만들지 못해 빈 보드로 시작했어요. 직접 채워 보세요.',
+  not_configured: '빈 계획으로 시작했어요. 영역을 눌러 직접 채워 보세요.',
+  rate_limited: '오늘 쓸 수 있는 AI 초안을 모두 썼어요. 빈 계획으로 시작했어요.',
+  timeout: 'AI 초안이 오래 걸려 빈 계획으로 시작했어요. 직접 채워 보세요.',
+  provider_error: 'AI 초안을 만들지 못해 빈 계획으로 시작했어요. 직접 채워 보세요.',
+  invalid_output: 'AI 초안을 만들지 못해 빈 계획으로 시작했어요. 직접 채워 보세요.',
 };
 
 /** The client stops waiting for a draft after this long. */

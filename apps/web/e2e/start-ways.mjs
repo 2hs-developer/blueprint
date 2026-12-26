@@ -40,13 +40,13 @@ await check('the AI fails once, then again, then answers', async () => {
   await me.sees('적은 글은 그대로 있어요.');
   await shot(me, '09-failed');
   await me.press('다시 만들기');
-  await me.sees('지금은 AI가 바쁜가 봐요.');
+  await me.sees('지금은 AI로 만들 수 없어요.');
   await shot(me, '09-failed-twice');
   state.ai = 'limit';
   await me.press('다시 만들기');
   await me.sees('오늘은 AI가 더 만들 수 없어요');
   await shot(me, '09-limit');
-  await me.press('내일 할게요');
+  await me.press('나가기');
   await me.sees('부엌 할 일 1');
   await me.go(`${APP}/new`);
   await me.sees('적은 글은 저장해 뒀어요.');
@@ -181,7 +181,7 @@ await check('a guest writes by hand, logs in and it starts by itself', async () 
   await person.press('한 번만');
   await person.press('완료');
   await person.press('가입하고 3개로 시작하기');
-  await person.sees('적어 둔 계획은 잘 가지고 있어요.');
+  await person.sees('적은 할 일은 그대로 있어요.');
   await person.press('로그인');
   await person.sees('로그인하면 적어 둔 할 일로 바로 시작해요.');
   await shot(person, '05-maillogin-hand');
@@ -221,11 +221,11 @@ await check('more than five by hand: choose the first ones', async () => {
     Array.from({ length: 9 }, (_, n) => `할 일 ${n + 1} 매일`).join('\n'),
   );
   await person.press('먼저 할 것 고르기');
-  await person.sees('먼저 할 것을 골라요');
+  await person.sees('먼저 할 일을 골라 주세요');
   await person.press('할 일 7');
   await shot(person, '11-pick-hand');
   await person.press('뒤로');
-  await person.sees('이렇게 할게요');
+  await person.sees('이렇게 저장돼요');
   await person.press('먼저 할 것 고르기');
   await person.press('4개로 시작하기');
   await person.sees('나머지 5개는 계획에 있어요.');
@@ -289,7 +289,7 @@ await check('no agreement on record: asked before anything is sent', async () =>
   await person.type('이메일 주소', user.email);
   await person.type('비밀번호', PASSWORD);
   await person.press('로그인하기');
-  await person.sees('이것만 확인해 주세요');
+  await person.sees('약관에 동의해 주세요');
   await person.sees('두 가지에 모두 동의하면 누를 수 있어요.');
   await shot(person, '06-agree');
   const asked = () => state.calls.filter((call) => call.includes('make-plan')).length;
@@ -299,7 +299,7 @@ await check('no agreement on record: asked before anything is sent', async () =>
   await person.press('이용약관 보기');
   await person.sees('지금 개발 중인 서비스예요');
   await person.press('닫기');
-  await person.press('모두 동의해요');
+  await person.press('모두 동의');
   await person.press('동의하고 계획 만들기');
   await person.sees('이 3개로 시작하기', 15000);
 });
@@ -310,16 +310,16 @@ await check('an address that is taken: nothing tells so', async () => {
   await person.sees('가입하면 바로 계획을 적어요.');
   await person.type('이메일 주소', user.email);
   await person.type('비밀번호', 'another-password');
-  await person.press('모두 동의해요');
+  await person.press('모두 동의');
   await person.press('가입하기');
   await person.sees('메일을 확인해 주세요');
   await person.press('이미 가입한 주소라면');
-  await person.sees('다시 오셨네요');
+  await person.sees('로그인해 주세요');
 });
 await check('a login that ran out leads back to where it was', async () => {
   const person = await browser.person();
   await person.go(`${APP}/new`);
-  await person.sees('다시 오셨네요');
+  await person.sees('로그인해 주세요');
   await shot(person, '04-login');
 });
 if (me.problems.length) console.log('console:', me.problems.slice(0, 5));

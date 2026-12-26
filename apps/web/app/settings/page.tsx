@@ -33,9 +33,9 @@ import {
 } from '../../components/ui';
 
 const THEME_LABELS: [ThemeMode, string][] = [
-  ['system', '시스템'],
-  ['light', '라이트'],
-  ['dark', '다크'],
+  ['system', '기기 설정'],
+  ['light', '밝게'],
+  ['dark', '어둡게'],
 ];
 
 const AGENT_SERVER = process.env.NEXT_PUBLIC_AGENT_SERVER_URL || undefined;
@@ -89,7 +89,7 @@ export default function SettingsPage() {
     try {
       await account.setThemeMode(mode);
     } catch {
-      show('테마는 바꿨지만 계정에 저장하지 못했어요');
+      show('화면 색은 바꿨지만 계정에 저장하지 못했어요');
     }
   }
 
@@ -178,9 +178,7 @@ export default function SettingsPage() {
         <div className="list">
           <div className="list-row">
             <span className="grow">
-              <strong>{user.name || '이름 없음'}</strong>
-              <br />
-              <span className="small muted">{user.email || COPY.socialAccount.noEmail}</span>
+              <strong>{user.email || COPY.socialAccount.noEmail}</strong>
               {ways ? (
                 <>
                   <br />
@@ -231,9 +229,9 @@ export default function SettingsPage() {
 
       <section className="stack" aria-labelledby="s-theme">
         <h2 id="s-theme" className="section-title">
-          외관
+          화면 색
         </h2>
-        <div className="segmented" role="radiogroup" aria-label="테마">
+        <div className="segmented" role="radiogroup" aria-label="화면 색">
           {THEME_LABELS.map(([mode, text]) => (
             <button
               key={mode}

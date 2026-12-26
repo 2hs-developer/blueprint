@@ -173,19 +173,21 @@ export function parsePayload(value: unknown): ReminderPayload | null {
     : null;
 }
 
-export const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
-
 /** "오후 7시" */
-export function hourLabel(hour: number): string {
+function hourLabel(hour: number): string {
   if (hour === 0) return '밤 12시';
   if (hour === 12) return '낮 12시';
   return hour < 12 ? `오전 ${hour}시` : `오후 ${hour - 12}시`;
 }
 
+/** "HH:MM" as minutes after midnight, and back. */
+export const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+export const clockTime = (minutes: number) =>
+  [Math.floor(minutes / 60), minutes % 60].map((part) => String(part).padStart(2, '0')).join(':');
+
 /** The same for minutes after midnight, or "HH:MM". */
 export function timeLabel(time: number | string): string {
-  const minutes =
-    typeof time === 'number' ? time : Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+  const minutes = typeof time === 'number' ? time : minutesOf(time);
   const rest = minutes % 60;
   return `${hourLabel(Math.floor(minutes / 60))}${rest ? ` ${rest}분` : ''}`;
 }
@@ -193,4 +195,4 @@ export function timeLabel(time: number | string): string {
 export const isQuietTime = (
   time: string,
   settings: Pick<ReminderSettings, 'reminder_quiet_start_min' | 'reminder_quiet_end_min'>,
-) => isQuietMinute(Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)), settings);
+) => isQuietMinute(minutesOf(time), settings);

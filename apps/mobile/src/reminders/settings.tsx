@@ -1,6 +1,6 @@
 import { COPY, spacing, toAppError } from '@blueprint/client';
 import { useState, type ReactNode } from 'react';
-import { Linking, View } from 'react-native';
+import { Linking, Platform, View } from 'react-native';
 import { SheetRow } from '../goal-sheet';
 import { ConfirmDialog, Sheet, SheetContent } from '../screen';
 import {
@@ -16,8 +16,9 @@ import {
   T,
   layout,
 } from '../ui';
-import { HOURS, hourLabel, isQuietTime, timeLabel } from './model';
+import { clockTime, isQuietTime, minutesOf, timeLabel } from './model';
 import { useReminderEngine, useReminders } from './provider';
+import { TimePicker } from './time-picker';
 
 const words = COPY.reminders;
 
@@ -31,31 +32,6 @@ const NAMES = [
   ['shown', words.namesShown],
   ['hidden', words.namesHidden],
 ] as const;
-
-function Hours({
-  label,
-  value,
-  hours = HOURS,
-  onChoose,
-}: {
-  label: string;
-  value: number | null;
-  hours?: readonly number[];
-  onChoose(hour: number): void;
-}) {
-  return (
-    <View style={layout.wrap} accessibilityRole="radiogroup" accessibilityLabel={label}>
-      {hours.map((hour) => (
-        <Chip
-          key={hour}
-          label={hourLabel(hour)}
-          selected={hour === value}
-          onPress={() => onChoose(hour)}
-        />
-      ))}
-    </View>
-  );
-}
 
 /** The sheets of the section; they belong over the whole screen. */
 export function useReminderSheets(show: (message: string) => void) {
@@ -108,9 +84,7 @@ export function useReminderSheets(show: (message: string) => void) {
   const settings = now?.settings ?? null;
   const from = settings?.reminder_quiet_start_min ?? 0;
   const to = settings?.reminder_quiet_end_min ?? 0;
-  const setQuiet = async (start: number, end: number) => {
-    if (await run(async () => engine?.setQuietHours(start, end))) setSheet('quiet');
-  };
+  const choosing = sheet === 'quietFrom' || sheet === 'quietTo';
 
   const sheets: ReactNode = (
     <>
@@ -118,33 +92,31 @@ export function useReminderSheets(show: (message: string) => void) {
         open={sheet === 'ask'}
         title={words.askTitle}
         message={words.ask}
-        confirmLabel={words.on}
+        confirmLabel={words.turnOn}
         busy={busy}
         error={error}
         onConfirm={() => void turnOn()}
         onClose={close}
       />
-      <Sheet open={sheet === 'time'} onClose={close} title={words.time}>
-        <SheetContent>
-          <Hours
-            label={words.time}
-            value={now ? Number(now.time.slice(0, 2)) : null}
-            // Hours that are quiet would never ring.
-            hours={HOURS.filter(
-              (hour) => !settings || !isQuietTime(`${String(hour).padStart(2, '0')}:00`, settings),
-            )}
-            onChoose={(hour) => {
-              setSheet(null);
-              void run(async () =>
-                engine?.setOnPhone({ time: `${String(hour).padStart(2, '0')}:00` }),
-              );
-            }}
-          />
-        </SheetContent>
-      </Sheet>
-      <Sheet open={sheet === 'quiet'} onClose={close} title={words.quiet}>
+      <TimePicker
+        open={sheet === 'time'}
+        title={words.time}
+        value={now ? minutesOf(now.time) : 0}
+        onChoose={(minutes) => {
+          setSheet(null);
+          void run(async () => engine?.setOnPhone({ time: clockTime(minutes) }));
+        }}
+        onClose={close}
+      />
+      <Sheet
+        // The clock of Android is a window over this sheet.
+        open={sheet === 'quiet' || (choosing && Platform.OS === 'android')}
+        onClose={close}
+        title={words.quiet}
+      >
         <SheetContent tight>
           <T tone="muted">{words.quietHelp}</T>
+          {error ? <ErrorBanner message={error} /> : null}
           <SheetRow
             label={words.quietFrom}
             value={timeLabel(from)}
@@ -153,23 +125,18 @@ export function useReminderSheets(show: (message: string) => void) {
           <SheetRow label={words.quietTo} value={timeLabel(to)} onPress={() => open('quietTo')} />
         </SheetContent>
       </Sheet>
-      <Sheet
-        open={sheet === 'quietFrom' || sheet === 'quietTo'}
-        onClose={close}
-        onBack={() => open('quiet')}
+      <TimePicker
+        open={choosing}
         title={`${words.quiet} ${sheet === 'quietTo' ? words.quietTo : words.quietFrom}`}
-      >
-        <SheetContent>
-          {error ? <ErrorBanner message={error} /> : null}
-          <Hours
-            label={sheet === 'quietTo' ? words.quietTo : words.quietFrom}
-            value={(sheet === 'quietTo' ? to : from) / 60}
-            onChoose={(hour) =>
-              void (sheet === 'quietTo' ? setQuiet(from, hour * 60) : setQuiet(hour * 60, to))
-            }
-          />
-        </SheetContent>
-      </Sheet>
+        value={sheet === 'quietTo' ? to : from}
+        onChoose={(minutes) => {
+          const start = sheet === 'quietTo' ? from : minutes;
+          const end = sheet === 'quietTo' ? minutes : to;
+          setSheet('quiet');
+          void run(async () => engine?.setQuietHours(start, end));
+        }}
+        onClose={() => setSheet('quiet')}
+      />
       <Sheet open={sheet === 'names'} onClose={close} title={words.names}>
         <SheetContent>
           <T tone="muted">{words.namesHelp}</T>

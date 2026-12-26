@@ -118,6 +118,16 @@ export const spacing = {
 export const spacingFine = { xs: 4, snug: 12, roomy: 20 } as const;
 
 /**
+ * What stays free at the edges of a screen or sheet, on top of the bars of the
+ * phone: a button never touches the clock above or the navigation bar below.
+ */
+export const edge = { top: 8, bottom: 16 } as const;
+
+/** Space below the last thing. `inset`: the bar of the phone; `least`: without one. */
+export const bottomSpace = (inset: number, least: number): number =>
+  Math.max(least, inset + edge.bottom);
+
+/**
  * sm: skeletons. md: buttons, inputs, tiles, cards in a list. lg: large cards,
  * sheets. check: the tick square. chip: half of a 44px chip.
  */

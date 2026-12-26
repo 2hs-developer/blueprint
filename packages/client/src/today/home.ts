@@ -23,7 +23,7 @@ export function homeHeadline(
     return {
       kind: 'empty',
       title: '아직 할 것이 없어요',
-      help: '보드에 목표를 적으면 오늘 할 것을 골라 드려요.',
+      help: '계획에 목표를 적으면 오늘 할 것을 골라 드려요.',
     };
   }
   const left = model.picks.filter((pick) => !pick.done).length;
@@ -32,7 +32,7 @@ export function homeHeadline(
       ? {
           kind: 'complete',
           title: '계획을 모두 해냈어요',
-          help: '적은 목표를 전부 끝냈어요. 정말 수고했어요.',
+          help: '적은 목표를 모두 끝냈어요.',
         }
       : {
           kind: 'done',

@@ -142,7 +142,7 @@ describe('new plan flow', () => {
     expect(flow.getState()).toMatchObject({
       step: 'failed',
       reason: 'rate_limited',
-      createError: '보드를 만들지 못했어요. 다시 시도해 주세요.',
+      createError: '계획을 만들지 못했어요. 다시 시도해 주세요.',
     });
     flow.startBlank();
     boards[1]!.reject(new AppError('too_many_boards'));

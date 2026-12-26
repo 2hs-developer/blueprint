@@ -245,7 +245,7 @@ export function targetOfSquare(
     return { kind: 'blocked', reason: '이 목표는 아직 준비 중이에요. 잠시 뒤 다시 시도해 주세요.' };
   }
   if (square.level === 'core') {
-    return { kind: 'blocked', reason: '핵심 목표가 없는 보드예요.' };
+    return { kind: 'blocked', reason: '핵심 목표가 없는 계획이에요.' };
   }
   const parentGoal =
     square.level === 'sub'

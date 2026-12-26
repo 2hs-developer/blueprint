@@ -210,7 +210,7 @@ for (const reload of [false, true]) {
     await person.press('가입하고 내 계획 만들기');
     await person.type('이메일 주소', `first${reload}@example.test`);
     await person.type('비밀번호', PASSWORD);
-    await person.press('모두 동의해요');
+    await person.press('모두 동의');
     await person.press('가입하기');
     await person.sees('메일을 확인해 주세요');
     if (reload) {
@@ -296,7 +296,7 @@ await check('unknown is not none: another plan while the server is away', async 
     expect(!(await person.has('하고 싶으세요?')), 'an empty page is shown');
     expect(!(await person.has('연결')), 'it blames the connection');
     await shot(person, `kept-unknown-${broken[0].replace(/\W/g, '')}`);
-    await person.press('다시 해 보기');
+    await person.press('다시 시도');
     await person.sees('불러오지 못했어요', 15000);
     state.broken = [];
     await person.press('닫기');
@@ -307,7 +307,7 @@ await check('unknown is not none: another plan while the server is away', async 
   await person.press('새 계획 만들기');
   await person.sees('불러오지 못했어요', 15000);
   state.broken = [];
-  await person.press('다시 해 보기');
+  await person.press('다시 시도');
   await person.sees('이번엔 뭘 하고 싶으세요?');
 });
 await check('a server error is not called a lost connection', async () => {
@@ -331,7 +331,7 @@ await check('a server error is not called a lost connection', async () => {
   await guest.go(`${APP}/signup`);
   await guest.type('이메일 주소', 'nobody@example.test');
   await guest.type('비밀번호', PASSWORD);
-  await guest.press('모두 동의해요');
+  await guest.press('모두 동의');
   await guest.press('가입하기');
   await calm(guest, 'the sign-up');
   state.broken = [];
@@ -384,15 +384,15 @@ await check('agreed to older words: asked, and the text is kept', async () => {
   await signIn(person, user);
   await person.type('하고 싶은 것', LINE);
   await person.press('내 계획 만들기');
-  await person.sees('이것만 확인해 주세요');
+  await person.sees('약관에 동의해 주세요');
   expect(makes() === 0 || !(await draftOf(user)), 'the words were sent');
   // Agreeing fails: said here, once, and nothing is asked for in a circle.
   state.broken = ['agree_to_terms'];
-  await person.press('모두 동의해요');
+  await person.press('모두 동의');
   await person.press('동의하고 계획 만들기');
   await wait(800);
   await shot(person, 'kept-agree-failed');
-  await person.sees('이것만 확인해 주세요');
+  await person.sees('약관에 동의해 주세요');
   const tries = state.calls.filter((call) => call.includes('agree_to_terms')).length;
   await wait(800);
   expect(
@@ -412,14 +412,14 @@ await check('agreed at sign-up to the words of today: not asked again', async ()
   await person.press('가입하고 내 계획 만들기');
   await person.type('이메일 주소', 'fresh@example.test');
   await person.type('비밀번호', PASSWORD);
-  await person.press('모두 동의해요');
+  await person.press('모두 동의');
   await person.press('가입하기');
   await person.sees('메일을 확인해 주세요');
   const user = state.users.get('fresh@example.test');
   expect(/^\d{4}-\d\d-\d\d$/.test(user.data.terms_version), 'the version is not sent');
   expect(!('name' in user.data), 'a name is sent');
   server.confirm(user.email);
-  await person.press('메일에서 눌렀어요');
+  await person.press('메일에서 확인했어요');
   await person.sees('이 3개로 시작하기', 20000);
   const [profile] = await query(
     'select agreed_version from public.profiles where user_id = $1',
@@ -436,9 +436,9 @@ await check('the server wants the agreement when it starts: asked there', async 
     );
   await forget();
   await start(person);
-  await person.sees('이것만 확인해 주세요');
+  await person.sees('약관에 동의해 주세요');
   await shot(person, 'kept-agree-start');
-  await person.press('모두 동의해요');
+  await person.press('모두 동의');
   await person.run(
     `[...document.querySelectorAll('dialog[open] button')].find(b=>/^동의하고/.test(b.innerText.trim())).click()`,
   );

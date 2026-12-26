@@ -152,8 +152,8 @@ body:has(.st-screen.is-white) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 48px;
-  padding: 0 12px 0 4px;
+  min-height: 56px;
+  padding: 8px 12px 0 4px;
   background: var(--st-back);
 }
 
@@ -236,12 +236,12 @@ body:has(.st-screen.is-white) {
   bottom: var(--keyboard);
   flex: none;
   margin-top: auto;
-  padding: 12px 24px max(24px, env(safe-area-inset-bottom));
+  padding: 12px 24px max(24px, env(safe-area-inset-bottom) + 16px);
   background: var(--st-back);
 }
 
 .st-buttons.ends-with-text {
-  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  padding-bottom: calc(env(safe-area-inset-bottom) + 16px);
 }
 
 .st-buttons.covers {
@@ -261,7 +261,7 @@ body:has(.st-screen.is-white) {
   display: flex;
   min-height: 84px;
   margin-top: auto;
-  padding-bottom: max(20px, env(safe-area-inset-bottom));
+  padding-bottom: max(20px, env(safe-area-inset-bottom) + 16px);
   border-top: 1px solid var(--bp-border);
   background: var(--bp-surface);
 }
@@ -1157,7 +1157,7 @@ dialog.st-sheet::backdrop {
 }
 
 .st-sheet-body {
-  padding: 0 24px max(28px, env(safe-area-inset-bottom));
+  padding: 0 24px max(32px, env(safe-area-inset-bottom) + 16px);
 }
 
 .st-sheet-top {
@@ -1168,9 +1168,9 @@ dialog.st-sheet::backdrop {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 60px;
+  min-height: 68px;
   margin-bottom: 8px;
-  padding-top: 12px;
+  padding-top: 20px;
   background: var(--bp-surface);
 }
 

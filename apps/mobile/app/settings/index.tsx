@@ -52,9 +52,9 @@ import {
 } from '../../src/ui';
 
 const THEME_OPTIONS = [
-  ['system', '시스템'],
-  ['light', '라이트'],
-  ['dark', '다크'],
+  ['system', '휴대폰 설정'],
+  ['light', '밝게'],
+  ['dark', '어둡게'],
 ] as const satisfies readonly (readonly [ThemeMode, string])[];
 
 /** S-06 (Phase 1 part): account, my info, theme, AI connections (tokens). */
@@ -106,7 +106,7 @@ export default function SettingsScreen() {
     try {
       await account.setThemeMode(mode);
     } catch {
-      show('테마는 바꿨지만 계정에 저장하지 못했어요');
+      show('화면 색은 바꿨지만 계정에 저장하지 못했어요');
     }
   }
 
@@ -236,7 +236,7 @@ export default function SettingsScreen() {
                     </T>
                   ))}
                 </View>
-                <AppButton label="복사했어요 · 닫기" variant="ghost" onPress={closeCreate} />
+                <AppButton label="닫기" variant="ghost" onPress={closeCreate} />
               </SheetContent>
             ) : (
               <SheetContent>
@@ -320,10 +320,7 @@ export default function SettingsScreen() {
         <List>
           <Row>
             <View style={layout.grow}>
-              <T>{user.name || '이름 없음'}</T>
-              <T size="caption" tone="muted">
-                {user.email || COPY.socialAccount.noEmail}
-              </T>
+              <T>{user.email || COPY.socialAccount.noEmail}</T>
               {ways ? (
                 <T size="caption" tone="muted">
                   {ways}
@@ -352,9 +349,9 @@ export default function SettingsScreen() {
       </View>
 
       <View style={layout.gapMd}>
-        <SectionTitle>외관</SectionTitle>
+        <SectionTitle>화면 색</SectionTitle>
         <Segmented
-          label="테마"
+          label="화면 색"
           options={THEME_OPTIONS}
           value={account.themeMode}
           onChange={(mode) => void changeTheme(mode)}
@@ -376,7 +373,7 @@ export default function SettingsScreen() {
           <Skeleton height={64} />
         ) : tokens.length === 0 ? (
           <Card>
-            <T tone="muted">아직 연결된 AI가 없어요. 토큰을 만들어 AI에 알려 주세요.</T>
+            <T tone="muted">연결된 AI가 없어요.</T>
           </Card>
         ) : (
           <List>

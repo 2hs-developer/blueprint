@@ -141,9 +141,9 @@ describe('an account with a simple login', () => {
     expect(signInWays(mail)).toBeNull();
     const kakao = toAccountUser({ id: 'u', app_metadata: { providers: ['kakao'] } });
     expect(kakao.email).toBe('');
-    expect(signInWays(kakao)).toBe('카카오 계정으로 로그인해요.');
+    expect(signInWays(kakao)).toBe('로그인 방법: 카카오');
     const both = toAccountUser({ ...user, app_metadata: { providers: ['email', 'google'] } });
-    expect(signInWays(both)).toBe('이메일과 Google 계정으로 로그인할 수 있어요.');
+    expect(signInWays(both)).toBe('로그인 방법: 이메일, Google');
   });
 
   it('is in the privacy text only when one is on', () => {

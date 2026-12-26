@@ -146,9 +146,7 @@ export function ProfileForm({ mode }: { mode: 'onboarding' | 'edit' }) {
       {error ? <ErrorBanner message={error} /> : null}
 
       <div className="stack push-bottom">
-        <p className="caption">
-          이 정보는 설정에서 바꿀 수 있고, 포맷 추천과 리마인드 맥락으로만 써요.
-        </p>
+        <p className="caption">계정에 저장해 두고, 아직 다른 곳에는 쓰지 않아요.</p>
         {done ? (
           <Button
             busy={busy === 'save'}

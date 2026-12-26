@@ -9,7 +9,7 @@ import { AppError, toAppError } from '../account/errors.js';
 import { newBoardArgs, type NewBoardInput, type NewBoardOptions } from './api.js';
 
 const UNSUPPORTED = '아직 쓸 수 없는 계획표예요. 다른 계획표를 골라 주세요.';
-const TOO_MANY_VIEWS = '이 보드에는 계획표를 더 추가할 수 없어요. 쓰던 계획표로 계속 볼 수 있어요.';
+const TOO_MANY_VIEWS = '이 계획에는 계획표를 더 추가할 수 없어요. 쓰던 계획표로 계속 볼 수 있어요.';
 
 function toFormatError(error: { message?: string }): AppError {
   const message = error.message ?? '';

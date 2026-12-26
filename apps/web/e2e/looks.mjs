@@ -55,7 +55,7 @@ async function way(look) {
   await guest.sees('가입해 주세요');
   await see(guest, '04-join');
   await guest.go(`${APP}/login`);
-  await guest.sees('다시 오셨네요');
+  await guest.sees('로그인해 주세요');
   await see(guest, '05-login');
 
   const user = await server.addUser(`${look}@example.test`);
@@ -75,7 +75,7 @@ async function way(look) {
   await see(person, '16-edit');
   await person.press('완료');
   await person.press('더 고르기');
-  await person.sees('더 하고 싶은 걸 골라요');
+  await person.sees('더 할 일을 골라 주세요');
   await see(person, '11-pick');
 
   const now = await server.addUser(`${look}2@example.test`);

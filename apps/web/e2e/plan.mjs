@@ -348,7 +348,7 @@ await check('it does not load: said, and tried again', async () => {
   await person.sees('불러오지 못했어요', 15000);
   await shot(person, 'load-failed');
   state([]);
-  await person.press('다시 해 보기');
+  await person.press('다시 시도');
   await person.until(`!!document.querySelector('main textarea')`);
 });
 await check('a plan that is not there', async () => {

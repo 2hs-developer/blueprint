@@ -19,7 +19,7 @@ export function GuestTour() {
     <main className="screen is-plain">
       <div className="nav">
         <Brand />
-        <span className="badge">예시 보드</span>
+        <span className="badge">예시 계획</span>
       </div>
       {deleted ? <InfoBanner>{COPY.deleteAccount.done}</InfoBanner> : null}
 

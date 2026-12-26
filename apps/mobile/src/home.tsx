@@ -55,6 +55,7 @@ import { useAlarm } from './plan/use-alarm';
 import { LoadNotice, LoadingScreen, OverlayHost, useToast } from './screen';
 import {
   BottomTabs,
+  tabsBelow,
   IconButton as StartIconButton,
   MainButton,
   Screen,
@@ -452,7 +453,7 @@ export function Home() {
 
   return (
     <OverlayHost
-      footerHeight={64 + Math.max(20, insets.bottom)}
+      footerHeight={64 + tabsBelow(insets.bottom)}
       overlay={
         <>
           {targetHome ? (

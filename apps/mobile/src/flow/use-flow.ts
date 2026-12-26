@@ -1165,7 +1165,7 @@ export function useFlow({ first, next: goTo }: FlowEntry = {}) {
     setStack((now) => (now.length > 1 ? now.slice(0, -1) : now));
   }
 
-  /** "그만두기" and "내일 할게요": what was written stays. */
+  /** "그만두기" and "나가기": what was written stays. */
   function quit(tomorrow = false) {
     stopMaking();
     if (tomorrow && !hasPlan) setKept('limit');

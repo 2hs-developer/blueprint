@@ -92,7 +92,7 @@ export const START_COPY = {
     offline: '인터넷에 연결되면 이어서 할 수 있어요. 적은 글은 그대로 있어요.',
     /** Proposals for a list that does not load (S-start-13, 14). */
     loadFailed: '불러오지 못했어요',
-    retry: '다시 해 보기',
+    retry: '다시 시도',
     percent: (value: number) => `${value}%`,
     count: (n: number) => `${n}개`,
   },
@@ -153,8 +153,8 @@ export const START_COPY = {
     title: '가입해 주세요',
     help: (has: 'text' | 'items' | 'nothing') =>
       ({
-        text: '적어 둔 글은 잘 가지고 있어요.',
-        items: '적어 둔 계획은 잘 가지고 있어요.',
+        text: '적은 글은 그대로 있어요.',
+        items: '적은 할 일은 그대로 있어요.',
         nothing: '가입하면 바로 계획을 적어요.',
       })[has],
     ownItems: (n: number) => `직접 적은 할 일 ${n}개`,
@@ -197,12 +197,12 @@ export const START_COPY = {
 
   /** S-start-04 */
   login: {
-    title: '다시 오셨네요',
+    title: '로그인해 주세요',
     help: (has: 'text' | 'items' | 'nothing') =>
       ({
         text: '로그인하면 적은 글로 바로 계획을 만들어요.',
         items: '로그인하면 적어 둔 할 일로 바로 시작해요.',
-        nothing: '쓰던 방법으로 로그인해 주세요.',
+        nothing: '가입할 때 쓴 방법으로 로그인해 주세요.',
       })[has],
     byMail: '이메일로 로그인하기',
   },
@@ -225,8 +225,8 @@ export const START_COPY = {
 
   /** S-start-06 */
   agree: {
-    title: '이것만 확인해 주세요',
-    all: '모두 동의해요',
+    title: '약관에 동의해 주세요',
+    all: '모두 동의',
     terms: '이용약관',
     privacy: '개인정보 수집과 이용',
     required: (name: string) => `[필수] ${name}`,
@@ -243,9 +243,9 @@ export const START_COPY = {
     title: '메일을 확인해 주세요',
     help: '메일에 있는 버튼을 누르면 가입이 끝나요.',
     fix: '고치기',
-    notSeen: '메일이 안 보이면 스팸함도 봐 주세요.',
+    notSeen: '메일이 안 보이면 스팸함도 확인해 주세요.',
     sentAgain: '다시 보냈어요. 맨 위에 있는 새 메일을 눌러 주세요.',
-    sentOften: '주소가 맞는지 봐 주세요. 다른 이메일로도 가입할 수 있어요.',
+    sentOften: '주소가 맞는지 확인해 주세요. 다른 이메일로도 가입할 수 있어요.',
     notConfirmed: '아직 확인이 안 됐어요. 메일에 있는 버튼을 눌러 주세요.',
     /** A proposal: we could not send it. */
     cannotSend:
@@ -255,7 +255,7 @@ export const START_COPY = {
     open: '메일함 열기',
     resend: '메일 다시 보내기',
     resendIn: (seconds: number) => `${seconds}초 뒤에 다시 보낼 수 있어요`,
-    pressed: '메일에서 눌렀어요',
+    pressed: '메일에서 확인했어요',
     letter: {
       subject: '가입을 마치려면 눌러 주세요',
       body: '아래 버튼을 누르면 가입이 끝나요.',
@@ -269,7 +269,7 @@ export const START_COPY = {
     title: '가입이 끝났어요',
     help: '처음에 쓰던 앱이나 인터넷 창을 다시 열면 바로 계획을 만들어요.',
     submit: '여기서 계속하기',
-    note: '비밀번호를 한 번 더 적어요.',
+    note: '비밀번호를 한 번 더 입력해야 해요.',
     /** Proposals. */
     checking: '확인하고 있어요',
     oldLink: '이 링크는 시간이 지났거나 이미 눌렀어요. 먼저 로그인해 보세요.',
@@ -286,11 +286,11 @@ export const START_COPY = {
     byHand: '직접 적기',
     failedTitle: '계획을 만들지 못했어요',
     failed: '적은 글은 그대로 있어요.',
-    failedTwice: '지금은 AI가 바쁜가 봐요. 직접 적어 시작하고, AI는 나중에 다시 부를 수 있어요.',
+    failedTwice: '지금은 AI로 만들 수 없어요. 직접 적어 시작하거나 나중에 다시 만들 수 있어요.',
     again: '다시 만들기',
     limitTitle: '오늘은 AI가 더 만들 수 없어요',
     limit: '적은 글은 저장해 뒀어요. 내일 다시 만들거나 지금 직접 적을 수 있어요.',
-    tomorrow: '내일 할게요',
+    tomorrow: '나가기',
     offlineTitle: '연결이 끊겼어요',
     offline: '다시 연결되면 이어서 보여 드려요.',
     backToPlan: '보던 계획으로 돌아가기',
@@ -352,8 +352,8 @@ export const START_COPY = {
 
   /** S-start-11 */
   pick: {
-    title: '더 하고 싶은 걸 골라요',
-    titleOwn: '먼저 할 것을 골라요',
+    title: '더 할 일을 골라 주세요',
+    titleOwn: '먼저 할 일을 골라 주세요',
     help: '고르지 않은 것은 계획에 그대로 있어요.',
     aiGroup: 'AI가 고른 3개',
     submit: (n: number) => (n === 0 ? '하나 이상 골라 주세요' : `${n}개로 시작하기`),
@@ -393,7 +393,7 @@ export const START_COPY = {
       '쓴 돈 적기 매일',
     ],
     saidAdded: (line: string) => `${line}, 더했어요`,
-    result: '이렇게 할게요',
+    result: '이렇게 저장돼요',
     howOften: '얼마나 자주 할까요?',
     submitEmpty: '하나만 적어도 시작할 수 있어요',
     submit: (n: number, guest: boolean) =>
@@ -419,8 +419,8 @@ export const START_COPY = {
             ? '자고 일어나서 시작해요.'
             : '내일부터예요.'
       } 아침 8시에 알려 드릴까요?`,
-    alarmYes: '알려 주세요',
-    alarmNo: '괜찮아요',
+    alarmYes: '알림 받기',
+    alarmNo: '받지 않기',
     alarmSet: '아침 8시에 알려 드릴게요.',
     /** A proposal: the phone does not allow notifications. */
     alarmDenied: '알림은 설정에서 언제든 켤 수 있어요.',

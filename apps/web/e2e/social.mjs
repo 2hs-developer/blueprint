@@ -37,8 +37,8 @@ async function company(person, name, answer = '동의하고 계속하기') {
   await person.press(answer);
 }
 async function agree(person) {
-  await person.sees('이것만 확인해 주세요');
-  await person.press('모두 동의해요');
+  await person.sees('약관에 동의해 주세요');
+  await person.press('모두 동의');
   await person.press('동의하고');
 }
 
@@ -53,14 +53,14 @@ await check('as approved: sign-up, login and the agreement over it', async () =>
   await shot(me, 'social-join');
   await laidOver(me, 'join', `${TWO}S=fresh({text:LINE,scr:'join',back:['write']});`);
   await me.press('로그인');
-  await me.sees('다시 오셨네요');
+  await me.sees('로그인해 주세요');
   await wait(300);
   await shot(me, 'social-login');
   await laidOver(me, 'login', `${TWO}S=fresh({text:LINE,scr:'login',back:['write']});`);
   await me.run('history.back()');
   as('k-look', 'look@example.test');
   await company(me, '카카오');
-  await me.sees('이것만 확인해 주세요');
+  await me.sees('약관에 동의해 주세요');
   await wait(400);
   await shot(me, 'social-agree');
 });
@@ -71,7 +71,7 @@ await check('a new person: Kakao, agreement, plan; no mail, no name asked for', 
   as('k-new', 'new@example.test');
   await written(me);
   await company(me, '카카오');
-  await me.sees('이것만 확인해 주세요');
+  await me.sees('약관에 동의해 주세요');
   await me.sees(LINE);
   expect(made() === plans, 'sent to the AI before the agreement');
   const asked = state.asked.at(-1);
@@ -92,13 +92,13 @@ await check('a new person: Kakao, agreement, plan; no mail, no name asked for', 
   await me.press('이 3개로 시작하기');
   await me.sees('물 한 잔', 9000);
   await me.go(`${APP}/settings`);
-  await me.sees('카카오 계정으로 로그인해요.');
+  await me.sees('로그인 방법: 카카오');
   expect(!(await me.has('비밀번호')), 'a password setting');
   await shot(me, 'social-settings');
   await me.go(`${APP}/settings/account/delete`);
   await me.press('모두 지워지고');
   await me.press('탈퇴하기');
-  await me.sees('마지막으로 확인할게요');
+  await me.sees('탈퇴할까요?');
   await me.press('탈퇴하기');
   await me.sees('뭘 하고 싶으세요?');
   expect((await kept(me)) === null, 'the words are still here');
@@ -111,7 +111,7 @@ await check('a member comes back with Google: straight on, asked only once', asy
   const before = users();
   await written(me);
   await me.press('로그인');
-  await me.sees('다시 오셨네요');
+  await me.sees('로그인해 주세요');
   await company(me, 'Google');
   await me.sees('이 3개로 시작하기', 15000);
   expect(users() === before, 'a second account');
@@ -131,7 +131,7 @@ await check('someone else signed up with my address: their password is gone', as
   await written(me);
   await company(me, '카카오');
   // Their agreement is not mine.
-  await me.sees('이것만 확인해 주세요');
+  await me.sees('약관에 동의해 주세요');
   expect(thief.password === null, 'the other password still works');
 });
 
@@ -206,7 +206,7 @@ await check('no address given: an account of its own, never mixed with another',
   await agree(me);
   await me.sees('이 3개로 시작하기', 15000);
   await me.go(`${APP}/settings`);
-  await me.sees('이메일 주소를 받지 않은 계정이에요.');
+  await me.sees('이메일 없음');
   // The login runs out; the next person has no address either.
   await me.send('Network.clearBrowserCookies');
   as('k-none-2', null);
@@ -224,7 +224,7 @@ await check('words typed for another account stay with it', async () => {
   await me.press('이메일로 가입하기');
   await me.type('이메일 주소', 'first@example.test');
   await me.type('비밀번호', PASSWORD);
-  await me.press('모두 동의해요');
+  await me.press('모두 동의');
   await me.press('가입하기');
   await me.sees('메일을 확인해 주세요');
   // Another visit, another person.
@@ -248,7 +248,7 @@ await check('e-mail login names only what is there', async () => {
   await me.press('로그인하기');
   await me.sees('카카오, Google로 가입했다면 그 방법으로 로그인해 주세요.');
   await me.press('다른 방법으로 로그인하기');
-  await me.sees('다시 오셨네요');
+  await me.sees('로그인해 주세요');
 });
 
 await check('members, the notice and other sizes', async () => {

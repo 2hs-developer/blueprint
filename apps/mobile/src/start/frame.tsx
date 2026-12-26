@@ -1,4 +1,4 @@
-import { START_COPY, spacing, spacingFine } from '@blueprint/client';
+import { START_COPY, bottomSpace, edge, spacing, spacingFine } from '@blueprint/client';
 import { useRef, useState, type ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
@@ -60,7 +60,7 @@ export function Screen({
         styles.buttons,
         {
           marginHorizontal: scrolls ? -spacing.lg : 0,
-          paddingBottom: Math.max(endsWithText ? spacingFine.snug : spacing.lg, insets.bottom),
+          paddingBottom: bottomSpace(insets.bottom, endsWithText ? spacingFine.snug : spacing.lg),
           backgroundColor: back,
         },
       ]}
@@ -73,7 +73,7 @@ export function Screen({
   ) : null;
   return (
     <KeyboardAvoidingView behavior="padding" style={[styles.fill, { backgroundColor: back }]}>
-      <View style={[styles.fill, styles.column, { paddingTop: insets.top }]}>
+      <View style={[styles.fill, styles.column, { paddingTop: insets.top + edge.top }]}>
         {top}
         <ScrollView
           style={styles.fill}
@@ -123,6 +123,9 @@ export function ButtonArea({ note, children }: { note?: ReactNode; children: Rea
   );
 }
 
+/** Under the names of the tabs. The bar is part of the edge, so less than elsewhere. */
+export const tabsBelow = (inset: number) => Math.max(spacingFine.roomy, inset + spacing.sm);
+
 export type StartTab = 'today' | 'plan';
 
 export function BottomTabs({
@@ -140,7 +143,7 @@ export function BottomTabs({
       style={[
         styles.tabs,
         {
-          paddingBottom: Math.max(spacingFine.roomy, insets.bottom),
+          paddingBottom: tabsBelow(insets.bottom),
           borderColor: c.border,
           backgroundColor: c.surface,
         },

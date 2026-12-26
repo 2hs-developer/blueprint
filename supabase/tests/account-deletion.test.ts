@@ -357,6 +357,22 @@ describe('delete-account request handling', () => {
     expect(await snapshot(db)).toEqual(before);
   });
 
+  it('lets the same e-mail join again, as a new and empty account', async () => {
+    const { db, others } = await setup();
+    const { rows } = await db.query<{ email: string }>(
+      'select email from auth.users where id = $1',
+      [DEMO_USER],
+    );
+    await db.query('delete from auth.users where id = $1', [DEMO_USER]);
+    const again = '99999999-9999-4999-8999-999999999999';
+    await db.query('insert into auth.users (id, email) values ($1, $2)', [again, rows[0]!.email]);
+    const now = await snapshot(db);
+    // Only what every new account starts with.
+    expect(now.boards).toEqual(others.boards);
+    expect(now.goal_nodes).toEqual(others.goal_nodes);
+    expect(now.progress_logs).toEqual(others.progress_logs);
+  });
+
   it('leaves nothing behind when only the Auth user is deleted (cascade safety net)', async () => {
     const { db, others } = await setup();
     await db.query('delete from auth.users where id = $1', [DEMO_USER]);

@@ -12,6 +12,8 @@ import {
   parseDeviceState,
   parsePayload,
   reminderPath,
+  clockTime,
+  minutesOf,
   timeLabel,
   isQuietTime,
 } from '../src/reminders/model';
@@ -383,4 +385,10 @@ describe('small rules', () => {
     expect(isQuietTime('22:00', DEFAULT_REMINDER_SETTINGS)).toBe(true);
     expect(isQuietTime('19:00', DEFAULT_REMINDER_SETTINGS)).toBe(false);
   });
+});
+
+it('keeps the minutes of a chosen time', () => {
+  expect(['00:00', '07:05', '19:30', '23:59'].map(minutesOf)).toEqual([0, 425, 1170, 1439]);
+  expect([0, 425, 1170, 1439].map(clockTime)).toEqual(['00:00', '07:05', '19:30', '23:59']);
+  expect(timeLabel(425)).toBe('오전 7시 5분');
 });

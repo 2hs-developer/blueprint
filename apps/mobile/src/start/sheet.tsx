@@ -1,4 +1,4 @@
-import { START_COPY, radius, spacing, spacingFine } from '@blueprint/client';
+import { START_COPY, bottomSpace, radius, spacing, spacingFine } from '@blueprint/client';
 import { useEffect, useRef, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import {
   AccessibilityInfo,
@@ -45,6 +45,7 @@ const readFrom = (target: ComponentRef<typeof View> | null | undefined) => {
  */
 export function Sheet({ open, onClose, ...rest }: SheetProps) {
   const { returnTo } = rest;
+  const outside = useSafeAreaInsets().bottom;
   const was = useRef(false);
   useEffect(() => {
     if (was.current && !open) readFrom(returnTo?.current);
@@ -61,15 +62,25 @@ export function Sheet({ open, onClose, ...rest }: SheetProps) {
     >
       {/* A window has its own edges. */}
       <SafeAreaProvider>
-        <Inside {...rest} onClose={onClose} />
+        <Inside {...rest} onClose={onClose} outside={outside} />
       </SafeAreaProvider>
     </Modal>
   );
 }
 
-function Inside({ onClose, onDone, title, color, done, children }: Omit<SheetProps, 'open'>) {
+function Inside({
+  onClose,
+  onDone,
+  title,
+  color,
+  done,
+  children,
+  outside,
+}: Omit<SheetProps, 'open'> & { outside: number }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
+  // Some phones tell a window of its own nothing about their navigation bar.
+  const below = Math.max(insets.bottom, outside);
   const { width } = useWindowDimensions();
   const wide = width >= 640;
   const heading = useRef<ComponentRef<typeof View>>(null);
@@ -121,7 +132,7 @@ function Inside({ onClose, onDone, title, color, done, children }: Omit<SheetPro
             style={styles.scroll}
             contentContainerStyle={{
               paddingHorizontal: spacing.lg,
-              paddingBottom: Math.max(28, wide ? 0 : insets.bottom),
+              paddingBottom: bottomSpace(wide ? 0 : below, spacing.xl),
             }}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
@@ -151,9 +162,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacingFine.snug,
-    minHeight: 60,
+    minHeight: 68,
     marginBottom: spacing.sm,
-    paddingTop: spacingFine.snug,
+    paddingTop: spacingFine.roomy,
     paddingHorizontal: spacing.lg,
   },
   title: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

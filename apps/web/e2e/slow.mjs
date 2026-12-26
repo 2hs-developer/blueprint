@@ -55,7 +55,7 @@ for (const path of ['/', '/settings', '/new', 'plan'])
       expect(await person.has('불러오지 못했어요'), 'it became another page');
     }
     state.cut = [];
-    await person.press('다시 해 보기');
+    await person.press('다시 시도');
     await person.until(
       `!document.body.innerText.includes('불러오지 못했어요')&&!document.querySelector('.skeleton')`,
       'the page',

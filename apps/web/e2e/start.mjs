@@ -64,7 +64,7 @@ await check('more than 200 letters move to writing by hand', async () => {
 await check('signing up: three mistakes at once, then the mail', async () => {
   await guest.type('하고 싶은 것', LINE);
   await guest.press('가입하고 내 계획 만들기');
-  await guest.sees('적어 둔 글은 잘 가지고 있어요.');
+  await guest.sees('적은 글은 그대로 있어요.');
   await shot(guest, '03-mailjoin');
   await guest.press('가입하기');
   await guest.sees('이메일 주소를 다시 확인해 주세요.');
@@ -75,7 +75,7 @@ await check('signing up: three mistakes at once, then the mail', async () => {
   await guest.press('닫기');
   await guest.type('이메일 주소', 'new.person@naver.com');
   await guest.type('비밀번호', PASSWORD);
-  await guest.press('모두 동의해요');
+  await guest.press('모두 동의');
   await guest.press('가입하기');
   await guest.sees('메일을 확인해 주세요');
   await shot(guest, '07-mail');
@@ -86,7 +86,7 @@ await check('signing up: three mistakes at once, then the mail', async () => {
     // A second mail within a minute is refused, so it is not offered at once.
     ['다시', 'surface'],
   );
-  await guest.press('메일에서 눌렀어요');
+  await guest.press('메일에서 확인했어요');
   await guest.sees('아직 확인이 안 됐어요.');
 });
 await check('Back and a reload keep the line', async () => {
@@ -99,7 +99,7 @@ await check('Back and a reload keep the line', async () => {
   }
   await guest.press('가입하고 내 계획 만들기');
   await guest.type('비밀번호', PASSWORD);
-  await guest.press('모두 동의해요');
+  await guest.press('모두 동의');
   await guest.press('가입하기');
   await guest.sees('메일을 확인해 주세요');
 });
@@ -113,7 +113,7 @@ await check('another browser that opens the mail only says where to go', async (
 await check('mail pressed: the plan is made by itself', async () => {
   server.confirm('new.person@naver.com');
   state.aiMs = 1500;
-  await guest.press('메일에서 눌렀어요');
+  await guest.press('메일에서 확인했어요');
   await guest.sees('계획을 만들고 있어요');
   await shot(guest, '09-making');
   await sameAs(guest, 'making', `ready();S.scr='making';S.mk='';S.drop=0;`);
@@ -144,7 +144,7 @@ await check('the plan can be looked at in every shape and changed', async () => 
   await sameAs(guest, 'period', `ready();S.sheet=['period'];`);
   await guest.press('완료');
   await guest.press('더 고르기');
-  await guest.sees('더 하고 싶은 걸 골라요');
+  await guest.sees('더 할 일을 골라 주세요');
   await sameAs(guest, 'pick', `ready();S.scr='pick';S.back=['start'];`);
   await guest.press('뒤로');
   await guest.press('바라는 것 고치기');
@@ -164,7 +164,7 @@ await check('the plan can be looked at in every shape and changed', async () => 
   await shot(guest, '18-period');
   await guest.press('완료');
   await guest.press('더 고르기');
-  await guest.sees('더 하고 싶은 걸 골라요');
+  await guest.sees('더 할 일을 골라 주세요');
   await shot(guest, '11-pick');
   await guest.press('뒤로');
   await guest.sees('이 4개로 시작하기');

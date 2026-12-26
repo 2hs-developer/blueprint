@@ -17,6 +17,7 @@
     "@blueprint/core": "workspace:*",
     "@blueprint/shared-types": "workspace:*",
     "@expo/metro-runtime": "~58.0.19",
+    "@react-native-community/datetimepicker": "9.2.1",
     "@supabase/supabase-js": "^2.121.0",
     "expo": "^58.1.5",
     "expo-clipboard": "~58.0.4",
