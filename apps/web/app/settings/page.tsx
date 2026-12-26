@@ -13,7 +13,7 @@ import {
 import type { ThemeMode } from '@blueprint/shared-types';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAccount, useRequireUser } from '../../components/account';
 import { RightIcon } from '../../components/icons';
 import {
@@ -55,13 +55,18 @@ export default function SettingsPage() {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  /** The newest list wins: an older one may still hold a removed token. */
+  const run = useRef(0);
   const loadTokens = useCallback(async () => {
     if (!api) return;
+    run.current += 1;
+    const mine = run.current;
     setListError(null);
     try {
-      setTokens(await api.listTokens());
+      const list = await api.listTokens();
+      if (mine === run.current) setTokens(list);
     } catch (cause) {
-      setListError(toAppError(cause).message);
+      if (mine === run.current) setListError(toAppError(cause).message);
     }
   }, [api]);
 

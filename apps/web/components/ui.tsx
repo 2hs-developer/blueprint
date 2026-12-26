@@ -7,13 +7,20 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
 } from 'react';
+import type { ToastAction } from '../lib/goal-saves';
+import { openerOf, returnFocus, watchPresses } from '../lib/sheet-focus';
 import { CloseIcon, LeftIcon } from './icons';
+
+export type { ToastAction };
+
+if (typeof document !== 'undefined') watchPresses(document);
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
@@ -227,14 +234,33 @@ export function Sheet({
   // only a close the user caused (Escape) should be reported.
   const wanted = useRef(open);
   const pressedOutside = useRef(false);
+  const opener = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     wanted.current = open;
     const element = ref.current;
     if (!element) return;
-    if (open && !element.open) element.showModal();
-    if (!open && element.open) element.close();
+    if (open && !element.open) {
+      opener.current = openerOf(element);
+      element.showModal();
+    }
+    if (!open && element.open) {
+      element.close();
+      returnFocus(opener.current);
+    }
   }, [open]);
+
+  // Many sheets are taken away while open. Close it before it leaves the page,
+  // or the keyboard focus is lost with it.
+  useLayoutEffect(() => {
+    const element = ref.current;
+    return () => {
+      wanted.current = false;
+      if (!element?.open) return;
+      element.close();
+      returnFocus(opener.current);
+    };
+  }, []);
 
   // Start at the field to fill in, else at the title, when the sheet opens and
   // when a step inside it changes.
@@ -281,7 +307,7 @@ export function Sheet({
       }}
       onClose={() => {
         // The browser can still close it by itself (a second Escape).
-        if (wanted.current) onClose();
+        if (wanted.current && !ref.current?.open) onClose();
       }}
       onPointerDown={(event) => {
         pressedOutside.current = event.target === ref.current;
@@ -369,11 +395,6 @@ export function ConfirmDialog({
       </div>
     </Sheet>
   );
-}
-
-export interface ToastAction {
-  label: string;
-  run(): void;
 }
 
 /**

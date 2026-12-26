@@ -10,6 +10,7 @@ import {
   TITLE_LIMITS,
   WEEKDAYS,
   countDescendants,
+  deviceClock,
   formatMoment,
   goalHistory,
   previewProgress,
@@ -185,6 +186,7 @@ export function StatusView({ context, onDone }: ViewProps) {
               status: next.status,
             }),
           next.notice ?? undefined,
+          { progress: next.progress_pct, done: next.status === 'done' },
         ).then((ok) => ok && onDone());
       }}
     />
@@ -239,7 +241,7 @@ export function ColorView(props: ViewProps) {
 
 /** Issue #10: how often a goal repeats. A goal that repeats is a habit. */
 export function RepeatView({ context, onDone }: ViewProps) {
-  const { goal, rule, apis, today, busy, save } = context;
+  const { goal, rule, apis, busy, save } = context;
   const [form, setForm] = useState(() => repeatFormOf(rule));
   const [error, setError] = useState<string | null>(null);
   const notice = repeatNotice(form, { repeats: rule !== null, progress_pct: goal.progress_pct });
@@ -248,6 +250,8 @@ export function RepeatView({ context, onDone }: ViewProps) {
     const result = ruleFromForm(form);
     if (!result.ok) return setError(result.error);
     if (!result.rule && !rule) return onDone();
+    // The day of the tap: the sheet may have been open since yesterday.
+    const { today } = deviceClock();
     void save(() =>
       result.rule
         ? apis.habits.setRepeat(goal.id, result.rule, today)

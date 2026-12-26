@@ -59,6 +59,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const [leaving, setLeaving] = useState(false);
   const [deleted, setDeleted] = useState(false);
   const signingOut = useRef(false);
+  /** The newest profile read wins; signing out ends them all. */
+  const profileRun = useRef(0);
+  const themeSave = useRef<Promise<unknown>>(Promise.resolve());
 
   const api = useMemo(() => {
     if (typeof window === 'undefined') return null;
@@ -74,15 +77,18 @@ export function AccountProvider({ children }: { children: ReactNode }) {
 
   const reloadProfile = useCallback(async () => {
     if (!api) return;
+    profileRun.current += 1;
+    const mine = profileRun.current;
     setProfileError(null);
     try {
       const loaded = await api.getProfile();
+      if (mine !== profileRun.current) return;
       setProfileState(loaded);
       setProfileLoaded(true);
       // The saved choice wins over this device's, so the theme follows the account.
       if (loaded) adoptTheme(loaded.theme_mode);
     } catch (error) {
-      setProfileError(toAppError(error));
+      if (mine === profileRun.current) setProfileError(toAppError(error));
     }
   }, [api, adoptTheme]);
 
@@ -108,6 +114,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       if (event === 'SIGNED_OUT' || !session) {
         if (event === 'SIGNED_OUT' && !signingOut.current) setExpired(true);
         signingOut.current = false;
+        profileRun.current += 1;
         setUser(null);
         setProfileState(null);
         setProfileLoaded(false);
@@ -164,7 +171,11 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       themeMode,
       async setThemeMode(mode) {
         adoptTheme(mode);
-        if (api && user) await api.saveThemeMode(mode);
+        if (!api || !user) return;
+        // One after the other, so the choice made last is the one that stays.
+        const save = themeSave.current.then(() => api.saveThemeMode(mode));
+        themeSave.current = save.catch(() => undefined);
+        await save;
       },
       setProfile(next) {
         setProfileState(next);

@@ -28,6 +28,7 @@ import {
   useToast,
 } from '../../../components/ui';
 import { usePlanApis, viewRegistry } from '../../../lib/boards';
+import { useLatestLoad } from '../../../lib/use-latest-load';
 
 interface Loaded {
   detail: BoardDetail;
@@ -55,36 +56,24 @@ function BoardScreen() {
   const [target, setTarget] = useState<SheetTarget | null>(null);
   const [menu, setMenu] = useState(false);
   const deepLinked = useRef(false);
-  /** The newest load wins when several overlap. */
-  const run = useRef(0);
   /** The area was opened from the overview, so "back" is one step in history. */
   const cameFromOverview = useRef(false);
 
-  const load = useCallback(async () => {
-    if (!apis || !boardId) return;
-    run.current += 1;
-    const mine = run.current;
+  const readBoard = useCallback(async () => {
     const { today } = deviceClock();
-    try {
-      const detail = await apis.boards.getBoard(boardId);
-      const week = detail ? await apis.habits.listWeek(boardId, today) : null;
-      if (mine !== run.current) return;
-      if (detail && week) setLoaded({ detail, week, today });
-      setMissing(!detail);
-      setFailed(false);
-    } catch {
-      if (mine === run.current) setFailed(true);
-    }
+    const detail = apis && boardId ? await apis.boards.getBoard(boardId) : null;
+    return detail && apis
+      ? { detail, week: await apis.habits.listWeek(boardId, today), today }
+      : null;
   }, [apis, boardId]);
-
-  useEffect(() => {
-    if (!ready) return;
-    void load();
-    // Coming back to the tab: another device, an AI or midnight may have changed it.
-    const onVisible = () => document.visibilityState === 'visible' && void load();
-    document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [ready, load]);
+  const load = useLatestLoad(ready && apis ? readBoard : null, {
+    loaded(value) {
+      if (value) setLoaded(value);
+      setMissing(!value);
+      setFailed(false);
+    },
+    failed: () => setFailed(true),
+  });
 
   // Deep link: /b/<id>?goal=<goal id> opens that goal's sheet once (S-03 Must 7).
   useEffect(() => {
@@ -104,7 +93,7 @@ function BoardScreen() {
         : new Map(),
     [loaded],
   );
-  const { pending, toggle } = useCompletion(apis?.today ?? null, load, show);
+  const { pending, toggle } = useCompletion(apis?.today ?? null, load, show, loaded?.today);
 
   if (!ready || !apis) return <LoadingScreen />;
 
@@ -241,7 +230,6 @@ function BoardScreen() {
           if (place.level === 'sub') onFocus(place.position);
         }}
         onClose={() => setTarget(null)}
-        show={show}
       />
       {menu ? (
         <BoardMenu

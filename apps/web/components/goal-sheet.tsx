@@ -8,6 +8,7 @@ import {
   deviceClock,
   formatDay,
   periodLabel,
+  previewProgress,
   repeatLabel,
   titleProblem,
   toAppError,
@@ -17,8 +18,9 @@ import {
 } from '@blueprint/client';
 import type { HabitDay } from '@blueprint/core';
 import type { Cell, GoalNode, GoalRepeatRule } from '@blueprint/shared-types';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { PlanApis } from '../lib/boards';
+import { goalSaves, saveGoalProgress, type GoalShown } from '../lib/goal-saves';
 import type { Completable } from './completion';
 import {
   ColorView,
@@ -66,8 +68,11 @@ export interface GoalContext {
   repeating: ReadonlySet<string>;
   today: string;
   thisYear: number;
-  /** Saves, reloads the board and says so; false when it failed. */
-  save(action: () => Promise<unknown>, done?: string): Promise<boolean>;
+  /**
+   * Saves after the changes of this goal made before it, reloads the board and
+   * says so; false when it failed. `shows`: the progress it sets outright.
+   */
+  save(action: () => Promise<unknown>, done?: string, shows?: GoalShown): Promise<boolean>;
   busy: boolean;
 }
 
@@ -83,8 +88,6 @@ interface GoalSheetProps {
   onToggle(item: Completable, done: boolean): void;
   onAdded?(place: { level: 'sub' | 'action'; position: number }): void;
   onClose(): void;
-  /** A message for the page, when the sheet is already closed. */
-  show(message: string, action?: ToastAction): void;
 }
 
 const VIEW_TITLES: Record<Exclude<View, 'main' | 'more'>, string> = {
@@ -99,17 +102,17 @@ const VIEW_TITLES: Record<Exclude<View, 'main' | 'more'>, string> = {
   delete: COPY.goal.removeTitle,
 };
 
-/** Saves progress one value at a time; only the newest waiting value counts. */
-function useProgressSaver(
-  goal: GoalNode,
-  cell: Cell,
-  { apis, onSaved, show }: Pick<GoalSheetProps, 'apis' | 'onSaved' | 'show'>,
-  say: (message: string, action?: ToastAction) => void,
-) {
-  const [value, setValue] = useState(goal.progress_pct);
-  const saved = useRef(goal.progress_pct);
-  const wanted = useRef<{ value: number; undo: boolean } | null>(null);
-  const running = useRef(false);
+/** Progress set by hand, with the status that goes with it. */
+function progressState(goal: GoalNode, progress_pct: number) {
+  const next = previewProgress(
+    goal,
+    progress_pct === 0 ? { progress_pct, status: 'todo' } : { progress_pct },
+  );
+  return { progress_pct: next.progress_pct, status: next.status };
+}
+
+/** Whether the component is still on screen, for what ends after an await. */
+function useMounted() {
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -117,69 +120,58 @@ function useProgressSaver(
       mounted.current = false;
     };
   }, []);
-
-  // The board was read again (a status or repeat change, for example).
-  useEffect(() => {
-    if (running.current) return;
-    saved.current = goal.progress_pct;
-    setValue(goal.progress_pct);
-  }, [goal.progress_pct]);
-
-  async function commit(next: number, undo = false) {
-    setValue(next);
-    wanted.current = { value: next, undo };
-    if (running.current) return;
-    running.current = true;
-    const tell = (message: string, action?: ToastAction) =>
-      (mounted.current ? say : show)(message, action);
-    try {
-      let from = saved.current;
-      let last = wanted.current;
-      while (wanted.current) {
-        last = wanted.current;
-        wanted.current = null;
-        if (last.value !== saved.current) {
-          from = saved.current;
-          await apis.boards.saveProgress(
-            cell.id,
-            last.value === 0 ? { progress_pct: 0, status: 'todo' } : { progress_pct: last.value },
-            { undo: last.undo },
-          );
-          saved.current = last.value;
-        }
-        // A value chosen while the board is read again gets its own round.
-        if (!wanted.current) await onSaved();
-      }
-      if (last.undo) tell(COPY.toast.undone);
-      else if (last.value !== from) {
-        tell(last.value === 100 ? COPY.toast.completed : COPY.toast.progress(last.value), {
-          label: COPY.common.undo,
-          run: () => void commit(from, true),
-        });
-      }
-    } catch {
-      wanted.current = null;
-      setValue(saved.current);
-      tell(COPY.toast.saveFailed);
-    } finally {
-      running.current = false;
-    }
-  }
-  return { value, commit };
+  return mounted;
 }
 
 function EditGoal({
-  goal,
+  goal: read,
   cell,
   start,
   ...props
 }: GoalSheetProps & { goal: GoalNode; cell: Cell; start: 'main' | 'more' }) {
-  const { detail, week, habitDays, apis, onSaved, onToggle, onClose } = props;
+  const { detail, week, habitDays, apis, onToggle, onClose } = props;
   const { toast, show: say } = useToast();
   const [view, setView] = useState<View>(start);
   const [typing, setTyping] = useState(false);
   const [busy, setBusy] = useState(false);
-  const progress = useProgressSaver(goal, cell, props, say);
+  const mounted = useMounted();
+  /** Completing decides the progress: the slider has nothing left to save. */
+  const toggled = useRef(false);
+  const shown = useSyncExternalStore(
+    goalSaves.subscribe,
+    goalSaves.getShown,
+    goalSaves.getShown,
+  ).get(read.id);
+  // The goal with the changes that are still being saved.
+  const goal: GoalNode =
+    shown?.progress === undefined ? read : { ...read, ...progressState(read, shown.progress) };
+  // A sheet that was closed meanwhile speaks through the page.
+  const tell = (message: string, action?: ToastAction) =>
+    mounted.current ? say(message, action) : goalSaves.tell(message, action);
+
+  async function setProgress(value: number, undo = false) {
+    if (toggled.current && !undo) return;
+    const { result, from } = await saveGoalProgress(
+      goalSaves,
+      read.id,
+      { value, loaded: read.progress_pct, undo },
+      () =>
+        apis.boards.saveProgress(
+          cell.id,
+          value === 0 ? { progress_pct: 0, status: 'todo' } : { progress_pct: value },
+          { undo },
+        ),
+    );
+    if (result.kind === 'failed') tell(COPY.toast.saveFailed);
+    if (result.kind !== 'saved' || !result.last) return;
+    if (undo) tell(COPY.toast.undone);
+    else if (from !== null) {
+      tell(value === 100 ? COPY.toast.completed : COPY.toast.progress(value), {
+        label: COPY.common.undo,
+        run: () => void setProgress(from, true),
+      });
+    }
+  }
 
   const clock = deviceClock();
   const thisYear = Number(clock.today.slice(0, 4));
@@ -199,21 +191,21 @@ function EditGoal({
     today: clock.today,
     thisYear,
     busy,
-    async save(action, done = COPY.toast.saved) {
+    async save(action, done = COPY.toast.saved, shows) {
       setBusy(true);
-      try {
-        await action();
-        await onSaved();
-        say(done);
+      const result = await goalSaves.add(goal.id, action, shows ? { shows, replaces: true } : {});
+      if (result.kind === 'saved') await result.reloaded;
+      setBusy(false);
+      if (result.kind === 'saved') {
+        tell(done);
         return true;
-      } catch (cause) {
-        const { code, message } = toAppError(cause);
-        // Known problems say what to do; anything else is simply "try again".
-        say(code === 'unknown' || code === 'offline' ? COPY.toast.saveFailed : message);
-        return false;
-      } finally {
-        setBusy(false);
       }
+      if (result.kind === 'failed') {
+        const { code, message } = toAppError(result.error);
+        // Known problems say what to do; anything else is simply "try again".
+        tell(code === 'unknown' || code === 'offline' ? COPY.toast.saveFailed : message);
+      }
+      return false;
     },
   };
   const back = () => setView('more');
@@ -232,7 +224,7 @@ function EditGoal({
 
   if (view === 'main') {
     const day = habitDays.get(goal.id);
-    const done = rule ? (day?.checked ?? false) : progress.value >= 100;
+    const done = shown?.done ?? (rule ? (day?.checked ?? false) : goal.progress_pct >= 100);
     const item: Completable = { kind: rule ? 'habit' : 'goal', goal_id: goal.id, cell_id: cell.id };
     return (
       <Sheet
@@ -249,8 +241,8 @@ function EditGoal({
             />
           ) : (
             <ProgressSlider
-              value={progress.value}
-              onCommit={(next) => void progress.commit(next)}
+              value={goal.progress_pct}
+              onCommit={(next) => void setProgress(next)}
               onEntryChange={setTyping}
             />
           )}
@@ -270,6 +262,7 @@ function EditGoal({
                 <Button
                   variant={done ? 'secondary' : 'primary'}
                   onClick={() => {
+                    toggled.current = true;
                     onToggle(item, !done);
                     onClose();
                   }}
@@ -359,7 +352,11 @@ function EditGoal({
       ) : view === 'history' ? (
         <HistoryView context={context} onUndo={undoEntry} />
       ) : (
-        <DeleteView context={context} onCancel={back} onDeleted={onClose} />
+        <DeleteView
+          context={context}
+          onCancel={back}
+          onDeleted={() => mounted.current && onClose()}
+        />
       )}
       {toast}
     </Sheet>
@@ -375,6 +372,7 @@ function AddGoal({
   onClose,
 }: GoalSheetProps & { target: Extract<SheetTarget, { kind: 'add' }> }) {
   const { toast, show: say } = useToast();
+  const mounted = useMounted();
   const [title, setTitle] = useState('');
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -395,12 +393,15 @@ function AddGoal({
             .addGoal(detail.board.id, target, title.trim())
             .then(onSaved)
             .then(() => {
+              // Closed meanwhile: another sheet may be open by now.
+              if (!mounted.current) return;
               onClose();
               onAdded?.(target);
             })
             .catch(() => {
               setBusy(false);
-              say(COPY.toast.saveFailed);
+              if (mounted.current) say(COPY.toast.saveFailed);
+              else goalSaves.tell(COPY.toast.saveFailed);
             });
         }}
       >

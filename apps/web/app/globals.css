@@ -727,6 +727,11 @@ dialog.sheet::backdrop {
   min-height: 48px;
 }
 
+/* Takes the focus when what opened a sheet is gone; it is not a control. */
+main h1:focus {
+  outline: none;
+}
+
 .sheet-title {
   font-size: 20px;
   font-weight: 700;
