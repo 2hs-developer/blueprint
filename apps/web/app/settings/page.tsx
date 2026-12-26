@@ -13,7 +13,7 @@ import {
 import type { ThemeMode } from '@blueprint/shared-types';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAccount, useRequireUser } from '../../components/account';
 import { RightIcon } from '../../components/icons';
 import {
@@ -22,9 +22,10 @@ import {
   ErrorBanner,
   Header,
   LoadingScreen,
-  OfflineBanner,
+  LoadNotice,
   Sheet,
   TextField,
+  useOnline,
   useToast,
 } from '../../components/ui';
 
@@ -55,19 +56,26 @@ export default function SettingsPage() {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  /** The newest list wins: an older one may still hold a removed token. */
+  const run = useRef(0);
   const loadTokens = useCallback(async () => {
     if (!api) return;
+    run.current += 1;
+    const mine = run.current;
     setListError(null);
     try {
-      setTokens(await api.listTokens());
+      const list = await api.listTokens();
+      if (mine === run.current) setTokens(list);
     } catch (cause) {
-      setListError(toAppError(cause).message);
+      if (mine === run.current) setListError(toAppError(cause).message);
     }
   }, [api]);
 
+  // Also when the connection returns.
+  const online = useOnline();
   useEffect(() => {
-    if (ready) void loadTokens();
-  }, [ready, loadTokens]);
+    if (ready && online) void loadTokens();
+  }, [ready, online, loadTokens]);
 
   if (!ready || !account.user) return <LoadingScreen />;
 
@@ -154,7 +162,7 @@ export default function SettingsPage() {
   return (
     <main className="screen">
       <Header title="설정" backHref="/" />
-      <OfflineBanner />
+      <LoadNotice onRetry={loadTokens} />
 
       <section className="stack" aria-labelledby="s-account">
         <h2 id="s-account" className="section-title">
@@ -225,7 +233,9 @@ export default function SettingsPage() {
           Claude 같은 AI가 내 계획을 읽고 고칠 수 있게 연결해요. 연결마다 토큰을 하나씩 만들어요.
         </p>
         {listError ? (
-          <ErrorBanner message={listError} onRetry={() => void loadTokens()} />
+          online ? (
+            <ErrorBanner message={listError} onRetry={() => void loadTokens()} />
+          ) : null
         ) : tokens === null ? (
           <div className="skeleton" style={{ height: 64 }} />
         ) : tokens.length === 0 ? (

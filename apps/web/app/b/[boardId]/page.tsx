@@ -31,14 +31,15 @@ import { FormatSwitch, useBoardFormat, withDefaultView } from '../../../componen
 import {
   Button,
   ButtonLink,
-  ErrorBanner,
   Header,
   LoadingScreen,
+  LoadNotice,
   Message,
-  OfflineBanner,
   useToast,
 } from '../../../components/ui';
 import { usePlanApis, viewRegistry } from '../../../lib/boards';
+import { withShown } from '../../../lib/goal-saves';
+import { useLatestLoad } from '../../../lib/use-latest-load';
 
 interface Loaded {
   detail: BoardDetail;
@@ -68,38 +69,26 @@ function BoardScreen() {
   /** Mind map: the area whose actions are shown. */
   const [openAreaId, setOpenAreaId] = useState<string | null>(null);
   const deepLinked = useRef(false);
-  /** The newest load wins when several overlap. */
-  const run = useRef(0);
   /** The area was opened from the overview, so "back" is one step in history. */
   const cameFromOverview = useRef(false);
   /** Where the overview was scrolled to when an area was opened. */
   const overviewScroll = useRef(0);
 
-  const load = useCallback(async () => {
-    if (!apis || !boardId) return;
-    run.current += 1;
-    const mine = run.current;
+  const readBoard = useCallback(async () => {
     const { today } = deviceClock();
-    try {
-      const detail = await apis.boards.getBoard(boardId);
-      const week = detail ? await apis.habits.listWeek(boardId, today) : null;
-      if (mine !== run.current) return;
-      if (detail && week) setLoaded({ detail, week, today });
-      setMissing(!detail);
-      setFailed(false);
-    } catch {
-      if (mine === run.current) setFailed(true);
-    }
+    const detail = apis && boardId ? await apis.boards.getBoard(boardId) : null;
+    return detail && apis
+      ? { detail, week: await apis.habits.listWeek(boardId, today), today }
+      : null;
   }, [apis, boardId]);
-
-  useEffect(() => {
-    if (!ready) return;
-    void load();
-    // Coming back to the tab: another device, an AI or midnight may have changed it.
-    const onVisible = () => document.visibilityState === 'visible' && void load();
-    document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [ready, load]);
+  const load = useLatestLoad(ready && apis ? readBoard : null, {
+    loaded(value) {
+      if (value) setLoaded(value);
+      setMissing(!value);
+      setFailed(false);
+    },
+    failed: () => setFailed(true),
+  });
 
   // Deep link: /b/<id>?goal=<goal id> opens that goal's sheet once (S-03 Must 7).
   useEffect(() => {
@@ -133,10 +122,6 @@ function BoardScreen() {
     },
     show,
   );
-  const open = useMemo(
-    () => (loaded ? openBoard(loaded.detail, viewRegistry, format) : null),
-    [loaded, format],
-  );
   const habits = useMemo(
     () =>
       loaded
@@ -144,7 +129,12 @@ function BoardScreen() {
         : new Map(),
     [loaded],
   );
-  const { pending, toggle } = useCompletion(apis?.today ?? null, load, show);
+  const { pending, shown, toggle } = useCompletion(apis?.today ?? null, load, show, loaded?.today);
+  const open = useMemo(() => {
+    if (!loaded) return null;
+    const goals = loaded.detail.goals.map((goal) => withShown(goal, shown.get(goal.id)));
+    return openBoard({ ...loaded.detail, goals }, viewRegistry, format);
+  }, [loaded, shown, format]);
 
   // Back from an area: the overview is where it was left.
   const focused = params.get('area');
@@ -232,7 +222,11 @@ function BoardScreen() {
       show(COPY.toast.notToday);
       return;
     }
-    toggle({ kind: habit ? 'habit' : 'goal', goal_id: goalId, cell_id: cellId }, done);
+    const progress_pct = detail.goals.find((goal) => goal.id === goalId)?.progress_pct;
+    toggle(
+      { kind: habit ? 'habit' : 'goal', goal_id: goalId, cell_id: cellId, progress_pct },
+      done,
+    );
   }
 
   function onGoal(goal: GoalNode) {
@@ -260,6 +254,7 @@ function BoardScreen() {
         <ButtonBack
           onClick={() => {
             if (areaGoal) onFocus(null);
+            else if (!navigator.onLine) show(COPY.common.offline);
             else router.push(board.is_archived ? '/' : `/?board=${board.id}`);
           }}
         />
@@ -284,8 +279,7 @@ function BoardScreen() {
           <DotsIcon />
         </button>
       </div>
-      <OfflineBanner />
-      {failed ? <ErrorBanner message={COPY.common.loadFailed} onRetry={() => void load()} /> : null}
+      <LoadNotice failed={failed} onRetry={load} />
       {board.is_archived ? <p className="caption">{COPY.board.archived}</p> : null}
 
       {area && areaGoal ? (
@@ -320,7 +314,6 @@ function BoardScreen() {
           if (place.level === 'sub') onFocus(place.position);
         }}
         onClose={() => setTarget(null)}
-        show={show}
       />
       {menu ? (
         <BoardMenu

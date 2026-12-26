@@ -478,6 +478,14 @@ button {
   resize: vertical;
 }
 
+/* One line until the title needs more. */
+.title-input {
+  field-sizing: content;
+  padding: 15px 16px;
+  overflow: hidden;
+  resize: none;
+}
+
 .field-error {
   color: var(--bp-danger);
   font-size: 13px;
@@ -638,6 +646,15 @@ button {
   text-underline-offset: 4px;
 }
 
+/* Only carries a toast above an open sheet; it has no looks of its own. */
+.toast-layer {
+  inset: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
+}
+
 /* Inside a sheet the message stands above it, so it never covers a button. */
 .sheet .toast-area {
   top: 24px;
@@ -725,6 +742,11 @@ dialog.sheet::backdrop {
   justify-content: space-between;
   gap: 16px;
   min-height: 48px;
+}
+
+/* Takes the focus when what opened a sheet is gone; it is not a control. */
+main h1:focus {
+  outline: none;
 }
 
 .sheet-title {

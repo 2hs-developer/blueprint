@@ -252,7 +252,12 @@ export function NewPlan({ apis, nav }: { apis: PlanApis; nav?: ReactNode }) {
         message={COPY.newPlan.leaveHelp}
         confirmLabel={COPY.newPlan.leave}
         cancelLabel={COPY.newPlan.stay}
-        onConfirm={() => router.push('/')}
+        keep
+        onConfirm={() => {
+          if (navigator.onLine) return router.push('/');
+          setLeaving(false);
+          show(COPY.common.offline);
+        }}
         onClose={() => setLeaving(false)}
       />
       {toast}

@@ -128,7 +128,11 @@ export function MindmapView({
                   aria-label={label(title, area.progress_pct)}
                   onClick={() => (isOpen ? onFocus(area.position_index) : onOpenArea(id))}
                 >
-                  <span>{title}</span>
+                  <span>
+                    {title}
+                    {/* It is open already: what a press does now is go to its screen. */}
+                    {isOpen ? <RightIcon small /> : null}
+                  </span>
                 </button>
               ),
             };

@@ -12,12 +12,27 @@ export function TaskListView({
   layout,
   board,
   onFocus,
+  onGoal,
   onEmpty,
   ...props
 }: ViewProps<TaskListProjection<GoalNode>>) {
   const newArea = freeSquare(board);
+  const core = board.core.goal;
   return (
     <div className="task-list">
+      <h2 className="sheet-title">
+        <button
+          type="button"
+          className="list-heading"
+          aria-label={COPY.board.openCore(board.achievement_pct)}
+          onClick={() => (core ? onGoal(core) : onEmpty(board.core))}
+        >
+          <ColorDot color={core?.color} />
+          <span>{COPY.newPlan.previewCore}</span>
+          <small>{board.achievement_pct}%</small>
+          <RightIcon small />
+        </button>
+      </h2>
       {layout.areas.map((area) => {
         const free = freeSquare(board, area.position_index);
         return (
@@ -37,7 +52,7 @@ export function TaskListView({
             </h2>
             <ul className="goal-cards">
               {area.actions.map((item) => (
-                <ActionCard key={item.goal.id} item={item} {...props} />
+                <ActionCard key={item.goal.id} item={item} onGoal={onGoal} {...props} />
               ))}
               {free ? <AddCard label={COPY.board.addGoal} onClick={() => onEmpty(free)} /> : null}
             </ul>

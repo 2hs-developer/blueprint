@@ -12,6 +12,7 @@ export const COPY = {
     save: '저장하기',
     cancel: '그만두기',
     undo: '되돌리기',
+    offline: '인터넷에 연결한 뒤 다시 눌러 주세요.',
     loadFailed: '불러오지 못했어요',
     loadFailedHelp: '인터넷 연결을 확인하고 다시 시도해 주세요.',
   },

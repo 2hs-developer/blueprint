@@ -1,68 +1,38 @@
 'use client';
 
-import { COPY, deviceClock, type HomePick, type TodayApi } from '@blueprint/client';
-import { useCallback, useRef, useState } from 'react';
-import type { ToastAction } from './ui';
+import { deviceClock, type TodayApi } from '@blueprint/client';
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
+import { goalSaves, toggleGoal, type Completable, type SavesPage } from '../lib/goal-saves';
 
-export type Completable = Pick<HomePick, 'kind' | 'goal_id' | 'cell_id'>;
+export type { Completable };
 
 /**
- * One tap completes (or takes back) a goal or today's check of a habit. The
- * screen changes at once; the save follows, and is undone on screen when it
- * fails. Taps on the same goal are saved in the order they were made.
+ * Completing goals on a screen (see `toggleGoal`). The screen is read again
+ * after every save of a goal, and shows its messages. `screenDay` is the
+ * local date the screen was read for.
  */
 export function useCompletion(
   today: TodayApi | null,
-  reload: () => Promise<void>,
-  show: (message: string, action?: ToastAction) => void,
+  reload: SavesPage['reload'],
+  show: SavesPage['show'],
+  screenDay: string | undefined,
 ) {
-  const [pending, setPending] = useState<ReadonlyMap<string, boolean>>(new Map());
-  const jobs = useRef(new Map<string, Promise<boolean>>());
+  useEffect(() => goalSaves.attach({ reload, show }), [reload, show]);
+  const shown = useSyncExternalStore(goalSaves.subscribe, goalSaves.getShown, goalSaves.getShown);
+  const pending = useMemo(() => {
+    const done = new Map<string, boolean>();
+    for (const [id, state] of shown) if (state.done !== undefined) done.set(id, state.done);
+    return done;
+  }, [shown]);
 
   const toggle = useCallback(
     (item: Completable, done: boolean) => {
       if (!today) return;
-      const run = (target: boolean, message: string, undo: boolean) => {
-        const id = item.goal_id;
-        setPending((current) => new Map(current).set(id, target));
-        const before = jobs.current.get(id) ?? Promise.resolve(true);
-        const job: Promise<boolean> = before.then(async (saved) => {
-          // The tap this one builds on was not saved, so there is nothing to change.
-          if (!saved) return false;
-          const clock = deviceClock();
-          try {
-            if (target) await today.completeGoal(item, clock);
-            else await today.uncompleteGoal(item, clock);
-            return true;
-          } catch {
-            show(COPY.toast.saveFailed);
-            return false;
-          }
-        });
-        jobs.current.set(id, job);
-        show(
-          message,
-          undo
-            ? { label: COPY.common.undo, run: () => run(!target, COPY.toast.undone, false) }
-            : undefined,
-        );
-        void job.then(reload).finally(() => {
-          // A newer tap on the same goal keeps its own state on screen.
-          if (jobs.current.get(id) !== job) return;
-          jobs.current.delete(id);
-          setPending((current) => {
-            const next = new Map(current);
-            next.delete(id);
-            return next;
-          });
-        });
-      };
-      const habit = item.kind === 'habit';
-      if (done) run(true, habit ? COPY.toast.habitDone : COPY.toast.completed, true);
-      else run(false, habit ? COPY.toast.habitUndone : COPY.toast.uncompleted, false);
+      const now = deviceClock().today;
+      toggleGoal(goalSaves, today, item, done, { today: now, screen: screenDay ?? now });
     },
-    [today, reload, show],
+    [today, screenDay],
   );
 
-  return { pending, toggle };
+  return { pending, shown, toggle };
 }

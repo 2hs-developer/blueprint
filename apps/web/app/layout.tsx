@@ -2,6 +2,7 @@ import { toCssVariables } from '@blueprint/client';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { AccountProvider } from '../components/account';
+import { OfflineGuard } from '../components/offline-guard';
 import { themeBootScript } from '../lib/theme';
 // Self-hosted: Next.js serves these files itself. The browser downloads only
 // the pieces of the font that hold the characters on the page. Licence:
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body>
         <AccountProvider>{children}</AccountProvider>
+        <OfflineGuard />
       </body>
     </html>
   );

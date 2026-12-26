@@ -2,9 +2,9 @@
 
 import { COPY, TITLE_LIMITS, titleProblem, toAppError, type BoardsApi } from '@blueprint/client';
 import type { Board } from '@blueprint/shared-types';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { RightIcon } from './icons';
-import { Button, ConfirmDialog, ErrorBanner, Sheet, TextField } from './ui';
+import { Button, ConfirmDialog, ErrorBanner, Sheet, TitleField } from './ui';
 
 type Mode = 'menu' | 'rename' | 'duplicate' | 'delete';
 
@@ -48,11 +48,23 @@ export function BoardMenu({
     setMode(next);
   }
 
-  async function run(action: () => Promise<void>) {
+  // What follows a change is for the screen that asked: not after leaving it.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  /** Nothing closes the menu while its change is being carried out. */
+  const close = () => !busy && onClose();
+
+  async function run<T>(action: () => Promise<T>, then: (result: T) => void) {
     setBusy(true);
     setError(null);
     try {
-      await action();
+      const result = await action();
+      if (mounted.current) then(result);
     } catch (cause) {
       const { code, message } = toAppError(cause);
       setError(code === 'unknown' ? COPY.toast.saveFailed : message);
@@ -70,12 +82,7 @@ export function BoardMenu({
         danger
         busy={busy}
         error={error}
-        onConfirm={() =>
-          void run(async () => {
-            await api.deleteBoard(board.id);
-            onDeleted();
-          })
-        }
+        onConfirm={() => void run(() => api.deleteBoard(board.id), onDeleted)}
         onClose={() => go('menu')}
       />
     );
@@ -83,26 +90,26 @@ export function BoardMenu({
 
   if (mode === 'rename') {
     return (
-      <Sheet open onClose={onClose} title={COPY.boardMenu.rename} onBack={() => go('menu')}>
+      <Sheet open onClose={close} title={COPY.boardMenu.rename} onBack={() => !busy && go('menu')}>
         <form
           className="sheet-content"
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
             if (problem) return;
-            void run(async () => {
-              await api.updateBoard(board.id, { title: title.trim() });
-              onChanged(COPY.boardMenu.renamed);
-            });
+            void run(
+              () => api.updateBoard(board.id, { title: title.trim() }),
+              () => onChanged(COPY.boardMenu.renamed),
+            );
           }}
         >
-          <TextField
+          <TitleField
             label={COPY.boardMenu.renameLabel}
             value={title}
             data-autofocus
             error={problem}
             maxLength={Math.max(TITLE_LIMITS.board, board.title.length) + 40}
-            onChange={(event) => setTitle(event.target.value)}
+            onChange={setTitle}
           />
           {error ? <ErrorBanner message={error} /> : null}
           <Button type="submit" busy={busy} disabled={problem !== null}>
@@ -115,7 +122,12 @@ export function BoardMenu({
 
   if (mode === 'duplicate') {
     return (
-      <Sheet open onClose={onClose} title={COPY.boardMenu.duplicate} onBack={() => go('menu')}>
+      <Sheet
+        open
+        onClose={close}
+        title={COPY.boardMenu.duplicate}
+        onBack={() => !busy && go('menu')}
+      >
         <div className="sheet-content">
           <p className="muted">{COPY.boardMenu.duplicateHelp}</p>
           <label className="check">
@@ -130,14 +142,14 @@ export function BoardMenu({
           <Button
             busy={busy}
             onClick={() =>
-              void run(async () => {
-                onDuplicated(
-                  await api.duplicateBoard(board.id, {
+              void run(
+                () =>
+                  api.duplicateBoard(board.id, {
                     title: copyTitle(board.title),
                     resetProgress: reset,
                   }),
-                );
-              })
+                onDuplicated,
+              )
             }
           >
             {COPY.boardMenu.duplicate}
@@ -148,7 +160,7 @@ export function BoardMenu({
   }
 
   return (
-    <Sheet open onClose={onClose} title={board.title}>
+    <Sheet open onClose={close} title={board.title}>
       {error ? <ErrorBanner message={error} /> : null}
       <ul className="sheet-content is-tight">
         <li>
@@ -173,12 +185,13 @@ export function BoardMenu({
             className="sheet-row"
             disabled={busy}
             onClick={() =>
-              void run(async () => {
-                await api.updateBoard(board.id, { is_archived: !board.is_archived });
-                onChanged(
-                  board.is_archived ? COPY.boardMenu.restoredToast : COPY.boardMenu.archivedToast,
-                );
-              })
+              void run(
+                () => api.updateBoard(board.id, { is_archived: !board.is_archived }),
+                () =>
+                  onChanged(
+                    board.is_archived ? COPY.boardMenu.restoredToast : COPY.boardMenu.archivedToast,
+                  ),
+              )
             }
           >
             {board.is_archived ? COPY.boardMenu.restore : COPY.boardMenu.archive}

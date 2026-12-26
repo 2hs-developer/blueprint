@@ -14,8 +14,10 @@ import {
 import { summarizeHabits, type HabitDay } from '@blueprint/core';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { usePlanApis } from '../lib/boards';
+import { shownProgress } from '../lib/goal-saves';
+import { useLatestLoad } from '../lib/use-latest-load';
 import { CheckButton } from './check-button';
 import { useCompletion } from './completion';
 import { GoalSheet } from './goal-sheet';
@@ -26,8 +28,8 @@ import {
   Button,
   ButtonLink,
   LoadingScreen,
+  LoadNotice,
   Message,
-  OfflineBanner,
   ProgressBar,
   Sheet,
   useToast,
@@ -140,6 +142,8 @@ function BoardSwitcher({
 }
 
 interface Loaded {
+  /** The board the address asked for when this was read. */
+  wanted: string | null;
   boards: BoardSummary[];
   /** Null when there is no board to show: the home is then the new-plan input. */
   home: OpenedHome | null;
@@ -152,45 +156,35 @@ export function Home() {
   const router = useRouter();
   const wanted = useSearchParams().get('board');
   const { toast, show, visible: toastVisible } = useToast();
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [read, setRead] = useState<Loaded | null>(null);
+  const [failure, setFailure] = useState<{ wanted: string | null } | null>(null);
   const [switcher, setSwitcher] = useState(false);
   const [goalId, setGoalId] = useState<string | null>(null);
-  /** The newest load wins when several overlap. */
-  const run = useRef(0);
 
-  const load = useCallback(async () => {
-    if (!apis) return;
-    run.current += 1;
-    const mine = run.current;
+  const readHome = useCallback(async (): Promise<Loaded> => {
+    if (!apis) throw new Error('not configured');
     const clock = deviceClock();
-    try {
-      const [boards, last] = await Promise.all([
-        apis.boards.listBoards(),
-        // Only decides which board opens first; not worth failing the home for.
-        wanted ? null : apis.today.lastWorkedOnBoard().catch(() => null),
-      ]);
-      const chosen = chooseHomeBoard(boards, wanted, last);
-      const home = chosen
-        ? await apis.today.openHome(chosen.board.id, clock, HOME_PICK_LIMIT)
-        : null;
-      if (mine !== run.current) return;
-      setLoaded({ boards, home, today: clock.today });
-      setFailed(false);
-    } catch {
-      if (mine === run.current) setFailed(true);
-    }
+    const [boards, last] = await Promise.all([
+      apis.boards.listBoards(),
+      // Only decides which board opens first; not worth failing the home for.
+      wanted ? null : apis.today.lastWorkedOnBoard().catch(() => null),
+    ]);
+    const chosen = chooseHomeBoard(boards, wanted, last);
+    const home = chosen ? await apis.today.openHome(chosen.board.id, clock, HOME_PICK_LIMIT) : null;
+    return { wanted, boards, home, today: clock.today };
   }, [apis, wanted]);
+  const load = useLatestLoad(apis ? readHome : null, {
+    loaded(value) {
+      setRead(value);
+      setFailure(null);
+    },
+    failed: () => setFailure({ wanted }),
+  });
+  const failed = failure?.wanted === wanted;
+  // The board before stays until the chosen one is here, but not in its place.
+  const loaded = failed && read?.wanted !== wanted ? null : read;
 
-  useEffect(() => {
-    void load();
-    // Coming back to the tab: a new day, another device or an AI may have changed it.
-    const onVisible = () => document.visibilityState === 'visible' && void load();
-    document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [load]);
-
-  const { pending, toggle } = useCompletion(apis?.today ?? null, load, show);
+  const { toggle, pending, shown } = useCompletion(apis?.today ?? null, load, show, loaded?.today);
   const home = loaded?.home ?? null;
   const today = loaded?.today ?? '';
   const habitDays = useMemo<ReadonlyMap<string, HabitDay>>(
@@ -244,6 +238,7 @@ export function Home() {
       currentPct={home?.model.progress_pct ?? 0}
       onChoose={(id) => {
         setSwitcher(false);
+        if (!navigator.onLine) return show(COPY.common.offline);
         router.replace(`/?board=${id}`);
       }}
       onClose={() => setSwitcher(false)}
@@ -278,6 +273,7 @@ export function Home() {
   const picks = model.picks.map((pick) => ({
     ...pick,
     done: pending.get(pick.goal_id) ?? pick.done,
+    progress_pct: shownProgress(pick.progress_pct, shown.get(pick.goal_id)),
   }));
   const headline = homeHeadline({ ...model, picks });
   // The last row stays while its undo is on offer; then the message takes over.
@@ -298,7 +294,7 @@ export function Home() {
         </button>
         <Gear />
       </div>
-      <OfflineBanner />
+      <LoadNotice failed={failed} onRetry={load} />
 
       {listed ? (
         <>
@@ -353,7 +349,6 @@ export function Home() {
         onSaved={load}
         onToggle={toggle}
         onClose={() => setGoalId(null)}
-        show={show}
       />
       {switcherSheet}
       {toast}
