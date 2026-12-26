@@ -238,6 +238,7 @@ export function Home() {
       currentPct={home?.model.progress_pct ?? 0}
       onChoose={(id) => {
         setSwitcher(false);
+        if (!navigator.onLine) return show(COPY.common.offline);
         router.replace(`/?board=${id}`);
       }}
       onClose={() => setSwitcher(false)}

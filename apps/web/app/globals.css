@@ -646,6 +646,15 @@ button {
   text-underline-offset: 4px;
 }
 
+/* Only carries a toast above an open sheet; it has no looks of its own. */
+.toast-layer {
+  inset: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
+}
+
 /* Inside a sheet the message stands above it, so it never covers a button. */
 .sheet .toast-area {
   top: 24px;
@@ -1239,6 +1248,315 @@ main h1:focus {
 
 .mini-board .skeleton:nth-child(3n) {
   animation-delay: 0.4s;
+}
+
+/* Formats of one plan (D-48) ------------------------------------------------ */
+.icon .is-solid {
+  fill: currentColor;
+  stroke: none;
+}
+
+.format-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.format-picker button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 72px;
+  padding: 8px;
+  border-radius: 16px;
+  background: var(--bp-surface);
+  color: var(--bp-text-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.format-picker [aria-pressed='true'],
+.format-options [aria-pressed='true'],
+.format-options [aria-pressed='true'] .caption {
+  color: var(--bp-accent);
+}
+
+.format-picker [aria-pressed='true'],
+.format-options [aria-pressed='true'] {
+  background: var(--bp-accent-soft);
+  box-shadow: inset 0 0 0 2px var(--bp-accent);
+}
+
+.format-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 48px;
+  min-height: 48px;
+}
+
+.format-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.format-options button {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 80px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--bp-canvas);
+}
+
+.format-options .caption {
+  display: block;
+}
+
+.plan-preview {
+  flex: none;
+  touch-action: pan-y;
+}
+
+/* Stays in reach under a plan that is longer than the screen. */
+@media (min-height: 600px) {
+  .bottom.is-sticky {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin-right: -24px;
+    margin-left: -24px;
+    margin-bottom: calc(-1 * max(40px, env(safe-area-inset-bottom)));
+    padding: 24px 24px max(40px, env(safe-area-inset-bottom));
+    background: linear-gradient(to bottom, transparent, var(--bp-canvas) 24px);
+  }
+
+  /* A focused goal is never hidden behind it. */
+  .task-list button,
+  .mind button {
+    scroll-margin-bottom: 240px;
+  }
+}
+
+.task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.list-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+}
+
+.list-heading small {
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--bp-text-muted);
+}
+
+.list-heading > .icon {
+  flex: none;
+  color: var(--bp-text-muted);
+}
+
+/* Mind map: areas and actions share rows; each row draws its own lines. ----- */
+.mind {
+  --node: 92px;
+  --row: 44px;
+  display: grid;
+  grid-template-columns: 24px var(--node) 32px minmax(0, 1fr);
+  grid-auto-rows: minmax(var(--row), auto);
+  line-height: 1.35;
+}
+
+.mind.is-board {
+  --row: 48px;
+}
+
+@media (min-width: 400px) {
+  .mind {
+    --node: 104px;
+  }
+}
+
+.mind-lines,
+.mind-nodes,
+.mind-leaves {
+  display: contents;
+}
+
+.mind-root {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  margin-bottom: 8px;
+  border-radius: 16px;
+  background: var(--bp-accent-soft);
+}
+
+.mind-root button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  border-radius: 16px;
+}
+
+.mind-nodes > li {
+  grid-column: 2;
+  display: flex;
+}
+
+.mind-leaves > li {
+  grid-column: 4;
+  display: flex;
+}
+
+.mind-node {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 4px 0;
+  border-radius: 12px;
+}
+
+.mind-node > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 3px;
+  border-radius: 12px;
+  background: var(--bp-surface);
+  text-align: center;
+}
+
+.mind-node[aria-pressed='true'] > span {
+  background: var(--bp-accent);
+  color: var(--bp-on-accent);
+}
+
+.mind-node.is-empty,
+.mind-leaf.is-empty {
+  color: var(--bp-text-muted);
+}
+
+.mind-leaf {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 0;
+}
+
+.mind-leaf > .icon,
+.mind-leaf > .caption {
+  flex: none;
+  color: var(--bp-text-muted);
+}
+
+.mind-trunk {
+  grid-column: 1;
+  position: relative;
+}
+
+.mind-trunk::before,
+.mind-trunk:not(.is-last)::after {
+  content: '';
+  position: absolute;
+  left: 7px;
+  box-sizing: border-box;
+  border: 0 solid var(--bp-bullet);
+}
+
+.mind-trunk::before {
+  top: 0;
+  width: 17px;
+  height: calc(50% + 1px);
+  border-width: 0 0 2px 2px;
+  border-bottom-left-radius: 8px;
+}
+
+.mind-trunk:not(.is-last)::after {
+  top: 0;
+  bottom: 0;
+  border-left-width: 2px;
+}
+
+/* From the core goal down to the first area. */
+.mind-trunk:first-child::before {
+  top: -8px;
+  height: calc(50% + 9px);
+}
+
+.mind-branch {
+  grid-column: 3;
+  position: relative;
+}
+
+.mind-branch i {
+  position: absolute;
+  left: 11px;
+  border: 0 solid var(--bp-accent);
+}
+
+.mind-branch .is-up {
+  top: 0;
+  height: calc(50% + 1px);
+  border-left-width: 2px;
+}
+
+.mind-branch .is-down {
+  top: calc(50% - 1px);
+  bottom: 0;
+  border-left-width: 2px;
+}
+
+.mind-branch .is-out,
+.mind-branch .is-through {
+  top: calc(50% - 1px);
+  left: 0;
+  width: 13px;
+  border-top-width: 2px;
+}
+
+.mind-branch .is-through {
+  width: 24px;
+}
+
+.mind-branch .is-first,
+.mind-branch .is-last {
+  width: 13px;
+}
+
+.mind-branch .is-first {
+  top: calc(50% - 1px);
+  bottom: 0;
+  border-width: 2px 0 0 2px;
+  border-top-left-radius: 8px;
+}
+
+.mind-branch .is-last {
+  top: 0;
+  height: calc(50% + 1px);
+  border-width: 0 0 2px 2px;
+  border-bottom-left-radius: 8px;
 }
 
 /* Settings ----------------------------------------------------------------- */

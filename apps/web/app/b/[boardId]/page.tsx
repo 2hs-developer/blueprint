@@ -10,13 +10,24 @@ import {
   type HabitWeek,
 } from '@blueprint/client';
 import { summarizeHabits } from '@blueprint/core';
+import type { GoalNode } from '@blueprint/shared-types';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useRequireUser } from '../../../components/account';
 import { BoardMenu } from '../../../components/board-menu';
+import { AreaScreen, SummaryCard } from '../../../components/board-parts';
 import { useCompletion } from '../../../components/completion';
 import { GoalSheet, type SheetTarget } from '../../../components/goal-sheet';
 import { DotsIcon, LeftIcon } from '../../../components/icons';
+import { FormatSwitch, useBoardFormat, withDefaultView } from '../../../components/plan-formats';
 import {
   Button,
   ButtonLink,
@@ -55,9 +66,13 @@ function BoardScreen() {
   const [failed, setFailed] = useState(false);
   const [target, setTarget] = useState<SheetTarget | null>(null);
   const [menu, setMenu] = useState(false);
+  /** Mind map: the area whose actions are shown. */
+  const [openAreaId, setOpenAreaId] = useState<string | null>(null);
   const deepLinked = useRef(false);
   /** The area was opened from the overview, so "back" is one step in history. */
   const cameFromOverview = useRef(false);
+  /** Where the overview was scrolled to when an area was opened. */
+  const overviewScroll = useRef(0);
 
   const readBoard = useCallback(async () => {
     const { today } = deviceClock();
@@ -85,6 +100,28 @@ function BoardScreen() {
     }
   }, [loaded]);
 
+  /** The board in the address: an answer for another one is dropped. */
+  const shownId = useRef(boardId);
+  useEffect(() => {
+    shownId.current = boardId;
+  }, [boardId]);
+  const { format, choose } = useBoardFormat(
+    loaded?.detail ?? null,
+    apis?.formats ?? null,
+    (id, view) => {
+      setLoaded((current) =>
+        current?.detail.board.id === id
+          ? {
+              ...current,
+              detail: { ...current.detail, views: withDefaultView(current.detail.views, view) },
+            }
+          : current,
+      );
+      // A read that began before the save still has the old format: replace it.
+      if (id === shownId.current) void load();
+    },
+    show,
+  );
   const habits = useMemo(
     () =>
       loaded
@@ -96,8 +133,16 @@ function BoardScreen() {
   const open = useMemo(() => {
     if (!loaded) return null;
     const goals = loaded.detail.goals.map((goal) => withShown(goal, shown.get(goal.id)));
-    return openBoard({ ...loaded.detail, goals }, viewRegistry);
-  }, [loaded, shown]);
+    return openBoard({ ...loaded.detail, goals }, viewRegistry, format);
+  }, [loaded, shown, format]);
+
+  // Back from an area: the overview is where it was left.
+  const focused = params.get('area');
+  useLayoutEffect(() => {
+    if (focused !== null || overviewScroll.current === 0) return;
+    window.scrollTo(0, overviewScroll.current);
+    overviewScroll.current = 0;
+  }, [focused]);
 
   if (!ready || !apis) return <LoadingScreen />;
 
@@ -146,9 +191,10 @@ function BoardScreen() {
   const { detail, week } = loaded;
   const { board } = detail;
   const View = open?.renderer.component;
-  const wanted = areaParam(params.get('area'));
+  const wanted = areaParam(focused);
   const area = open?.projection.areas.find((item) => item.position_index === wanted) ?? null;
   const areaGoal = area?.sub.goal ?? null;
+  const empty = open?.projection.areas.every((item) => !item.sub.goal) ?? true;
 
   function onFocus(position: number | null) {
     if (position === null) {
@@ -159,6 +205,7 @@ function BoardScreen() {
     }
     window.history.pushState(null, '', `/b/${board.id}?area=${position}`);
     cameFromOverview.current = true;
+    if (!areaGoal) overviewScroll.current = window.scrollY;
     window.scrollTo(0, 0);
   }
 
@@ -182,15 +229,44 @@ function BoardScreen() {
     );
   }
 
+  function onGoal(goal: GoalNode) {
+    const square = open?.projection.cells.find((item) => item.goal?.id === goal.id);
+    if (square) onSquare(square);
+  }
+
+  const shared = {
+    habits,
+    pending,
+    openAreaId,
+    onOpenArea: setOpenAreaId,
+    onFocus,
+    onGoal,
+    onEmpty: onSquare,
+    onToggle: (goal: GoalNode, done: boolean) => {
+      const cell = detail.cells.find((item) => item.goal_node_id === goal.id);
+      onToggle(goal.id, cell?.id ?? null, done);
+    },
+  };
+
   return (
     <main className="screen is-plain">
       <div className="nav">
         <ButtonBack
           onClick={() => {
             if (areaGoal) onFocus(null);
+            else if (!navigator.onLine) show(COPY.common.offline);
             else router.push(board.is_archived ? '/' : `/?board=${board.id}`);
           }}
         />
+        {areaGoal ? null : (
+          <FormatSwitch
+            value={format}
+            onChoose={(next) => {
+              choose(next);
+              window.scrollTo(0, 0);
+            }}
+          />
+        )}
         <button
           type="button"
           className="icon-btn end"
@@ -206,23 +282,24 @@ function BoardScreen() {
       <LoadNotice failed={failed} onRetry={load} />
       {board.is_archived ? <p className="caption">{COPY.board.archived}</p> : null}
 
-      {open && View ? (
-        <View
-          projection={open.projection}
-          focus={areaGoal ? wanted : null}
-          onFocus={onFocus}
-          onSquare={onSquare}
-          habits={habits}
-          pending={pending}
-          onToggle={(square, done) => {
-            if (!square.goal) return;
-            const cell = detail.cells.find((item) => item.goal_node_id === square.goal?.id);
-            onToggle(square.goal.id, cell?.id ?? null, done);
-          }}
-        />
-      ) : (
-        <Message title={COPY.board.noView} help={COPY.board.noViewHelp} />
-      )}
+      {area && areaGoal ? (
+        <AreaScreen area={area} {...shared} />
+      ) : open && View ? (
+        <>
+          <div className="lead">
+            <h1 className="title">{open.projection.core.goal?.title}</h1>
+            {empty ? (
+              <p>{format === 'mandalart' ? COPY.board.emptyHelp : COPY.board.emptyHelpOutline}</p>
+            ) : null}
+          </div>
+          <View layout={open.layout} board={open.projection} {...shared} />
+          {empty ? null : (
+            <div className="bottom is-sticky">
+              <SummaryCard projection={open.projection} />
+            </div>
+          )}
+        </>
+      ) : null}
 
       <GoalSheet
         target={target}

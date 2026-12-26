@@ -5,20 +5,21 @@ import {
   NEW_PLAN_CHIPS,
   NEW_PLAN_MAX_LENGTH,
   createNewPlanFlow,
-  createPlan,
+  createPlanInFormat,
   defaultPlanYear,
   draftPlan,
   newPlanBlocker,
   type NewPlanFlow,
 } from '@blueprint/client';
-import { MANDALART_SLOT_POSITIONS } from '@blueprint/shared-types';
+import type { PlanFormat } from '@blueprint/shared-types';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { PlanApis } from '../lib/boards';
 import { CloseIcon, LeftIcon } from './icons';
-import { LivePreview, ReadOnlyBoard } from './plan-preview';
-import { Button, ConfirmDialog, Message, useToast } from './ui';
+import { FormatPicker } from './plan-formats';
+import { LivePreview, PlanPreview } from './plan-preview';
+import { Button, ConfirmDialog, ErrorBanner, Message, useToast } from './ui';
 
 /**
  * S-02: write a line or two, look at the draft, start. Used by `/new` and by
@@ -34,7 +35,7 @@ export function NewPlan({ apis, nav }: { apis: PlanApis; nav?: ReactNode }) {
   const [flow] = useState<NewPlanFlow>(() =>
     createNewPlanFlow({
       draft: (input, year) => draftPlan(apis.client, input, year),
-      create: (plan) => createPlan(apis.boards, plan),
+      create: createPlanInFormat(apis.boards, apis.formats),
     }),
   );
   const state = useSyncExternalStore(flow.subscribe, flow.getState, flow.getState);
@@ -48,10 +49,10 @@ export function NewPlan({ apis, nav }: { apis: PlanApis; nav?: ReactNode }) {
     router.replace(state.drafted ? `/?board=${state.boardId}` : `/b/${state.boardId}`);
   }, [state, router]);
 
+  /** Shown above the button: a toast would lie on the button to press again. */
   const createError = 'createError' in state ? state.createError : null;
-  useEffect(() => {
-    if (createError) show(createError);
-  }, [createError, state, show]);
+  /** The board is made: only saving the text again is offered, never another plan. */
+  const textNotSaved = 'textNotSaved' in state && state.textNotSaved === true;
 
   function start() {
     if (blocker) {
@@ -109,7 +110,7 @@ export function NewPlan({ apis, nav }: { apis: PlanApis; nav?: ReactNode }) {
         type="button"
         className="icon-btn"
         aria-label={COPY.common.back}
-        disabled={state.step !== 'input' && state.creating}
+        disabled={state.step !== 'input' && (state.creating || textNotSaved)}
         onClick={flow.backToInput}
       >
         <LeftIcon />
@@ -122,22 +123,31 @@ export function NewPlan({ apis, nav }: { apis: PlanApis; nav?: ReactNode }) {
     return (
       <main className="screen is-plain">
         {back}
-        <Message
-          title={limited ? COPY.newPlan.limited : COPY.newPlan.failed}
-          help={limited ? COPY.newPlan.limitedHelp : COPY.newPlan.failedHelp}
-        />
+        {textNotSaved && createError ? (
+          <Message title={createError} />
+        ) : (
+          <Message
+            title={limited ? COPY.newPlan.limited : COPY.newPlan.failed}
+            help={limited ? COPY.newPlan.limitedHelp : COPY.newPlan.failedHelp}
+          />
+        )}
         <div className="bottom">
-          {limited ? null : (
+          {createError && !textNotSaved ? <ErrorBanner message={createError} /> : null}
+          {limited || textNotSaved ? null : (
             <Button disabled={state.creating} onClick={start}>
               {COPY.newPlan.again}
             </Button>
           )}
           <Button
-            variant={limited ? 'primary' : 'ghost'}
+            variant={limited || textNotSaved ? 'primary' : 'ghost'}
             busy={state.creating}
             onClick={flow.startBlank}
           >
-            {limited ? COPY.newPlan.fillMyselfOnly : COPY.newPlan.fillMyself}
+            {textNotSaved
+              ? COPY.common.retry
+              : limited
+                ? COPY.newPlan.fillMyselfOnly
+                : COPY.newPlan.fillMyself}
           </Button>
         </div>
         {toast}
@@ -146,22 +156,21 @@ export function NewPlan({ apis, nav }: { apis: PlanApis; nav?: ReactNode }) {
   }
 
   if (state.step === 'preview') {
+    const choose = (format: PlanFormat) => {
+      flow.chooseFormat(format);
+      window.scrollTo(0, 0);
+    };
     return (
       <main className="screen is-plain">
         {back}
         <div className="lead">
           <h1 className="title">{state.plan.core_goal}</h1>
-          <p>{COPY.newPlan.previewHelp}</p>
+          <p>{COPY.newPlan.formatHelp}</p>
         </div>
-        <ReadOnlyBoard
-          core={COPY.newPlan.previewCore}
-          areas={(state.plan.sub_goals ?? []).map((area, index) => ({
-            position: MANDALART_SLOT_POSITIONS[index]!,
-            title: area.title,
-            actions: area.actions ?? [],
-          }))}
-        />
-        <div className="bottom">
+        <PlanPreview draft={state.plan} format={state.format} onChoose={choose} />
+        <div className="bottom is-sticky">
+          {createError ? <ErrorBanner message={createError} /> : null}
+          <FormatPicker value={state.format} disabled={state.creating} onChoose={choose} />
           <Button busy={state.creating} onClick={flow.accept}>
             {COPY.newPlan.accept}
           </Button>
@@ -243,7 +252,12 @@ export function NewPlan({ apis, nav }: { apis: PlanApis; nav?: ReactNode }) {
         message={COPY.newPlan.leaveHelp}
         confirmLabel={COPY.newPlan.leave}
         cancelLabel={COPY.newPlan.stay}
-        onConfirm={() => router.push('/')}
+        keep
+        onConfirm={() => {
+          if (navigator.onLine) return router.push('/');
+          setLeaving(false);
+          show(COPY.common.offline);
+        }}
         onClose={() => setLeaving(false)}
       />
       {toast}
