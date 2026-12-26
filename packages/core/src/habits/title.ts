@@ -8,7 +8,10 @@ import type { RepeatRuleInput } from '@blueprint/shared-types';
 //
 //   every day     매일, 날마다, 아침마다, 매끼, "하루 30분", "1일 1식"
 //   N per week    주 3회, 주 세 번, 일주일에 두 번, 매주 (= once)
-//   weekdays      평일, 주말, 매주 월수금, 토요일마다
+//   weekdays      평일, 매주 월수금, 토요일마다, 토·일
+//
+// 주말 is once a week unless it says how often: a hike on one of the two days
+// is all of it, not half.
 //
 // "아침 7시에 일어나기" and the like sound daily but do not say so: null.
 
@@ -67,6 +70,22 @@ const PER_WEEK = new RegExp(
     `(\\d+)\\s?[회번일]|(${NATIVE.join('|')})\\s?[번회]|([${SINO.join('')}])\\s?[회일]|(하루))` +
     `(?![제차째정간])`,
 );
+/** "2회", "한 번" on its own. */
+const COUNT = new RegExp(
+  `(?:^|\\s)(?:(\\d+)\\s?[회번]|(${NATIVE.join('|')})\\s?[번회]|([${SINO.join('')}])\\s?회)(?=\\s|$|씩)`,
+);
+
+/** The number in a match of `PER_WEEK` or `COUNT`; "하루" is one. */
+function timesOf([, digits, native, sino]: RegExpExecArray): number {
+  if (digits) return Number(digits);
+  if (native) return NATIVE.indexOf(native) + 1;
+  return sino ? SINO.indexOf(sino) + 1 : 1;
+}
+
+function weekly(times: number, most: number): RepeatRuleInput | null {
+  return times >= 1 && times <= most ? { kind: 'weekly_count', times_per_week: times } : null;
+}
+
 const EVERY_WEEK = /(?:^|\s)(?:매\s?주(?=\s|$|마다)|주마다)/;
 const EVERY_DAY = new RegExp(
   `(?:^|\\s)(?:매일(?=\\s|$|매일|같이|${TIME})|날마다|${TIME}마다|매\\s?끼(?=\\s|$|니|마다)|끼니마다)`,
@@ -141,34 +160,28 @@ export function repeatFromTitle(title: string): RepeatRuleInput | null {
   const perDay = PER_DAY.test(others);
 
   if (set) {
-    // "평일 주 3회", "주말에 한 번": which days is open.
-    if (week || new RegExp(`${NUM}\\s?[회번](?=\\s|$|씩)`).test(set.rest)) return null;
-    // "주말 하루는 쉬기": one of the two days.
-    if (set.weekend && /^(?:에|에는)?\s?하루/.test(set.rest)) return null;
+    const count = COUNT.exec(others);
+    // "평일 주 3회": which days is open.
+    if (!set.weekend && (week || count)) return null;
     // "평일 매일 30분" is every weekday; "매일 영어, 주말 등산" is two things.
     if (everyDay || perDay) {
       const next = set.rest.replace(/^(?:마다|에는|에|엔|은)?/, '');
       const start = [EVERY_DAY, PER_DAY].some((pattern) => pattern.exec(next)?.index === 0);
       if (!start) return null;
     }
-    return { kind: 'weekdays', weekdays: set.days };
+    if (!set.weekend) return { kind: 'weekdays', weekdays: set.days };
+    const said = week ?? count;
+    // "주말 스쿼트 30회" counts something else than days.
+    return weekly(said ? timesOf(said) : 1, 2);
   }
   if (week) {
     // "주 3회 하루 30분" says how long; "매일 5분, 주 3회 30분" is two things.
     if (everyDay) return null;
-    const [, digits, native, sino] = week;
-    const times = digits
-      ? Number(digits)
-      : native
-        ? NATIVE.indexOf(native) + 1
-        : sino
-          ? SINO.indexOf(sino) + 1
-          : 1;
-    return times >= 1 && times <= 7 ? { kind: 'weekly_count', times_per_week: times } : null;
+    return weekly(timesOf(week), 7);
   }
   if (EVERY_WEEK.test(text)) {
     if (everyDay || perDay || new RegExp(`${NUM}\\s?[회번](?=\\s|$|씩)`).test(text)) return null;
-    return { kind: 'weekly_count', times_per_week: 1 };
+    return weekly(1, 7);
   }
   return everyDay || perDay ? { kind: 'daily' } : null;
 }

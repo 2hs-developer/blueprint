@@ -9,7 +9,6 @@ const week = (times_per_week: number): RepeatRuleInput => ({
 });
 const on = (...weekdays: number[]): RepeatRuleInput => ({ kind: 'weekdays', weekdays });
 const weekdays = on(1, 2, 3, 4, 5);
-const weekend = on(6, 7);
 
 const REPEATS: [string, RepeatRuleInput][] = [
   // Every day
@@ -67,9 +66,18 @@ const REPEATS: [string, RepeatRuleInput][] = [
   ['평일에는 도시락 싸기', weekdays],
   ['평일 매일 30분 공부하기', weekdays],
   ['평일 하루 30분 영어 듣기', weekdays],
-  ['주말 아침 등산 가기', weekend],
-  ['주말마다 가족과 산책', weekend],
-  ['매주 주말 자전거 타기', weekend],
+  ['주말 아침 등산 가기', week(1)],
+  ['주말마다 가족과 산책', week(1)],
+  ['매주 주말 자전거 타기', week(1)],
+  ['주말 하루는 쉬기', week(1)],
+  ['주말 하루 2시간 공부하기', week(1)],
+  ['주말 등산 2회', week(2)],
+  ['주말에 두 번 달리기', week(2)],
+  ['주말 주 1회 등산', week(1)],
+  ['주말에 한 번 대청소', week(1)],
+  ['토요일마다 등산', on(6)],
+  ['토·일 등산', on(6, 7)],
+  ['매주 토일 등산', on(6, 7)],
   ['매주 월수금 헬스', on(1, 3, 5)],
   ['월수금 헬스장 가기', on(1, 3, 5)],
   ['매주 화목 요가', on(2, 4)],
@@ -127,7 +135,7 @@ const NOT: string[] = [
   '매일 먹을 영양제 고르기',
   '매일 쓰는 물건 정리하기',
   '주말 여행 가기',
-  '주말에 병원 한 번 가기',
+  '주말 스쿼트 30회',
   '주 4일 근무하는 회사 찾기',
   '주 5일제 회사로 이직하기',
   // Words that only look like one
@@ -149,8 +157,6 @@ const NOT: string[] = [
   '아침 7시에 일어나기',
   '아침 꼭 챙겨 먹기',
   '주말도 제때 일어나기',
-  '주말 하루는 쉬기',
-  '주말 하루 2시간 공부하기',
   '하루 3시간 걸리는 출퇴근 바꿔 보기',
   '이번 달 매일 걷기',
   '자기 전 스트레칭하기',
