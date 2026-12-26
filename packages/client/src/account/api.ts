@@ -44,8 +44,11 @@ export type SignUpResult =
 interface SignUpInput {
   email: string;
   password: string;
-  name: string;
-  consents: Consents;
+  /** Only the old sign-up asks for these two (D-59). Left out: not stored. */
+  name?: string;
+  consents?: Consents;
+  /** Which text was agreed to (`TERMS_VERSION`); see `agreedAtSignUp`. */
+  terms_version?: string;
   /** Where the confirmation link should land (web URL). */
   redirectTo?: string;
 }
@@ -136,9 +139,10 @@ export function createAccountApi(client: SupabaseClient) {
         options: {
           emailRedirectTo: input.redirectTo,
           data: {
-            name: input.name.trim(),
+            ...(input.name === undefined ? {} : { name: input.name.trim() }),
             terms_agreed_at: new Date().toISOString(),
-            marketing_opt_in: input.consents.marketing,
+            ...(input.terms_version === undefined ? {} : { terms_version: input.terms_version }),
+            ...(input.consents ? { marketing_opt_in: input.consents.marketing } : {}),
           },
         },
       });

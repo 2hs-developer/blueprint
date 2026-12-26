@@ -10,7 +10,9 @@ import {
   ONBOARDING_OPTIONS,
   PASSWORD_MIN_LENGTH,
   SIGNUP_STEPS,
+  TERMS_VERSION,
   agreeAll,
+  agreedAtSignUp,
   answerStep,
   button,
   colors,
@@ -354,6 +356,22 @@ describe('account api', () => {
     expect(sent.email).toBe('me@example.com');
     expect(sent.options.data).toMatchObject({ name: '홍길동', marketing_opt_in: false });
     expect(sent.options.data.terms_agreed_at).toBeTruthy();
+    expect(sent.options.data).not.toHaveProperty('terms_version');
+  });
+
+  it('signs up without a name, and keeps which text was agreed to', async () => {
+    const { api, calls } = fakeClient();
+    await api.signUp({
+      email: 'me@example.com',
+      password: 'long-enough-1',
+      terms_version: TERMS_VERSION,
+    });
+    const { data } = (calls[0]!.args[0] as { options: { data: Record<string, unknown> } }).options;
+    expect(Object.keys(data).sort()).toEqual(['terms_agreed_at', 'terms_version']);
+    expect(agreedAtSignUp(data)).toBe(true);
+    expect(agreedAtSignUp({ terms_agreed_at: data.terms_agreed_at })).toBe(false);
+    expect(agreedAtSignUp({ terms_version: '2026-01-01' })).toBe(false);
+    expect(agreedAtSignUp(null)).toBe(false);
   });
 
   it('reports an existing address and wrong credentials with clear errors', async () => {

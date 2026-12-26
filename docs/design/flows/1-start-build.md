@@ -87,6 +87,17 @@
 | 오늘 | `itemState` · `orderTodayItems` · `summarizeHabits` · `canCheckEarly` |
 | 이/가, 을/를 | `withParticle` |
 
+### `packages/client`에 있는 것 (웹과 앱이 함께 쓴다)
+
+| 쓰는 곳 | 이름 |
+| --- | --- |
+| 오늘의 말과 동그라미 | `talkOf` · `entriesOf` · `entryLines` · `weekOf` · `restOf` · `startWordOf`(`src/plan/today-lines.ts`). 모두 `readPlan`의 모양을 받는다. `OpenedHome`은 `planReadOf`로 바꾼다 |
+| 계획 탭 | `layoutOf` · `allAreas` · `planProgressOf` · `goalSide` · `timesOf`(`src/plan/layout.ts`). 횟수는 `readPlan(…, { counts: true })` |
+| 할 일 고치기 | `formOf` · `itemOf` · `changesOf` · `pickedDue`(`src/plan/item-form.ts`). 반복을 바꾸거나 끝내는 날은 `repeatFrom(board)` |
+| 시작 전의 계획 | `planOfRow` · `planOfHand` · `periodOf` · `draftFrom` · `startWords`(`src/start/open-plan.ts`). 보관함의 기한은 만든 날의 시작일에서 센 그대로 둔다 |
+| 가입 뒤 어디로 | `firstStep` · `wayOf`(`src/start/first-step.ts`). 누른 버튼과 1월 1일은 `StartDraft`의 `way`와 `january`에 있다 |
+| 동의 | 새 가입은 `legalNotices('new')`와 `TERMS_VERSION`, 옛 가입은 `LEGAL`. 전문가가 볼 것은 `LEGAL_TO_CHECK` |
+
 `stage`가 비어 있는 할 일: 계획 전체가 비어 있으면 옛 계획이니 지금처럼 보인다. 다른 할 일에 값이 있으면 방금 적은 일이니 하는 중으로 본다.
 
 ## 4. 정한 것과 이유

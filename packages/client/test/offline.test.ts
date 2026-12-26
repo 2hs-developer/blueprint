@@ -277,7 +277,8 @@ function createServer(time: ReturnType<typeof createTime>) {
         then: (resolve: (value: unknown) => unknown, reject: (error: unknown) => unknown) =>
           run().then(resolve, reject),
       };
-      for (const method of ['select', 'order', 'lte', 'limit']) chain[method] = () => chain;
+      for (const method of ['select', 'order', 'lte', 'limit', 'range'])
+        chain[method] = () => chain;
       return chain;
     },
     rpc: async (fn: string, args: Record<string, unknown>) => {
@@ -822,6 +823,18 @@ describe('replay', () => {
     const read = (await api.readPlan(BOARD, CLOCK, undefined, { saved_only: true }))!;
     expect(read.saved_at).not.toBeNull();
     expect(read.data).toEqual(saved.data);
+  });
+
+  it('gives the counts of all checks when asked, changes that wait included', async () => {
+    const { api, goOffline } = await setup();
+    const goal = uuid(HABIT);
+    expect((await api.readPlan(BOARD, CLOCK))!.data).not.toHaveProperty('check_counts');
+    await api.setHabitCheck(BOARD, { goal_id: goal, title: '스트레칭' }, CLOCK.today, true);
+    const read = async () => (await api.readPlan(BOARD, CLOCK, undefined, { counts: true }))!.data;
+    expect((await read()).check_counts).toEqual(new Map([[goal, 1]]));
+    goOffline();
+    await api.setHabitCheck(BOARD, { goal_id: goal, title: '스트레칭' }, CLOCK.today, false);
+    expect((await read()).check_counts?.get(goal)).toBe(0);
   });
 
   it('never undoes over a value set elsewhere', async () => {

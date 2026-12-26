@@ -31,6 +31,8 @@ export interface SavedPlan {
   logs: ProgressLog[];
   rules: GoalRepeatRule[];
   checks: HabitCheck[];
+  /** All checks of each habit, by goal id. Only when the read asked for it. */
+  check_counts?: Record<string, number>;
 }
 
 /**
@@ -119,6 +121,12 @@ export function parseSavedPlan(value: unknown, userId: string, boardId: string):
     rules: GoalRepeatRuleSchema.array().parse(raw.rules),
     checks: HabitCheckSchema.array().parse(raw.checks),
   };
+  if (raw.check_counts !== undefined) {
+    const counts = raw.check_counts as Record<string, number>;
+    check(typeof counts === 'object' && counts !== null);
+    check(Object.values(counts).every((count) => Number.isInteger(count) && count >= 0));
+    plan.check_counts = counts;
+  }
   check(plan.detail.board.id === boardId && plan.detail.board.user_id === userId);
   for (const row of [...plan.detail.goals, ...plan.detail.views, ...plan.rules, ...plan.checks]) {
     check(row.board_id === boardId && row.user_id === userId);
@@ -247,8 +255,17 @@ export function applyChange(
     const same = (row: HabitCheck) =>
       row.goal_node_id === goal.id && row.check_date === change.date;
     if (plan.checks.some(same) === change.checked) return plan;
+    const count = plan.check_counts?.[goal.id] ?? 0;
     return {
       ...plan,
+      ...(plan.check_counts
+        ? {
+            check_counts: {
+              ...plan.check_counts,
+              [goal.id]: Math.max(0, count + (change.checked ? 1 : -1)),
+            },
+          }
+        : {}),
       checks: change.checked
         ? [
             ...plan.checks,

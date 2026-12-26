@@ -3,6 +3,7 @@ import {
   mandalartProjector,
   placementsFromCells,
   resolveActiveView,
+  type ComputeProgressOptions,
   type MandalartArea,
   type MandalartCell,
   type MandalartProjection,
@@ -187,11 +188,14 @@ export interface OpenBoard<TComponent> {
  * Projects a board's Goal Graph through `format`, by default the view the board
  * opens in. A view without a renderer here falls back to 9칸 표, so a board is
  * never unreadable. Switching views never touches the goals.
+ * `progress`: `progressOptionsFor(detail.board)`, so that a plan counted by its
+ * items shows the percent it has everywhere else. Left out: counted as before.
  */
 export function openBoard<TComponent>(
   detail: BoardDetail,
   registry: RendererRegistry<TComponent>,
   format?: PlanFormat,
+  progress?: ComputeProgressOptions,
 ): OpenBoard<TComponent> | null {
   const wanted = format ?? resolveActiveView(detail.views)?.view_type ?? 'mandalart';
   const renderer = registry.get(wanted) ?? registry.get('mandalart');
@@ -204,11 +208,11 @@ export function openBoard<TComponent>(
     // In the database the square of a goal lives in `cells.position_index`.
     ...placementsFromCells(detail.cells),
   };
-  const layout: unknown = renderer.projector.project(detail.goals, config);
+  const layout: unknown = renderer.projector.project(detail.goals, config, progress);
   const projection = (
     renderer.viewType === 'mandalart'
       ? layout
-      : mandalartProjector.project(detail.goals, placementsFromCells(detail.cells))
+      : mandalartProjector.project(detail.goals, placementsFromCells(detail.cells), progress)
   ) as BoardProjection;
   return { renderer, layout, projection };
 }

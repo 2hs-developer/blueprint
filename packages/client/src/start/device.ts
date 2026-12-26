@@ -29,6 +29,9 @@ export interface HandDraft {
   change_id: string;
 }
 
+/** Which button was pressed: the line for the AI, or the list written by hand. */
+export type StartWay = 'line' | 'hand';
+
 /** What was typed on this device and is not a plan yet. */
 export interface StartDraft {
   line: string;
@@ -36,6 +39,13 @@ export interface StartDraft {
   line_at: string;
   /** The button was pressed: go on by itself after login. */
   pressed: boolean;
+  /** Which button it was; null before any, and in a draft kept by an older version. */
+  way: StartWay | null;
+  /**
+   * The plan that was moved to 1 January: its `make_id`, or the `change_id` of
+   * `hand`. Another plan starts as usual, so compare before using it.
+   */
+  january: string | null;
   /** The address given at sign-up or login; null while still a guest. */
   email: string | null;
   hand: HandDraft | null;
@@ -43,7 +53,9 @@ export interface StartDraft {
   saved_at: string;
 }
 
-export type StartDraftEdit = Partial<Pick<StartDraft, 'line' | 'pressed' | 'email'>> & {
+export type StartDraftEdit = Partial<
+  Pick<StartDraft, 'line' | 'pressed' | 'way' | 'january' | 'email'>
+> & {
   /** Null removes it. A new one gets its change id here. */
   hand?: Omit<HandDraft, 'change_id'> | null;
 };
@@ -98,6 +110,8 @@ function parseDraft(text: string): StartDraft {
     line: raw.line,
     line_at: TimestampSchema.parse(raw.line_at),
     pressed: raw.pressed,
+    way: raw.way === 'line' || raw.way === 'hand' ? raw.way : null,
+    january: typeof raw.january === 'string' ? raw.january : null,
     email: raw.email,
     hand: parseHand(raw.hand),
     saved_at: TimestampSchema.parse(raw.saved_at),
@@ -158,12 +172,23 @@ export function createStartDraftStore(
         const old: StartDraft =
           found.state === 'own' || found.state === 'unclaimed'
             ? found.draft
-            : { line: '', line_at: at, pressed: false, email: null, hand: null, saved_at: at };
+            : {
+                line: '',
+                line_at: at,
+                pressed: false,
+                way: null,
+                january: null,
+                email: null,
+                hand: null,
+                saved_at: at,
+              };
         const line = edit.line ?? old.line;
         const next: StartDraft = {
           line,
           line_at: line === old.line ? old.line_at : at,
           pressed: edit.pressed ?? old.pressed,
+          way: edit.way === undefined ? old.way : edit.way,
+          january: edit.january === undefined ? old.january : edit.january,
           email: viewer?.email ?? (edit.email === undefined ? old.email : edit.email),
           hand:
             edit.hand === undefined

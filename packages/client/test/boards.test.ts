@@ -208,6 +208,18 @@ describe('board model', () => {
     expect(table.layout).toBe(table.projection);
   });
 
+  it('counts the way the caller says, in the layout and in the squares', () => {
+    const made = registry();
+    made.register({ viewType: 'mindmap', projector: mindmapProjector, component: 'Mindmap' });
+    for (const format of ['mandalart', 'mindmap'] as const) {
+      const open = openBoard(detail(), made, format, { countBy: 'items' })!;
+      const area = open.projection.areas.find((item) => item.position_index === 0)!;
+      // (100 + 50) / 2: the empty squares do not count.
+      expect(area.achievement_pct).toBe(75);
+      expect(openBoard(detail(), made, format)!.projection.achievement_pct).toBe(7);
+    }
+  });
+
   it('turns a tap on a square into edit, add or a reason', () => {
     const data = detail();
     const { projection } = openBoard(data, registry())!;

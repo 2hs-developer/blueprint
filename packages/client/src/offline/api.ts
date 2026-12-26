@@ -99,6 +99,12 @@ export interface PlanRead {
   habits: HomeHabits;
   /** Today's changes and each goal's last one before today (see `OpenedHome`). */
   logs: ProgressLog[];
+  /**
+   * How often each repeating goal was done since it began, changes that wait
+   * included. Only with `readPlan(..., { counts: true })`, and left out when
+   * they could not be read: then say nothing about it.
+   */
+  check_counts?: ReadonlyMap<string, number>;
 }
 
 /**
@@ -338,22 +344,33 @@ export function createOfflineApi(options: OfflineApiOptions) {
     boardId: string,
     clock: TodayClock,
     limit?: number,
-    /** `saved_only`: the list of boards got no answer either, so do not wait again. */
-    options: { saved_only?: boolean } = {},
+    /**
+     * `saved_only`: the list of boards got no answer either, so do not wait again.
+     * `counts`: also `check_counts`, one more request, for the Plan tab.
+     */
+    options: { saved_only?: boolean; counts?: boolean } = {},
   ): Promise<OfflineRead<PlanRead> | null> {
     if (!IdSchema.safeParse(boardId).success) return null;
     const at = current();
     const dayStart = startOfLocalDay(clock);
     const load = async (): Promise<SavedPlan | null> => {
-      const [detail, todayLogs, lastLogs, week] = await Promise.all([
+      const [detail, todayLogs, lastLogs, week, counts] = await Promise.all([
         boards.getBoard(boardId),
         today.listTodayLogs(boardId, dayStart),
         today.listLastLogs(boardId, dayStart),
         habits.listWeek(boardId, clock.today),
+        // The plan is worth showing without them.
+        options.counts ? habits.listCheckCounts(boardId).catch(() => null) : null,
       ]);
       if (!detail) return null;
       const { rules, checks } = await weekOfPlan(habits, week, detail.board, clock);
-      return { detail, logs: [...todayLogs, ...lastLogs], rules, checks };
+      return {
+        detail,
+        logs: [...todayLogs, ...lastLogs],
+        rules,
+        checks,
+        ...(counts ? { check_counts: Object.fromEntries(counts) } : {}),
+      };
     };
     const fresh = options.saved_only
       ? null
@@ -385,6 +402,9 @@ export function createOfflineApi(options: OfflineApiOptions) {
         home: buildHomeModel(shown.detail, shown.logs, clock, limit, week),
         habits: week,
         logs: shown.logs,
+        ...(shown.check_counts
+          ? { check_counts: new Map(Object.entries(shown.check_counts)) }
+          : {}),
       },
       saved_at,
     };

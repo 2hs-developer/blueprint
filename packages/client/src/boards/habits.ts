@@ -12,6 +12,7 @@ import {
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError, toAppError } from '../account/errors.js';
 import { changeIdArg, type ChangeOptions } from '../change-id.js';
+import { deviceClock } from '../today/clock.js';
 import type { ClientSource } from './api.js';
 
 /** One week of a board's habits: what a routine table or a week row needs. */
@@ -23,6 +24,9 @@ export interface HabitWeek {
   /** The checks that fall in this week. */
   checks: HabitCheck[];
 }
+
+/** Rows of one answer; the server gives no more at a time. */
+const COUNT_PAGE = 1000;
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -76,12 +80,16 @@ export function createHabitsApi(client: SupabaseClient, source: ClientSource) {
       });
     },
 
-    /** Stops repeating. The goal keeps its value and takes direct input again. */
-    clearRepeat(goalId: string): Promise<GoalNode> {
+    /**
+     * Stops repeating. The goal keeps its value and takes direct input again.
+     * `from`: the first day without it, `repeatFrom(board)`. Left out: this
+     * device's day, which ends at 4 a.m., never the server's UTC date.
+     */
+    clearRepeat(goalId: string, from: string = deviceClock().today): Promise<GoalNode> {
       return rpc('set_goal_repeat', {
         p_goal_id: goalId,
         p_rule: null,
-        p_effective_from: null,
+        p_effective_from: localDate(from),
         p_source: source,
       });
     },
@@ -119,6 +127,25 @@ export function createHabitsApi(client: SupabaseClient, source: ClientSource) {
         rules: GoalRepeatRuleSchema.array().parse(rules.data ?? []),
         checks: HabitCheckSchema.array().parse(checks.data ?? []),
       };
+    },
+
+    /** On how many days each repeating goal of a board was done, since it began. */
+    async listCheckCounts(boardId: string): Promise<ReadonlyMap<string, number>> {
+      const counts = new Map<string, number>();
+      for (let from = 0; ; from += COUNT_PAGE) {
+        const { data, error } = await client
+          .from('habit_checks')
+          .select('goal_node_id')
+          .eq('board_id', boardId)
+          .order('id')
+          .range(from, from + COUNT_PAGE - 1);
+        if (error) throw toAppError(error);
+        const rows = (data ?? []) as { goal_node_id: string }[];
+        for (const { goal_node_id } of rows) {
+          counts.set(goal_node_id, (counts.get(goal_node_id) ?? 0) + 1);
+        }
+        if (rows.length < COUNT_PAGE) return counts;
+      }
     },
 
     /** Every rule version and check of one goal: what progress and streaks need. */

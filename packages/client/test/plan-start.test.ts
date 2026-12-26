@@ -35,6 +35,28 @@ describe('what was typed, on this device', () => {
     });
   });
 
+  it('keeps which button it was and the choice of 1 January', async () => {
+    const { store } = device();
+    await store.save({ line: LINE, pressed: true, way: 'hand', january: ID }, null);
+    await store.save({ line: `${LINE}!` }, null);
+    expect(await store.read(null)).toMatchObject({ draft: { way: 'hand', january: ID } });
+    await store.save({ way: 'line', january: null }, null);
+    expect(await store.read(null)).toMatchObject({ draft: { way: 'line', january: null } });
+  });
+
+  it('reads a draft kept before those two were', async () => {
+    const { storage, store } = device();
+    await store.save({ line: LINE, pressed: true, way: 'line' }, null);
+    const old = JSON.parse((await storage.getItem(START_DRAFT_KEY))!) as Record<string, unknown>;
+    delete old.way;
+    delete old.january;
+    await storage.setItem(START_DRAFT_KEY, JSON.stringify(old));
+    expect(await store.read(null)).toMatchObject({
+      state: 'own',
+      draft: { line: LINE, pressed: true, way: null, january: null },
+    });
+  });
+
   it('is not given to another account, and is replaced by what that one types', async () => {
     const { store } = device();
     await store.save({ line: LINE, pressed: true, email: ME.email }, null);

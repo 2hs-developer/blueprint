@@ -2,7 +2,7 @@ import { habitDays, habitPeriod, habitProgress } from '@blueprint/core';
 import type { GoalNode, GoalRepeatRule, HabitCheck } from '@blueprint/shared-types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
-import { AppError, createHabitsApi } from '../src/index.js';
+import { AppError, createHabitsApi, deviceClock } from '../src/index.js';
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const NOW = '2027-01-04T09:00:00+09:00';
@@ -123,11 +123,37 @@ describe('habits api', () => {
     ]);
   });
 
-  it('clears the rule with a null rule', async () => {
+  it('clears the rule from the day of the plan, else of the device, never a UTC date', async () => {
     const { api, calls } = fake();
+    await api.clearRepeat(GOAL, '2027-01-05');
     await api.clearRepeat(GOAL);
-    expect(calls[0]!.args).toEqual([
-      { p_goal_id: GOAL, p_rule: null, p_effective_from: null, p_source: 'web' },
+    const rule = { p_goal_id: GOAL, p_rule: null, p_source: 'web' };
+    expect(calls.map((call) => call.args[0])).toEqual([
+      { ...rule, p_effective_from: '2027-01-05' },
+      { ...rule, p_effective_from: deviceClock().today },
+    ]);
+    expect(() => api.clearRepeat(GOAL, 'today')).toThrow(AppError);
+  });
+
+  it('counts all checks of a board, page by page', async () => {
+    const rows = Array.from({ length: 1001 }, (_, n) => ({ goal_node_id: n % 2 ? 'a' : 'b' }));
+    const ranges: number[][] = [];
+    const chain: Record<string, unknown> = {};
+    for (const method of ['select', 'eq', 'order']) chain[method] = () => chain;
+    chain.range = async (from: number, to: number) => {
+      ranges.push([from, to]);
+      return { data: rows.slice(from, to + 1), error: null };
+    };
+    const api = createHabitsApi({ from: () => chain } as unknown as SupabaseClient, 'app');
+    expect(await api.listCheckCounts(BOARD)).toEqual(
+      new Map([
+        ['b', 501],
+        ['a', 500],
+      ]),
+    );
+    expect(ranges).toEqual([
+      [0, 999],
+      [1000, 1999],
     ]);
   });
 
