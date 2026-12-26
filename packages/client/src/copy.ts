@@ -168,6 +168,7 @@ export const COPY = {
     lastHelp: '지금 탈퇴하면 되돌릴 수 없어요.',
     working: '탈퇴를 처리하고 있어요',
     failed: '탈퇴를 마치지 못했어요.',
+    done: '탈퇴가 끝났어요. 그동안 함께해 주셔서 고마워요.',
   },
 } as const;
 

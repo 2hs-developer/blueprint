@@ -188,10 +188,10 @@ export default function SignupPage() {
   if (waiting) {
     return (
       <main className="screen">
-        <Header title="이메일 확인" />
+        <Header title="이메일 확인" quiet />
         <OfflineBanner />
         <div className="stack">
-          <h2 className="title">메일함에서 확인 링크를 눌러 주세요</h2>
+          <h1 className="title">메일함에서 확인 링크를 눌러 주세요</h1>
           <p className="muted">
             <strong>{flow.answers.email}</strong> 주소로 확인 메일을 보냈어요. 링크를 누른 뒤 아래
             버튼으로 계속하세요.
@@ -227,7 +227,7 @@ export default function SignupPage() {
 
   return (
     <main className="screen">
-      <Header title="회원가입" backHref="/login" />
+      <Header title="회원가입" quiet backHref="/login" />
       <div className="stack">
         <span className="caption">
           {position}/{total}
@@ -249,7 +249,7 @@ export default function SignupPage() {
                 onClick={() => open(folded)}
                 aria-label={`${FIELDS[folded].label} 수정`}
               >
-                <span>{shown}</span> ✎
+                <span>{shown}</span>
               </button>
             );
           })}
@@ -258,7 +258,7 @@ export default function SignupPage() {
 
       {step && field ? (
         <form className="stack-lg" onSubmit={next} noValidate>
-          <h2 className="title">{field.question}</h2>
+          <h1 className="title">{field.question}</h1>
           <TextField
             key={step}
             autoFocus
@@ -283,7 +283,7 @@ export default function SignupPage() {
 
       {done ? (
         <section className="stack-lg">
-          <h2 className="title">약관에 동의해 주세요</h2>
+          <h1 className="title">약관에 동의해 주세요</h1>
           <div className="card stack">
             <label className="check">
               <input
@@ -291,7 +291,7 @@ export default function SignupPage() {
                 checked={allAgreed(consents)}
                 onChange={(event) => setConsents(agreeAll(event.target.checked))}
               />
-              <strong>전체 동의</strong>
+              <span>전체 동의</span>
             </label>
             <label className="check">
               <input

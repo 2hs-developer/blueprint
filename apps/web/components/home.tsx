@@ -1,140 +1,361 @@
 'use client';
 
-import { VIEW_LABELS, shelveBoards, toAppError, type BoardSummary } from '@blueprint/client';
-import type { Board } from '@blueprint/shared-types';
+import {
+  COPY,
+  HOME_PICK_LIMIT,
+  chooseHomeBoard,
+  deviceClock,
+  homeHeadline,
+  pickMeta,
+  type BoardSummary,
+  type HomePick,
+  type OpenedHome,
+} from '@blueprint/client';
+import { summarizeHabits, type HabitDay } from '@blueprint/core';
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
-import { useBoardsApi } from '../lib/boards';
-import { BoardMenu } from './board-menu';
-import { Brand, ButtonLink, ErrorBanner, OfflineBanner, ProgressBar, useToast } from './ui';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { usePlanApis } from '../lib/boards';
+import { CheckButton } from './check-button';
+import { useCompletion } from './completion';
+import { GoalSheet } from './goal-sheet';
+import { CheckIcon, DownIcon, GearIcon, Mascot, PlusIcon, RightIcon } from './icons';
+import { NewPlan } from './new-plan';
+import {
+  Brand,
+  Button,
+  ButtonLink,
+  LoadingScreen,
+  Message,
+  OfflineBanner,
+  ProgressBar,
+  Sheet,
+  useToast,
+} from './ui';
 
-function BoardCard({ item, onMenu }: { item: BoardSummary; onMenu(board: Board): void }) {
-  const { board, achievement_pct } = item;
+const Gear = () => (
+  <Link href="/settings" className="icon-btn end" aria-label={COPY.common.settings}>
+    <GearIcon />
+  </Link>
+);
+
+function PickRow({
+  pick,
+  onToggle,
+  onOpen,
+}: {
+  pick: HomePick;
+  onToggle(done: boolean): void;
+  onOpen(): void;
+}) {
+  const meta = pickMeta(pick);
   return (
-    <li className="board-card">
-      <Link href={`/b/${board.id}`}>
-        <strong>{board.title}</strong>
-        <span className="small muted">
-          {VIEW_LABELS.mandalart.name} · {board.year}
-        </span>
-        <strong>{achievement_pct}%</strong>
-        <ProgressBar value={achievement_pct} label={`${board.title} 전체 달성률`} />
-      </Link>
+    <li className={`goal-row${pick.done ? ' is-done' : ''}`}>
+      <CheckButton title={pick.title} done={pick.done} onToggle={onToggle} />
       <button
         type="button"
-        className="icon-btn"
-        aria-label={`${board.title} 보드 관리`}
-        onClick={() => onMenu(board)}
+        className="goal-main"
+        aria-label={meta ? `${COPY.row.open(pick.title)}, ${meta.text}` : COPY.row.open(pick.title)}
+        onClick={onOpen}
       >
-        ⋯
+        <span className="goal-title">{pick.title}</span>
+        {meta ? (
+          <span className={`caption${meta.urgent ? ' is-urgent' : ''}`}>{meta.text}</span>
+        ) : null}
       </button>
     </li>
   );
 }
 
-/** S-01: every board at a glance, and the one way to start a new plan. */
+/** Every board, the archived ones last, and the way to a new plan. */
+function BoardSwitcher({
+  open,
+  boards,
+  currentId,
+  currentPct,
+  onChoose,
+  onClose,
+}: {
+  open: boolean;
+  boards: readonly BoardSummary[];
+  currentId: string | null;
+  currentPct: number;
+  onChoose(boardId: string): void;
+  onClose(): void;
+}) {
+  const active = boards.filter((item) => !item.board.is_archived);
+  const archived = boards.filter((item) => item.board.is_archived);
+  const years = new Set(boards.map((item) => item.board.year)).size > 1;
+  const detail = ({ board, achievement_pct }: BoardSummary) => {
+    const pct = `${board.id === currentId ? currentPct : achievement_pct}%`;
+    return years ? `${board.year}년 · ${pct}` : pct;
+  };
+  return (
+    <Sheet open={open} onClose={onClose} title={COPY.home.boards}>
+      <ul>
+        {active.map((item) => (
+          <li key={item.board.id}>
+            <button
+              type="button"
+              className="board-row"
+              aria-current={item.board.id === currentId || undefined}
+              onClick={() => onChoose(item.board.id)}
+            >
+              <span>
+                {item.board.title}
+                <span className="caption">{detail(item)}</span>
+              </span>
+              {item.board.id === currentId ? <CheckIcon /> : null}
+            </button>
+          </li>
+        ))}
+        <li>
+          <Link href="/new" className="board-row is-add">
+            <PlusIcon />
+            {COPY.home.newPlan}
+          </Link>
+        </li>
+      </ul>
+      {archived.length > 0 ? (
+        <>
+          <h3 className="section-title" style={{ marginTop: 16 }}>
+            {COPY.home.archived}
+          </h3>
+          <ul>
+            {archived.map((item) => (
+              <li key={item.board.id}>
+                <Link href={`/b/${item.board.id}`} className="board-row">
+                  <span>
+                    {item.board.title}
+                    <span className="caption">{detail(item)}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </Sheet>
+  );
+}
+
+interface Loaded {
+  boards: BoardSummary[];
+  /** Null when there is no board to show: the home is then the new-plan input. */
+  home: OpenedHome | null;
+  today: string;
+}
+
+/** S-01: what to do today on one board, and the way to the whole plan. */
 export function Home() {
-  const api = useBoardsApi();
-  const { toast, show } = useToast();
-  const [boards, setBoards] = useState<BoardSummary[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [year, setYear] = useState<number | null>(null);
-  const [menu, setMenu] = useState<Board | null>(null);
+  const apis = usePlanApis();
+  const router = useRouter();
+  const wanted = useSearchParams().get('board');
+  const { toast, show, visible: toastVisible } = useToast();
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [switcher, setSwitcher] = useState(false);
+  const [goalId, setGoalId] = useState<string | null>(null);
+  /** The newest load wins when several overlap. */
+  const run = useRef(0);
 
   const load = useCallback(async () => {
-    if (!api) return;
-    setError(null);
+    if (!apis) return;
+    run.current += 1;
+    const mine = run.current;
+    const clock = deviceClock();
     try {
-      setBoards(await api.listBoards());
-    } catch (cause) {
-      setError(toAppError(cause).message);
+      const [boards, last] = await Promise.all([
+        apis.boards.listBoards(),
+        // Only decides which board opens first; not worth failing the home for.
+        wanted ? null : apis.today.lastWorkedOnBoard().catch(() => null),
+      ]);
+      const chosen = chooseHomeBoard(boards, wanted, last);
+      const home = chosen
+        ? await apis.today.openHome(chosen.board.id, clock, HOME_PICK_LIMIT)
+        : null;
+      if (mine !== run.current) return;
+      setLoaded({ boards, home, today: clock.today });
+      setFailed(false);
+    } catch {
+      if (mine === run.current) setFailed(true);
     }
-  }, [api]);
+  }, [apis, wanted]);
 
   useEffect(() => {
     void load();
+    // Coming back to the tab: a new day, another device or an AI may have changed it.
+    const onVisible = () => document.visibilityState === 'visible' && void load();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
   }, [load]);
 
-  const shelf = shelveBoards(boards ?? [], year);
-  const done = (message: string) => {
-    setMenu(null);
-    show(message);
-    void load();
-  };
+  const { pending, toggle } = useCompletion(apis?.today ?? null, load, show);
+  const home = loaded?.home ?? null;
+  const today = loaded?.today ?? '';
+  const habitDays = useMemo<ReadonlyMap<string, HabitDay>>(
+    () =>
+      home
+        ? summarizeHabits(home.week.rules, home.week.checks, home.detail.board, today)
+        : new Map(),
+    [home, today],
+  );
+
+  if (!apis) return <LoadingScreen />;
+
+  if (!loaded) {
+    return failed ? (
+      <main className="screen is-plain">
+        <div className="nav">
+          <Brand />
+          <Gear />
+        </div>
+        <Message title={COPY.common.loadFailed} help={COPY.common.loadFailedHelp} />
+        <div className="bottom">
+          <Button onClick={() => void load()}>{COPY.common.retry}</Button>
+        </div>
+      </main>
+    ) : (
+      <main className="screen is-plain" aria-busy="true" aria-label={COPY.common.loading}>
+        <div className="nav" />
+        <div className="is-late">
+          <div className="lead">
+            <span className="skeleton" style={{ width: 240, height: 32 }} />
+          </div>
+          {[200, 168, 216].map((width) => (
+            <div key={width} className="row" style={{ minHeight: 72 }}>
+              <span className="skeleton" style={{ width: 24, height: 24, borderRadius: '50%' }} />
+              <span className="skeleton" style={{ width, height: 24 }} />
+            </div>
+          ))}
+        </div>
+        <div className="bottom is-late">
+          <span className="skeleton" style={{ height: 96, borderRadius: 24 }} />
+        </div>
+      </main>
+    );
+  }
+
+  const switcherSheet = (
+    <BoardSwitcher
+      open={switcher}
+      boards={loaded.boards}
+      currentId={home?.detail.board.id ?? null}
+      currentPct={home?.model.progress_pct ?? 0}
+      onChoose={(id) => {
+        setSwitcher(false);
+        router.replace(`/?board=${id}`);
+      }}
+      onClose={() => setSwitcher(false)}
+    />
+  );
+
+  if (!home) {
+    return (
+      <>
+        <NewPlan
+          apis={apis}
+          nav={
+            <div className="nav">
+              {loaded.boards.length > 0 ? (
+                <button type="button" className="board-btn" onClick={() => setSwitcher(true)}>
+                  {COPY.home.boards}
+                  <DownIcon />
+                </button>
+              ) : (
+                <Brand />
+              )}
+              <Gear />
+            </div>
+          }
+        />
+        {switcherSheet}
+      </>
+    );
+  }
+
+  const { model, detail, week } = home;
+  const picks = model.picks.map((pick) => ({
+    ...pick,
+    done: pending.get(pick.goal_id) ?? pick.done,
+  }));
+  const headline = homeHeadline({ ...model, picks });
+  // The last row stays while its undo is on offer; then the message takes over.
+  const listed = headline.kind === 'list' || (picks.length > 0 && toastVisible);
 
   return (
-    <main className="screen">
-      <div className="row spread">
-        <Brand />
-        <Link href="/settings" className="icon-btn" aria-label="설정">
-          ⚙
-        </Link>
+    <main className="screen is-plain">
+      <div className="nav">
+        <button
+          type="button"
+          className="board-btn"
+          aria-label={COPY.home.switchBoard(model.board.title)}
+          aria-haspopup="dialog"
+          onClick={() => setSwitcher(true)}
+        >
+          <span>{model.board.title}</span>
+          <DownIcon />
+        </button>
+        <Gear />
       </div>
       <OfflineBanner />
 
-      {error ? (
-        <ErrorBanner message={`보드를 불러오지 못했어요. ${error}`} onRetry={() => void load()} />
-      ) : boards === null ? (
-        <div className="stack" aria-busy="true" aria-label="보드를 불러오는 중">
-          <div className="skeleton" style={{ height: 112 }} />
-          <div className="skeleton" style={{ height: 112 }} />
-        </div>
-      ) : (
+      {listed ? (
         <>
-          {shelf.showYearFilter ? (
-            <div className="chips" role="group" aria-label="연도">
-              {[null, ...shelf.years].map((value) => (
-                <button
-                  key={value ?? 'all'}
-                  type="button"
-                  className="chip"
-                  aria-pressed={year === value}
-                  onClick={() => setYear(value)}
-                >
-                  {value ?? '전체'}
-                </button>
-              ))}
-            </div>
-          ) : null}
-
-          {boards.length === 0 ? (
-            <section className="card stack">
-              <strong>아직 계획이 없어요</strong>
-              <p className="muted">한두 줄로 계획을 시작해 보세요.</p>
-            </section>
-          ) : shelf.active.length === 0 ? (
-            <p className="muted">이 연도에는 진행 중인 보드가 없어요.</p>
-          ) : (
-            <ul className="stack" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-              {shelf.active.map((item) => (
-                <BoardCard key={item.board.id} item={item} onMenu={setMenu} />
-              ))}
-            </ul>
-          )}
-
-          <ButtonLink href="/new">＋ 새 계획</ButtonLink>
-
-          {shelf.archived.length > 0 ? (
-            <details className="fold">
-              <summary>보관된 보드 ({shelf.archived.length})</summary>
-              <ul className="stack" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-                {shelf.archived.map((item) => (
-                  <BoardCard key={item.board.id} item={item} onMenu={setMenu} />
-                ))}
-              </ul>
-            </details>
-          ) : null}
+          <div className="lead">
+            <h1 className="title">{headline.title}</h1>
+          </div>
+          <ul className="goal-rows">
+            {picks.map((pick) => (
+              <PickRow
+                key={pick.goal_id}
+                pick={pick}
+                onToggle={(done) => toggle(pick, done)}
+                onOpen={() => setGoalId(pick.goal_id)}
+              />
+            ))}
+          </ul>
         </>
+      ) : (
+        <Message title={headline.title} help={headline.help}>
+          <Mascot />
+        </Message>
       )}
 
-      <BoardMenu
-        board={menu}
-        api={api}
-        onClose={() => setMenu(null)}
-        onChanged={done}
-        onDeleted={done}
-        onDuplicated={(_id, message) => done(message)}
+      <div className="bottom">
+        {headline.kind === 'empty' ? (
+          <ButtonLink href={`/b/${model.board.id}`}>{COPY.home.writeGoals}</ButtonLink>
+        ) : (
+          <Link
+            href={`/b/${model.board.id}`}
+            className="card door"
+            aria-label={COPY.home.openBoard(model.progress_pct)}
+          >
+            <span className="door-top">
+              {COPY.home.overall}
+              <em>{model.progress_pct}%</em>
+              <RightIcon />
+            </span>
+            <ProgressBar value={model.progress_pct} label={COPY.home.overall} />
+          </Link>
+        )}
+        {headline.kind === 'complete' && !listed ? (
+          <ButtonLink href="/new">{COPY.home.newPlan}</ButtonLink>
+        ) : null}
+      </div>
+
+      <GoalSheet
+        target={goalId ? { kind: 'goal', goalId } : null}
+        detail={detail}
+        week={week}
+        habitDays={habitDays}
+        apis={apis}
+        onSaved={load}
+        onToggle={toggle}
+        onClose={() => setGoalId(null)}
+        show={show}
       />
+      {switcherSheet}
       {toast}
     </main>
   );

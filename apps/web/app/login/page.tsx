@@ -81,7 +81,7 @@ export default function LoginPage() {
   return (
     <main className="screen">
       <Brand />
-      <div className="stack" style={{ marginTop: 24 }}>
+      <div className="stack">
         <h1 className="hero">
           생각을 구조로,
           <br />
@@ -138,8 +138,15 @@ export default function LoginPage() {
       </div>
 
       <p className="caption center push-bottom">
-        계속하면 <Link href="/terms">약관</Link> · <Link href="/privacy">개인정보처리방침</Link>에
-        동의한 것으로 봅니다.
+        계속하면{' '}
+        <Link className="link small" href="/terms">
+          약관
+        </Link>{' '}
+        ·{' '}
+        <Link className="link small" href="/privacy">
+          개인정보처리방침
+        </Link>
+        에 동의한 것으로 봅니다.
       </p>
     </main>
   );

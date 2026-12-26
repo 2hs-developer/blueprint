@@ -1,247 +1,279 @@
 'use client';
 
 import {
-  DRAFT_FALLBACK_MESSAGES,
+  COPY,
+  deviceClock,
   openBoard,
   targetOfSquare,
-  toAppError,
   type BoardDetail,
   type BoardSquare,
-  type SquareTarget,
+  type HabitWeek,
 } from '@blueprint/client';
-import { useParams, useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { summarizeHabits } from '@blueprint/core';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRequireUser } from '../../../components/account';
 import { BoardMenu } from '../../../components/board-menu';
-import { GoalSheet } from '../../../components/goal-sheet';
+import { useCompletion } from '../../../components/completion';
+import { GoalSheet, type SheetTarget } from '../../../components/goal-sheet';
+import { DotsIcon, LeftIcon } from '../../../components/icons';
 import {
   Button,
   ButtonLink,
   ErrorBanner,
   Header,
-  InfoBanner,
   LoadingScreen,
+  Message,
   OfflineBanner,
-  ProgressBar,
-  Sheet,
   useToast,
 } from '../../../components/ui';
-import { useBoardsApi, viewRegistry } from '../../../lib/boards';
+import { usePlanApis, viewRegistry } from '../../../lib/boards';
 
-/** What is open in the goal sheet, kept by id so it follows reloads. */
-type Selection = { kind: 'goal'; goalId: string } | Exclude<SquareTarget, { kind: 'edit' }> | null;
+interface Loaded {
+  detail: BoardDetail;
+  week: HabitWeek;
+  /** The local date the week was read for. */
+  today: string;
+}
+
+/** Reads a square of the 3×3 board from the address, e.g. `?area=2`. */
+function areaParam(value: string | null): number | null {
+  return value !== null && /^[0-35-8]$/.test(value) ? Number(value) : null;
+}
 
 /** S-03: one board through its view, the hub for editing goals. */
-export default function BoardPage() {
+function BoardScreen() {
   const ready = useRequireUser();
-  const api = useBoardsApi();
+  const apis = usePlanApis();
   const router = useRouter();
   const { boardId } = useParams<{ boardId: string }>();
+  const params = useSearchParams();
   const { toast, show } = useToast();
-  const [detail, setDetail] = useState<BoardDetail | null>(null);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [missing, setMissing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [focus, setFocus] = useState<number | null>(null);
-  const [selection, setSelection] = useState<Selection>(null);
+  const [failed, setFailed] = useState(false);
+  const [target, setTarget] = useState<SheetTarget | null>(null);
   const [menu, setMenu] = useState(false);
-  const [formats, setFormats] = useState(false);
   const deepLinked = useRef(false);
-  const [notice, setNotice] = useState<string | null>(null);
-
-  // A board that could not get an AI draft says so once (S-02 fallback).
-  useEffect(() => {
-    const reason = new URLSearchParams(window.location.search).get('notice');
-    if (reason && reason in DRAFT_FALLBACK_MESSAGES) {
-      setNotice(DRAFT_FALLBACK_MESSAGES[reason as keyof typeof DRAFT_FALLBACK_MESSAGES]);
-    }
-  }, []);
+  /** The area was opened from the overview, so "back" is one step in history. */
+  const cameFromOverview = useRef(false);
 
   const load = useCallback(async () => {
-    if (!api || !boardId) return;
-    setError(null);
+    if (!apis || !boardId) return;
+    const { today } = deviceClock();
     try {
-      const data = await api.getBoard(boardId);
-      if (data) setDetail(data);
-      else setMissing(true);
-    } catch (cause) {
-      setError(toAppError(cause).message);
+      const detail = await apis.boards.getBoard(boardId);
+      if (!detail) {
+        setMissing(true);
+        return;
+      }
+      setLoaded({ detail, week: await apis.habits.listWeek(boardId, today), today });
+      setFailed(false);
+    } catch {
+      setFailed(true);
     }
-  }, [api, boardId]);
+  }, [apis, boardId]);
 
   useEffect(() => {
-    if (ready) void load();
+    if (!ready) return;
+    void load();
+    // Coming back to the tab: another device, an AI or midnight may have changed it.
+    const onVisible = () => document.visibilityState === 'visible' && void load();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
   }, [ready, load]);
 
   // Deep link: /b/<id>?goal=<goal id> opens that goal's sheet once (S-03 Must 7).
   useEffect(() => {
-    if (!detail || deepLinked.current) return;
+    if (!loaded || deepLinked.current) return;
     deepLinked.current = true;
     const goalId = new URLSearchParams(window.location.search).get('goal');
-    if (goalId && detail.goals.some((goal) => goal.id === goalId)) {
-      setSelection({ kind: 'goal', goalId });
+    if (goalId && loaded.detail.goals.some((goal) => goal.id === goalId)) {
+      setTarget({ kind: 'goal', goalId });
     }
-  }, [detail]);
+  }, [loaded]);
 
-  const open = useMemo(() => (detail ? openBoard(detail, viewRegistry) : null), [detail]);
+  const open = useMemo(() => (loaded ? openBoard(loaded.detail, viewRegistry) : null), [loaded]);
+  const habits = useMemo(
+    () =>
+      loaded
+        ? summarizeHabits(loaded.week.rules, loaded.week.checks, loaded.detail.board, loaded.today)
+        : new Map(),
+    [loaded],
+  );
+  const { pending, toggle } = useCompletion(apis?.today ?? null, load, show);
 
-  const target = useMemo<SquareTarget | null>(() => {
-    if (!detail || !selection) return null;
-    if (selection.kind !== 'goal') return selection;
-    const goal = detail.goals.find((item) => item.id === selection.goalId);
-    const cell = detail.cells.find((item) => item.goal_node_id === selection.goalId);
-    if (!goal || !cell) return null;
-    const derived = detail.goals.some((item) => item.parent_goal_id === goal.id);
-    return { kind: 'edit', goal, cell, derived };
-  }, [detail, selection]);
-
-  if (!ready) return <LoadingScreen />;
+  if (!ready || !apis) return <LoadingScreen />;
 
   if (missing) {
     return (
-      <main className="screen">
-        <Header title="보드" backHref="/" />
-        <section className="card stack">
-          <strong>보드를 찾을 수 없어요</strong>
-          <p className="muted">지워졌거나 주소가 잘못됐을 수 있어요.</p>
-        </section>
-        <ButtonLink href="/">홈으로</ButtonLink>
+      <main className="screen is-plain">
+        <Header title="" backHref="/" />
+        <Message title={COPY.board.missing} help={COPY.board.missingHelp} />
+        <div className="bottom">
+          <ButtonLink href="/">{COPY.board.goHome}</ButtonLink>
+        </div>
       </main>
     );
   }
 
-  if (!detail) {
-    return (
-      <main className="screen">
-        <Header title="보드" backHref="/" />
-        {error ? (
-          <ErrorBanner message={`보드를 불러오지 못했어요. ${error}`} onRetry={() => void load()} />
-        ) : (
-          <div className="stack" aria-busy="true" aria-label="보드를 불러오는 중">
-            <div className="skeleton" style={{ height: 56 }} />
-            <div className="skeleton" style={{ aspectRatio: '1' }} />
+  if (!loaded) {
+    return failed ? (
+      <main className="screen is-plain">
+        <div className="nav">
+          <ButtonBack onClick={() => router.push('/')} />
+        </div>
+        <Message title={COPY.board.loadFailed} help={COPY.common.loadFailedHelp} />
+        <div className="bottom">
+          <Button onClick={() => void load()}>{COPY.common.retry}</Button>
+        </div>
+      </main>
+    ) : (
+      <main className="screen is-plain" aria-busy="true" aria-label={COPY.common.loading}>
+        <div className="nav">
+          <ButtonBack onClick={() => router.push('/')} />
+        </div>
+        <div className="is-late">
+          <div className="lead">
+            <span className="skeleton" style={{ width: 240, height: 32 }} />
           </div>
-        )}
+          <div className="tiles">
+            {Array.from({ length: 9 }, (_, index) => (
+              <span key={index} className="tile skeleton" />
+            ))}
+          </div>
+        </div>
       </main>
     );
   }
 
+  const { detail, week } = loaded;
   const { board } = detail;
   const View = open?.renderer.component;
+  const wanted = areaParam(params.get('area'));
+  const area = open?.projection.areas.find((item) => item.position_index === wanted) ?? null;
+  const areaGoal = area?.sub.goal ?? null;
+
+  function onFocus(position: number | null) {
+    if (position === null) {
+      if (cameFromOverview.current) window.history.back();
+      else window.history.replaceState(null, '', `/b/${board.id}`);
+      cameFromOverview.current = false;
+      return;
+    }
+    window.history.pushState(null, '', `/b/${board.id}?area=${position}`);
+    cameFromOverview.current = true;
+    window.scrollTo(0, 0);
+  }
 
   function onSquare(square: BoardSquare) {
-    if (!detail || !open) return;
+    if (!open) return;
     const next = targetOfSquare(detail, open.projection, square);
-    setSelection(next.kind === 'edit' ? { kind: 'goal', goalId: next.goal.id } : next);
+    if (next.kind === 'blocked') show(next.reason);
+    else setTarget(next.kind === 'edit' ? { kind: 'goal', goalId: next.goal.id } : next);
+  }
+
+  function onToggle(goalId: string, cellId: string | null, done: boolean) {
+    const habit = habits.get(goalId);
+    if (habit && !habit.scheduled) {
+      show(COPY.toast.notToday);
+      return;
+    }
+    toggle({ kind: habit ? 'habit' : 'goal', goal_id: goalId, cell_id: cellId }, done);
   }
 
   return (
-    <main className="screen">
-      <Header
-        title={board.title}
-        backHref="/"
-        right={
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label="보드 관리"
-            onClick={() => setMenu(true)}
-          >
-            ⋯
-          </button>
-        }
-      />
-      <OfflineBanner />
-      {error ? <ErrorBanner message={error} onRetry={() => void load()} /> : null}
-      {notice ? <InfoBanner>{notice}</InfoBanner> : null}
-
-      <section className="stack" aria-label="전체 달성률">
-        <div className="row">
-          <span className="small muted grow">
-            {board.year} · 전체 달성률
-            {board.is_archived ? (
-              <span className="badge" style={{ marginLeft: 8 }}>
-                보관됨
-              </span>
-            ) : null}
-          </span>
-          <strong>{open?.projection.achievement_pct ?? 0}%</strong>
-        </div>
-        <ProgressBar value={open?.projection.achievement_pct ?? 0} label="전체 달성률" />
-      </section>
-
-      <div>
+    <main className="screen is-plain">
+      <div className="nav">
+        <ButtonBack
+          onClick={() => {
+            if (areaGoal) onFocus(null);
+            else router.push(board.is_archived ? '/' : `/?board=${board.id}`);
+          }}
+        />
         <button
           type="button"
-          className="chip"
-          aria-haspopup="dialog"
-          onClick={() => setFormats(true)}
+          className="icon-btn end"
+          aria-label={areaGoal ? COPY.board.areaMenu : COPY.board.menu}
+          onClick={() => {
+            if (areaGoal) setTarget({ kind: 'goal', goalId: areaGoal.id, start: 'more' });
+            else setMenu(true);
+          }}
         >
-          {viewRegistry.catalog().find((entry) => entry.viewType === open?.renderer.viewType)
-            ?.name ?? '보기'}{' '}
-          ▾
+          <DotsIcon />
         </button>
       </div>
+      <OfflineBanner />
+      {failed ? <ErrorBanner message={COPY.common.loadFailed} onRetry={() => void load()} /> : null}
+      {board.is_archived ? <p className="caption">{COPY.board.archived}</p> : null}
 
       {open && View ? (
-        <View projection={open.projection} focus={focus} onFocus={setFocus} onSquare={onSquare} />
+        <View
+          projection={open.projection}
+          focus={areaGoal ? wanted : null}
+          onFocus={onFocus}
+          onSquare={onSquare}
+          habits={habits}
+          pending={pending}
+          onToggle={(square, done) => {
+            if (!square.goal) return;
+            const cell = detail.cells.find((item) => item.goal_node_id === square.goal?.id);
+            onToggle(square.goal.id, cell?.id ?? null, done);
+          }}
+        />
       ) : (
-        <section className="card stack">
-          <strong>이 보기는 아직 준비 중이에요</strong>
-          <p className="muted">목표 데이터는 그대로 있어요. 만다라트로 볼 수 있어요.</p>
-        </section>
+        <Message title={COPY.board.noView} help={COPY.board.noViewHelp} />
       )}
 
-      <Sheet open={formats} onClose={() => setFormats(false)} title="보기 바꾸기">
-        <p className="small muted">보기를 바꿔도 목표 데이터는 그대로예요.</p>
-        <ul className="list" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-          {viewRegistry.catalog().map((entry) => (
-            <li key={entry.viewType} className="list-row" aria-disabled={!entry.available}>
-              <div className="grow stack" style={{ gap: 2, opacity: entry.available ? 1 : 0.6 }}>
-                <strong>{entry.name}</strong>
-                <span className="small muted">{entry.description}</span>
-              </div>
-              <span className="badge">
-                {entry.viewType === open?.renderer.viewType
-                  ? '지금 보기'
-                  : entry.available
-                    ? '바꾸기'
-                    : 'Phase 3 예정'}
-              </span>
-            </li>
-          ))}
-        </ul>
-        <Button variant="secondary" onClick={() => setFormats(false)}>
-          닫기
-        </Button>
-      </Sheet>
-
-      {api ? (
-        <GoalSheet
-          target={target}
-          detail={detail}
-          api={api}
-          onSaved={load}
-          onClose={() => setSelection(null)}
+      <GoalSheet
+        target={target}
+        detail={detail}
+        week={week}
+        habitDays={habits}
+        apis={apis}
+        onSaved={load}
+        onToggle={(item, done) => onToggle(item.goal_id, item.cell_id, done)}
+        onAdded={(place) => {
+          // A new area opens, ready for its first goals.
+          if (place.level === 'sub') onFocus(place.position);
+        }}
+        onClose={() => setTarget(null)}
+        show={show}
+      />
+      {menu ? (
+        <BoardMenu
+          board={board}
+          api={apis.boards}
+          onClose={() => setMenu(false)}
+          onChanged={(message) => {
+            setMenu(false);
+            show(message);
+            void load();
+          }}
+          onDeleted={() => router.replace('/')}
+          onDuplicated={(id) => {
+            setMenu(false);
+            router.push(`/b/${id}`);
+          }}
         />
       ) : null}
-
-      <BoardMenu
-        board={menu ? board : null}
-        api={api}
-        showSettings
-        onClose={() => setMenu(false)}
-        onChanged={(message) => {
-          setMenu(false);
-          show(message);
-          void load();
-        }}
-        onDeleted={() => router.replace('/')}
-        onDuplicated={(id) => {
-          setMenu(false);
-          router.push(`/b/${id}`);
-        }}
-      />
       {toast}
     </main>
+  );
+}
+
+function ButtonBack({ onClick }: { onClick(): void }) {
+  return (
+    <button type="button" className="icon-btn" aria-label={COPY.common.back} onClick={onClick}>
+      <LeftIcon />
+    </button>
+  );
+}
+
+export default function BoardPage() {
+  return (
+    <Suspense fallback={<LoadingScreen />}>
+      <BoardScreen />
+    </Suspense>
   );
 }

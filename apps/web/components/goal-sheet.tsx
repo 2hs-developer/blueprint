@@ -1,400 +1,435 @@
 'use client';
 
 import {
-  GOAL_COLORS,
+  COPY,
   LEVEL_LABELS,
-  PERIOD_OPTIONS,
-  STATUS_OPTIONS,
-  changedFields,
-  countDescendants,
-  describeLog,
-  draftOf,
-  formatRelativeTime,
-  goalDraftError,
-  previewProgress,
+  TITLE_LIMITS,
+  currentRule,
+  deviceClock,
+  formatDay,
+  periodLabel,
+  repeatLabel,
+  titleProblem,
   toAppError,
   type BoardDetail,
-  type BoardsApi,
-  type GoalDraft,
-  type SquareTarget,
+  type GoalHistoryEntry,
+  type HabitWeek,
 } from '@blueprint/client';
-import type { GoalPeriod, GoalStatus, ProgressLog } from '@blueprint/shared-types';
-import { useEffect, useState } from 'react';
-import { Button, ConfirmDialog, ErrorBanner, Sheet, TextField, useToast } from './ui';
+import type { HabitDay } from '@blueprint/core';
+import type { Cell, GoalNode, GoalRepeatRule } from '@blueprint/shared-types';
+import { useEffect, useRef, useState } from 'react';
+import type { PlanApis } from '../lib/boards';
+import type { Completable } from './completion';
+import {
+  ColorView,
+  DeleteView,
+  DueView,
+  HistoryView,
+  MemoView,
+  PeriodView,
+  RepeatView,
+  StatusView,
+  TitleView,
+} from './goal-views';
+import { RightIcon } from './icons';
+import { ProgressReadOnly, ProgressSlider } from './progress-slider';
+import { Button, Sheet, TextField, useToast, type ToastAction } from './ui';
 
-type EditTarget = Extract<SquareTarget, { kind: 'edit' }>;
-type AddTarget = Extract<SquareTarget, { kind: 'add' }>;
+/** What the sheet is open for: a goal, or an empty square of the board. */
+export type SheetTarget =
+  | { kind: 'goal'; goalId: string; start?: 'main' | 'more' }
+  | { kind: 'add'; level: 'sub' | 'action'; parentCellId: string; position: number };
 
-interface SheetProps {
+type View =
+  | 'main'
+  | 'more'
+  | 'due'
+  | 'title'
+  | 'memo'
+  | 'status'
+  | 'period'
+  | 'repeat'
+  | 'color'
+  | 'history'
+  | 'delete';
+
+/** Everything the parts of the sheet need to show and change one goal. */
+export interface GoalContext {
+  goal: GoalNode;
+  cell: Cell;
   detail: BoardDetail;
-  api: BoardsApi;
+  apis: PlanApis;
+  /** Goals below this one decide its progress. */
+  derived: boolean;
+  rule: GoalRepeatRule | null;
+  /** Goal ids of the board that repeat. */
+  repeating: ReadonlySet<string>;
+  today: string;
+  thisYear: number;
+  /** Saves, reloads the board and says so; false when it failed. */
+  save(action: () => Promise<unknown>, done?: string): Promise<boolean>;
+  busy: boolean;
+}
+
+interface GoalSheetProps {
+  target: SheetTarget | null;
+  detail: BoardDetail;
+  week: HabitWeek;
+  habitDays: ReadonlyMap<string, HabitDay>;
+  apis: PlanApis;
   /** Reloads the board after a saved change. */
   onSaved(): Promise<void>;
+  /** Completes or takes back; the page shows the message with undo. */
+  onToggle(item: Completable, done: boolean): void;
+  onAdded?(place: { level: 'sub' | 'action'; position: number }): void;
   onClose(): void;
+  /** A message for the page, when the sheet is already closed. */
+  show(message: string, action?: ToastAction): void;
 }
 
-function AddGoal({ target, detail, api, onSaved, onClose }: SheetProps & { target: AddTarget }) {
-  const [title, setTitle] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const trimmed = title.trim();
-  return (
-    <form
-      className="stack-lg"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!trimmed) return;
-        setBusy(true);
-        setError(null);
-        api
-          .addGoal(detail.board.id, target, trimmed)
-          .then(onSaved)
-          .then(onClose)
-          .catch((cause: unknown) => {
-            setError(toAppError(cause).message);
-            setBusy(false);
-          });
-      }}
-    >
-      <TextField
-        label={LEVEL_LABELS[target.level]}
-        placeholder={target.level === 'sub' ? '예: 건강' : '예: 주 3회 운동하기'}
-        value={title}
-        maxLength={200}
-        autoFocus
-        onChange={(event) => setTitle(event.target.value)}
-      />
-      {error ? <ErrorBanner message={error} /> : null}
-      <Button type="submit" busy={busy} disabled={!trimmed}>
-        추가
-      </Button>
-      {!trimmed ? <p className="caption">목표를 입력하면 추가할 수 있어요.</p> : null}
-    </form>
-  );
-}
+const VIEW_TITLES: Record<Exclude<View, 'main' | 'more'>, string> = {
+  due: COPY.goal.dueLabel,
+  title: COPY.goal.title,
+  memo: COPY.goal.memo,
+  status: COPY.goal.status,
+  period: COPY.goal.period,
+  repeat: COPY.repeat.question,
+  color: COPY.goal.color,
+  history: COPY.goal.history,
+  delete: COPY.goal.removeTitle,
+};
 
-function EditGoal({ target, detail, api, onSaved, onClose }: SheetProps & { target: EditTarget }) {
-  const { goal, cell, derived } = target;
-  const { toast, show } = useToast();
-  const [draft, setDraft] = useState<GoalDraft>(() => draftOf(goal));
-  const [progress, setProgress] = useState({
-    status: goal.status,
-    progress_pct: goal.progress_pct,
-  });
-  const [period, setPeriod] = useState<GoalPeriod | null>(goal.period);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [logs, setLogs] = useState<ProgressLog[] | null>(null);
-  const [logsOpen, setLogsOpen] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-
-  // Calculated values change when a child changes; follow the fresh data.
+/** Saves progress one value at a time; only the newest waiting value counts. */
+function useProgressSaver(
+  goal: GoalNode,
+  cell: Cell,
+  { apis, onSaved, show }: Pick<GoalSheetProps, 'apis' | 'onSaved' | 'show'>,
+  say: (message: string, action?: ToastAction) => void,
+) {
+  const [value, setValue] = useState(goal.progress_pct);
+  const saved = useRef(goal.progress_pct);
+  const wanted = useRef<{ value: number; undo: boolean } | null>(null);
+  const running = useRef(false);
+  const mounted = useRef(true);
   useEffect(() => {
-    setProgress({ status: goal.status, progress_pct: goal.progress_pct });
-  }, [goal.status, goal.progress_pct]);
-
-  useEffect(() => {
-    if (!logsOpen) return;
-    let live = true;
-    api
-      .listLogs(goal.id)
-      .then((rows) => live && setLogs(rows))
-      .catch(() => live && setLogs([]));
+    mounted.current = true;
     return () => {
-      live = false;
+      mounted.current = false;
     };
-  }, [api, goal.id, goal.updated_at, logsOpen]);
+  }, []);
 
-  const fields = changedFields(goal, draft);
-  const dirty = Object.keys(fields).length > 0;
-  const draftError = goalDraftError(draft);
-  const below = countDescendants(detail.goals, goal.id);
+  // The board was read again (a status or repeat change, for example).
+  useEffect(() => {
+    if (running.current) return;
+    saved.current = goal.progress_pct;
+    setValue(goal.progress_pct);
+  }, [goal.progress_pct]);
 
-  async function run(action: () => Promise<unknown>, done?: string) {
-    setBusy(true);
-    setError(null);
+  async function commit(next: number, undo = false) {
+    setValue(next);
+    wanted.current = { value: next, undo };
+    if (running.current) return;
+    running.current = true;
+    const tell = (message: string, action?: ToastAction) =>
+      (mounted.current ? say : show)(message, action);
     try {
-      await action();
+      let from = saved.current;
+      let last = wanted.current;
+      while (wanted.current) {
+        last = wanted.current;
+        wanted.current = null;
+        if (last.value === saved.current) continue;
+        from = saved.current;
+        await apis.boards.saveProgress(
+          cell.id,
+          last.value === 0 ? { progress_pct: 0, status: 'todo' } : { progress_pct: last.value },
+          { undo: last.undo },
+        );
+        saved.current = last.value;
+      }
       await onSaved();
-      if (done) show(done);
-      return true;
-    } catch (cause) {
-      setError(toAppError(cause).message);
-      return false;
+      if (last.undo) tell(COPY.toast.undone);
+      else if (last.value !== from) {
+        tell(last.value === 100 ? COPY.toast.completed : COPY.toast.progress(last.value), {
+          label: COPY.common.undo,
+          run: () => void commit(from, true),
+        });
+      }
+    } catch {
+      wanted.current = null;
+      setValue(saved.current);
+      tell(COPY.toast.saveFailed);
     } finally {
-      setBusy(false);
+      running.current = false;
     }
   }
+  return { value, commit };
+}
 
-  function changeProgress(input: { progress_pct?: number; status?: GoalStatus }) {
-    const next = previewProgress(progress, input);
-    const before = progress;
-    setProgress({ status: next.status, progress_pct: next.progress_pct });
-    void run(
-      () => api.saveProgress(cell.id, { progress_pct: next.progress_pct, status: next.status }),
-      next.notice ?? '저장했어요',
-    ).then((ok) => {
-      if (!ok) setProgress(before);
-    });
-  }
+function EditGoal({
+  goal,
+  cell,
+  start,
+  ...props
+}: GoalSheetProps & { goal: GoalNode; cell: Cell; start: 'main' | 'more' }) {
+  const { detail, week, habitDays, apis, onSaved, onToggle, onClose } = props;
+  const { toast, show: say } = useToast();
+  const [view, setView] = useState<View>(start);
+  const [typing, setTyping] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const progress = useProgressSaver(goal, cell, props, say);
 
-  function changePeriod(value: GoalPeriod | null) {
-    const before = period;
-    setPeriod(value);
-    void run(() => api.setPeriod(cell.id, value), '저장했어요').then((ok) => {
-      if (!ok) setPeriod(before);
-    });
-  }
+  const clock = deviceClock();
+  const thisYear = Number(clock.today.slice(0, 4));
+  const derived = detail.goals.some((item) => item.parent_goal_id === goal.id);
+  const rule = derived ? null : currentRule(week.rules, goal.id, clock.today);
+  const parent = detail.goals.find((item) => item.id === goal.parent_goal_id);
+  const place = goal.level === 'action' && parent ? parent.title : LEVEL_LABELS[goal.level];
 
-  return (
-    <div className="stack-lg">
-      <div className="row">
-        <span className="badge">{LEVEL_LABELS[goal.level]}</span>
-        {goal.updated_by === 'ai_mcp' ? <span className="badge">AI 수정</span> : null}
-      </div>
+  const context: GoalContext = {
+    goal,
+    cell,
+    detail,
+    apis,
+    derived,
+    rule,
+    repeating: new Set(week.rules.map((item) => item.goal_node_id)),
+    today: clock.today,
+    thisYear,
+    busy,
+    async save(action, done = COPY.toast.saved) {
+      setBusy(true);
+      try {
+        await action();
+        await onSaved();
+        say(done);
+        return true;
+      } catch (cause) {
+        const { code, message } = toAppError(cause);
+        // Known problems say what to do; anything else is simply "try again".
+        say(code === 'unknown' || code === 'offline' ? COPY.toast.saveFailed : message);
+        return false;
+      } finally {
+        setBusy(false);
+      }
+    },
+  };
+  const back = () => setView('more');
 
-      <TextField
-        label="목표"
-        value={draft.title}
-        maxLength={200}
-        error={draft.title.trim() ? null : '목표를 입력해 주세요.'}
-        onChange={(event) => setDraft({ ...draft, title: event.target.value })}
-      />
+  const row = (target: View, label: string, value?: string) => (
+    <li>
+      <button type="button" className="sheet-row" onClick={() => setView(target)}>
+        <span>{label}</span>
+        <span className="value">
+          {value ? <span>{value}</span> : null}
+          <RightIcon small />
+        </span>
+      </button>
+    </li>
+  );
 
-      <section className="stack" aria-label="진행률">
-        <div className="row spread">
-          <strong>진행률 {progress.progress_pct}%</strong>
-          {derived ? null : (
-            <Button
-              variant={progress.status === 'done' ? 'primary' : 'secondary'}
-              block={false}
-              aria-pressed={progress.status === 'done'}
-              disabled={busy}
-              onClick={() =>
-                changeProgress({ status: progress.status === 'done' ? 'todo' : 'done' })
-              }
-            >
-              완료 ✓
-            </Button>
+  if (view === 'main') {
+    const day = habitDays.get(goal.id);
+    const done = rule ? (day?.checked ?? false) : progress.value >= 100;
+    const item: Completable = { kind: rule ? 'habit' : 'goal', goal_id: goal.id, cell_id: cell.id };
+    return (
+      <Sheet
+        open
+        onClose={onClose}
+        title={goal.title}
+        caption={goal.updated_by === 'ai_mcp' ? `${place} · AI가 고쳤어요` : place}
+      >
+        <div className="sheet-content">
+          {derived || rule ? (
+            <ProgressReadOnly
+              value={goal.progress_pct}
+              help={derived ? COPY.goal.derived : COPY.goal.habit}
+            />
+          ) : (
+            <ProgressSlider
+              value={progress.value}
+              onCommit={(next) => void progress.commit(next)}
+              onEntryChange={setTyping}
+            />
+          )}
+          {typing ? null : (
+            <>
+              <ul>
+                {row(
+                  'due',
+                  COPY.goal.due,
+                  goal.target_date ? formatDay(goal.target_date, thisYear) : undefined,
+                )}
+                {row('more', COPY.goal.more)}
+              </ul>
+              {derived ? null : rule && !day?.scheduled ? (
+                <p className="muted center">{COPY.goal.habitNotToday}</p>
+              ) : (
+                <Button
+                  variant={done ? 'secondary' : 'primary'}
+                  onClick={() => {
+                    onToggle(item, !done);
+                    onClose();
+                  }}
+                >
+                  {rule
+                    ? done
+                      ? COPY.goal.habitUndo
+                      : COPY.goal.habitDone
+                    : done
+                      ? COPY.goal.uncomplete
+                      : COPY.goal.complete}
+                </Button>
+              )}
+            </>
           )}
         </div>
-        {derived ? (
-          <p className="small muted">하위 목표 평균으로 계산돼요.</p>
-        ) : (
-          <>
-            <input
-              type="range"
-              className="slider"
-              min={0}
-              max={100}
-              step={1}
-              aria-label="진행률"
-              value={progress.progress_pct}
-              disabled={busy}
-              onChange={(event) =>
-                setProgress({ ...progress, progress_pct: Number(event.target.value) })
-              }
-              onPointerUp={(event) =>
-                changeProgress({ progress_pct: Number(event.currentTarget.value) })
-              }
-              onKeyUp={(event) =>
-                changeProgress({ progress_pct: Number(event.currentTarget.value) })
-              }
-            />
-            <div className="segmented" role="group" aria-label="상태">
-              {STATUS_OPTIONS.map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={progress.status === value}
-                  disabled={busy}
-                  onClick={() => changeProgress({ status: value })}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-      </section>
+        {toast}
+      </Sheet>
+    );
+  }
 
-      <div className="field">
-        <label htmlFor="goal-memo" className="small muted">
-          메모
-        </label>
-        <textarea
-          id="goal-memo"
-          className="input textarea"
-          value={draft.memo}
-          maxLength={5000}
-          placeholder="메모를 남겨 보세요"
-          onChange={(event) => setDraft({ ...draft, memo: event.target.value })}
-        />
-      </div>
+  if (view === 'more') {
+    return (
+      <Sheet
+        open
+        onClose={onClose}
+        title={goal.title}
+        {...(start === 'main' ? { onBack: () => setView('main') } : { caption: place })}
+      >
+        <ul className="sheet-content is-tight">
+          {row('title', COPY.goal.title)}
+          {row('memo', COPY.goal.memo)}
+          {derived || rule
+            ? null
+            : row(
+                'status',
+                COPY.goal.status,
+                goal.status === 'done' ? '완료' : goal.status === 'todo' ? '할 일' : '진행 중',
+              )}
+          {row('period', COPY.goal.period, periodLabel(goal.period))}
+          {derived || goal.level === 'core'
+            ? null
+            : row('repeat', COPY.goal.repeat, repeatLabel(rule))}
+          {row('color', COPY.goal.color)}
+          {derived ? null : row('history', COPY.goal.history)}
+          {goal.level === 'core' ? null : (
+            <li>
+              <button
+                type="button"
+                className="sheet-row is-danger"
+                onClick={() => setView('delete')}
+              >
+                {COPY.goal.remove}
+              </button>
+            </li>
+          )}
+        </ul>
+        {toast}
+      </Sheet>
+    );
+  }
 
-      <div className="row">
-        <div className="grow">
-          <TextField
-            label="기한"
-            type="date"
-            value={draft.target_date ?? ''}
-            onChange={(event) => setDraft({ ...draft, target_date: event.target.value || null })}
-          />
-        </div>
-        {draft.target_date ? (
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label="기한 지우기"
-            onClick={() => setDraft({ ...draft, target_date: null })}
-          >
-            ✕
-          </button>
-        ) : null}
-      </div>
+  const undoEntry = (entry: GoalHistoryEntry) =>
+    context.save(() => apis.today.undoChange(entry.undo!), COPY.toast.undone);
 
-      <section className="stack" aria-label="기간">
-        <span className="small muted">기간</span>
-        <div className="chips" role="group" aria-label="기간">
-          <button
-            type="button"
-            className="chip"
-            aria-pressed={period === null}
-            disabled={busy}
-            onClick={() => changePeriod(null)}
-          >
-            정하지 않음
-          </button>
-          {PERIOD_OPTIONS.map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              className="chip"
-              aria-pressed={period === value}
-              disabled={busy}
-              onClick={() => changePeriod(value)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <details className="fold">
-        <summary>색상</summary>
-        <div className="swatches" role="group" aria-label="색상">
-          <button
-            type="button"
-            className="swatch"
-            aria-pressed={draft.color === null}
-            onClick={() => setDraft({ ...draft, color: null })}
-          >
-            없음
-          </button>
-          {GOAL_COLORS.map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              className="swatch"
-              style={{ background: value }}
-              aria-label={label}
-              aria-pressed={draft.color?.toLowerCase() === value.toLowerCase()}
-              onClick={() => setDraft({ ...draft, color: value })}
-            />
-          ))}
-        </div>
-      </details>
-
-      <details className="fold" onToggle={(event) => setLogsOpen(event.currentTarget.open)}>
-        <summary>기록{logs ? ` (${logs.length})` : ''}</summary>
-        {logs === null ? (
-          <p className="small muted">불러오는 중…</p>
-        ) : logs.length === 0 ? (
-          <p className="small muted">아직 기록이 없어요. 진행률을 바꾸면 여기에 남아요.</p>
-        ) : (
-          <ul className="list" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-            {logs.map((log) => (
-              <li key={log.id} className="list-row">
-                <div className="grow stack" style={{ gap: 2 }}>
-                  <span>{describeLog(log)}</span>
-                  {log.delta_note ? <span className="small muted">{log.delta_note}</span> : null}
-                </div>
-                <span className="caption">{formatRelativeTime(log.logged_at, new Date())}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </details>
-
-      {error ? <ErrorBanner message={error} /> : null}
-      <div className="stack">
-        <Button
-          busy={busy}
-          disabled={!dirty || draftError !== null}
-          onClick={() =>
-            void run(() => api.saveGoal(detail.board.id, cell.id, fields), '저장했어요')
-          }
-        >
-          저장
-        </Button>
-        {draftError ? (
-          <p className="caption">{draftError}</p>
-        ) : !dirty ? (
-          <p className="caption">바꾼 내용이 있으면 저장할 수 있어요.</p>
-        ) : null}
-        {goal.level === 'core' ? null : (
-          <Button variant="ghost" disabled={busy} onClick={() => setConfirmDelete(true)}>
-            이 목표 삭제
-          </Button>
-        )}
-      </div>
-
-      <ConfirmDialog
-        open={confirmDelete}
-        title="이 목표를 삭제할까요?"
-        message={
-          below > 0
-            ? `하위 목표 ${below}개도 함께 삭제됩니다. 되돌릴 수 없어요.`
-            : '되돌릴 수 없어요.'
-        }
-        confirmLabel="삭제"
-        danger
-        busy={busy}
-        error={error}
-        onConfirm={() =>
-          void run(() => api.deleteGoal(cell.id)).then((ok) => {
-            if (ok) onClose();
-          })
-        }
-        onClose={() => setConfirmDelete(false)}
-      />
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title={VIEW_TITLES[view]}
+      onBack={view === 'due' ? () => setView('main') : back}
+    >
+      {view === 'due' ? (
+        <DueView context={context} onDone={() => setView('main')} />
+      ) : view === 'title' ? (
+        <TitleView context={context} onDone={back} />
+      ) : view === 'memo' ? (
+        <MemoView context={context} onDone={back} />
+      ) : view === 'status' ? (
+        <StatusView context={context} onDone={back} />
+      ) : view === 'period' ? (
+        <PeriodView context={context} onDone={back} />
+      ) : view === 'repeat' ? (
+        <RepeatView context={context} onDone={back} />
+      ) : view === 'color' ? (
+        <ColorView context={context} onDone={back} />
+      ) : view === 'history' ? (
+        <HistoryView context={context} onUndo={undoEntry} />
+      ) : (
+        <DeleteView context={context} onCancel={back} onDeleted={onClose} />
+      )}
       {toast}
-    </div>
+    </Sheet>
   );
 }
 
-/** S-04: one goal at a time, on a sheet over the board. */
-export function GoalSheet({ target, ...rest }: SheetProps & { target: SquareTarget | null }) {
-  const title =
-    target?.kind === 'edit'
-      ? target.goal.title
-      : target?.kind === 'add'
-        ? `${LEVEL_LABELS[target.level]} 추가`
-        : '아직 추가할 수 없어요';
+function AddGoal({
+  target,
+  detail,
+  apis,
+  onSaved,
+  onAdded,
+  onClose,
+}: GoalSheetProps & { target: Extract<SheetTarget, { kind: 'add' }> }) {
+  const { toast, show: say } = useToast();
+  const [title, setTitle] = useState('');
+  const [touched, setTouched] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const area = target.level === 'sub';
+  const problem = titleProblem(target.level, title);
+  const tooLong = title.trim().length > TITLE_LIMITS[target.level];
   return (
-    <Sheet open={target !== null} onClose={rest.onClose} title={title}>
-      {target?.kind === 'edit' ? (
-        <EditGoal key={target.goal.id} target={target} {...rest} />
-      ) : target?.kind === 'add' ? (
-        <AddGoal key={`${target.parentCellId}-${target.position}`} target={target} {...rest} />
-      ) : target ? (
-        <>
-          <p className="muted">{target.reason}</p>
-          <Button variant="secondary" onClick={rest.onClose}>
-            확인
-          </Button>
-        </>
-      ) : null}
+    <Sheet open onClose={onClose} title={area ? COPY.board.addArea : COPY.board.addGoal}>
+      <form
+        className="sheet-content"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          setTouched(true);
+          if (problem || busy) return;
+          setBusy(true);
+          apis.boards
+            .addGoal(detail.board.id, target, title.trim())
+            .then(onSaved)
+            .then(() => {
+              onClose();
+              onAdded?.(target);
+            })
+            .catch(() => {
+              setBusy(false);
+              say(COPY.toast.saveFailed);
+            });
+        }}
+      >
+        <TextField
+          label={LEVEL_LABELS[target.level]}
+          placeholder={area ? COPY.goal.addAreaPlaceholder : COPY.goal.addPlaceholder}
+          value={title}
+          data-autofocus
+          error={touched || tooLong ? problem : null}
+          onChange={(event) => setTitle(event.target.value)}
+        />
+        <Button type="submit" busy={busy}>
+          {COPY.common.save}
+        </Button>
+      </form>
+      {toast}
     </Sheet>
+  );
+}
+
+/** S-04: one goal at a time, on a sheet over the home or the board. */
+export function GoalSheet(props: GoalSheetProps) {
+  const { target, detail } = props;
+  if (!target) return null;
+  if (target.kind === 'add') {
+    return <AddGoal key={`${target.parentCellId}-${target.position}`} {...props} target={target} />;
+  }
+  const goal = detail.goals.find((item) => item.id === target.goalId);
+  const cell = detail.cells.find((item) => item.goal_node_id === target.goalId);
+  if (!goal || !cell) return null;
+  return (
+    <EditGoal key={goal.id} {...props} goal={goal} cell={cell} start={target.start ?? 'main'} />
   );
 }

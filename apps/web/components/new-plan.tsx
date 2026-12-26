@@ -1,0 +1,252 @@
+'use client';
+
+import {
+  COPY,
+  NEW_PLAN_CHIPS,
+  NEW_PLAN_MAX_LENGTH,
+  createNewPlanFlow,
+  createPlan,
+  defaultPlanYear,
+  draftPlan,
+  newPlanBlocker,
+  type NewPlanFlow,
+} from '@blueprint/client';
+import { MANDALART_SLOT_POSITIONS } from '@blueprint/shared-types';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import type { PlanApis } from '../lib/boards';
+import { CloseIcon, LeftIcon } from './icons';
+import { LivePreview, ReadOnlyBoard } from './plan-preview';
+import { Button, ConfirmDialog, Message, useToast } from './ui';
+
+/**
+ * S-02: write a line or two, look at the draft, start. Used by `/new` and by
+ * the home while there is no board. The board is created only at the very
+ * end, once (see `createNewPlanFlow`).
+ */
+export function NewPlan({ apis, nav }: { apis: PlanApis; nav?: ReactNode }) {
+  const router = useRouter();
+  const { toast, show } = useToast();
+  const [text, setText] = useState('');
+  const [asked, setAsked] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [flow] = useState<NewPlanFlow>(() =>
+    createNewPlanFlow({
+      draft: (input, year) => draftPlan(apis.client, input, year),
+      create: (plan) => createPlan(apis.boards, plan),
+    }),
+  );
+  const state = useSyncExternalStore(flow.subscribe, flow.getState, flow.getState);
+  // Leaving the screen drops a draft that is still on its way.
+  useEffect(() => () => flow.backToInput(), [flow]);
+
+  const blocker = newPlanBlocker(text);
+
+  useEffect(() => {
+    if (state.step !== 'created') return;
+    router.replace(state.drafted ? `/?board=${state.boardId}` : `/b/${state.boardId}`);
+  }, [state, router]);
+
+  const createError = 'createError' in state ? state.createError : null;
+  useEffect(() => {
+    if (createError) show(createError);
+  }, [createError, state, show]);
+
+  function start() {
+    if (blocker) {
+      setAsked(true);
+      return;
+    }
+    if (!navigator.onLine) {
+      show(COPY.newPlan.offline);
+      return;
+    }
+    flow.start(text, defaultPlanYear(new Date()));
+  }
+
+  if (state.step === 'waiting' || state.step === 'created') {
+    const slow = state.step === 'waiting' && state.slow;
+    const creating = state.step === 'created' || state.creating;
+    return (
+      <main className="screen is-plain" aria-busy="true">
+        <div className="nav">
+          {creating ? null : (
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={COPY.newPlan.cancel}
+              onClick={flow.backToInput}
+            >
+              <CloseIcon />
+            </button>
+          )}
+        </div>
+        <div className="message" role="status">
+          <span className="mini-board" aria-hidden="true">
+            {Array.from({ length: 9 }, (_, index) => (
+              <span key={index} className="skeleton" />
+            ))}
+          </span>
+          <h1 className="title">{COPY.newPlan.waiting}</h1>
+          <p className="muted">{slow ? COPY.newPlan.waitingSlow : COPY.newPlan.waitingHelp}</p>
+        </div>
+        <div className="bottom">
+          {slow ? (
+            <Button variant="secondary" busy={creating} onClick={flow.startBlank}>
+              {COPY.newPlan.skipWaiting}
+            </Button>
+          ) : null}
+        </div>
+        {toast}
+      </main>
+    );
+  }
+
+  const back = (
+    <div className="nav">
+      <button
+        type="button"
+        className="icon-btn"
+        aria-label={COPY.common.back}
+        disabled={state.step !== 'input' && state.creating}
+        onClick={flow.backToInput}
+      >
+        <LeftIcon />
+      </button>
+    </div>
+  );
+
+  if (state.step === 'failed') {
+    const limited = state.reason === 'rate_limited';
+    return (
+      <main className="screen is-plain">
+        {back}
+        <Message
+          title={limited ? COPY.newPlan.limited : COPY.newPlan.failed}
+          help={limited ? COPY.newPlan.limitedHelp : COPY.newPlan.failedHelp}
+        />
+        <div className="bottom">
+          {limited ? null : (
+            <Button disabled={state.creating} onClick={start}>
+              {COPY.newPlan.again}
+            </Button>
+          )}
+          <Button
+            variant={limited ? 'primary' : 'ghost'}
+            busy={state.creating}
+            onClick={flow.startBlank}
+          >
+            {limited ? COPY.newPlan.fillMyselfOnly : COPY.newPlan.fillMyself}
+          </Button>
+        </div>
+        {toast}
+      </main>
+    );
+  }
+
+  if (state.step === 'preview') {
+    return (
+      <main className="screen is-plain">
+        {back}
+        <div className="lead">
+          <h1 className="title">{state.plan.core_goal}</h1>
+          <p>{COPY.newPlan.previewHelp}</p>
+        </div>
+        <ReadOnlyBoard
+          core={COPY.newPlan.previewCore}
+          areas={(state.plan.sub_goals ?? []).map((area, index) => ({
+            position: MANDALART_SLOT_POSITIONS[index]!,
+            title: area.title,
+            actions: area.actions ?? [],
+          }))}
+        />
+        <div className="bottom">
+          <Button busy={state.creating} onClick={flow.accept}>
+            {COPY.newPlan.accept}
+          </Button>
+        </div>
+        {toast}
+      </main>
+    );
+  }
+
+  const problem = asked ? blocker : null;
+  return (
+    <main className="screen is-plain">
+      {nav ?? (
+        <div className="nav">
+          <Link
+            href="/"
+            className="icon-btn"
+            aria-label={COPY.common.back}
+            onClick={(event) => {
+              if (!text.trim()) return;
+              event.preventDefault();
+              setLeaving(true);
+            }}
+          >
+            <LeftIcon />
+          </Link>
+        </div>
+      )}
+      <form
+        className="screen-form"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          start();
+        }}
+      >
+        <div className="lead">
+          <h1 className="title">{COPY.newPlan.title}</h1>
+          <p>{COPY.newPlan.help}</p>
+        </div>
+        <textarea
+          className="input textarea plan-input"
+          aria-label={COPY.newPlan.label}
+          placeholder={COPY.newPlan.placeholder}
+          value={text}
+          maxLength={NEW_PLAN_MAX_LENGTH}
+          aria-invalid={problem ? true : undefined}
+          aria-describedby={problem ? 'plan-problem' : undefined}
+          onChange={(event) => setText(event.target.value)}
+        />
+        {problem ? (
+          <p id="plan-problem" className="field-error" role="alert">
+            {problem}
+          </p>
+        ) : null}
+        <div className="chips plan-examples">
+          {NEW_PLAN_CHIPS.map((chip) => (
+            <button
+              key={chip.label}
+              type="button"
+              className="chip"
+              onClick={() => setText(chip.text)}
+            >
+              {chip.label}
+            </button>
+          ))}
+        </div>
+        <LivePreview text={text} />
+        <div className="bottom">
+          {/* Stays pressable so that a press can say what is missing. */}
+          <Button type="submit" aria-disabled={blocker !== null}>
+            {COPY.newPlan.submit}
+          </Button>
+        </div>
+      </form>
+      <ConfirmDialog
+        open={leaving}
+        title={COPY.newPlan.leaveTitle}
+        message={COPY.newPlan.leaveHelp}
+        confirmLabel={COPY.newPlan.leave}
+        cancelLabel={COPY.newPlan.stay}
+        onConfirm={() => router.push('/')}
+        onClose={() => setLeaving(false)}
+      />
+      {toast}
+    </main>
+  );
+}

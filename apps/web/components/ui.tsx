@@ -1,7 +1,10 @@
 'use client';
 
+import { COPY } from '@blueprint/client';
+import Image from 'next/image';
 import Link from 'next/link';
 import {
+  useCallback,
   useEffect,
   useId,
   useRef,
@@ -10,6 +13,7 @@ import {
   type InputHTMLAttributes,
   type ReactNode,
 } from 'react';
+import { CloseIcon, LeftIcon } from './icons';
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
@@ -20,7 +24,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   busy?: boolean;
 }
 
-/** The one button spec (44px high, 16px padding, 14px radius, 13px/800). */
+/** The one button spec (packages/client `button`): 56px high, 16px radius, 16px medium. */
 export function Button({
   variant = 'primary',
   block = true,
@@ -129,30 +133,37 @@ export function ProgressBar({ value, label }: { value: number; label: string }) 
   );
 }
 
+/** Back (and an optional action) on one line; the page's sentence below it. */
 export function Header({
   title,
   backHref,
   onBack,
   right,
+  quiet = false,
 }: {
   title: string;
   backHref?: string;
   onBack?: () => void;
   right?: ReactNode;
+  /** The page has its own large sentence: show the title small, in the bar. */
+  quiet?: boolean;
 }) {
   return (
-    <header className="header">
-      {backHref ? (
-        <Link href={backHref} className="icon-btn" aria-label="뒤로">
-          ‹
-        </Link>
-      ) : onBack ? (
-        <button type="button" className="icon-btn" aria-label="뒤로" onClick={onBack}>
-          ‹
-        </button>
-      ) : null}
-      <h1>{title}</h1>
-      {right}
+    <header>
+      <div className="nav">
+        {backHref ? (
+          <Link href={backHref} className="icon-btn" aria-label={COPY.common.back}>
+            <LeftIcon />
+          </Link>
+        ) : onBack ? (
+          <button type="button" className="icon-btn" aria-label={COPY.common.back} onClick={onBack}>
+            <LeftIcon />
+          </button>
+        ) : null}
+        {quiet ? <span className="nav-title">{title}</span> : <span className="grow" />}
+        {right}
+      </div>
+      {quiet || !title ? null : <h1 className="title page-title">{title}</h1>}
     </header>
   );
 }
@@ -160,26 +171,53 @@ export function Header({
 export function Brand() {
   return (
     <div className="brand">
-      <img src="/logo-mark.png" alt="" width={28} height={28} />
+      <Image src="/logo-mark.png" alt="" width={32} height={32} priority />
       Blueprint
+    </div>
+  );
+}
+
+/** A screen that only tells one thing: everything in the middle, buttons below. */
+export function Message({
+  title,
+  help,
+  children,
+}: {
+  title: string;
+  help?: string | null;
+  /** What stands above the sentence (mascot, small board). */
+  children?: ReactNode;
+}) {
+  return (
+    <div className="message">
+      {children}
+      <h1 className="title">{title}</h1>
+      {help ? <p className="muted">{help}</p> : null}
     </div>
   );
 }
 
 /**
  * Bottom sheet (or centered dialog) on the native <dialog>: focus is trapped,
- * Esc and a tap on the dimmed background close it.
+ * Esc and a tap on the dimmed background close it, and it stays above the
+ * on-screen keyboard.
  */
 export function Sheet({
   open,
   onClose,
   title,
+  caption,
+  onBack,
   dialog = false,
   children,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
+  /** Small line in the top row; the title then gets a line of its own. */
+  caption?: string | null;
+  /** Shows a back arrow in the top row, for a step inside the sheet. */
+  onBack?: () => void;
   dialog?: boolean;
   children: ReactNode;
 }) {
@@ -197,12 +235,51 @@ export function Sheet({
     if (!open && element.open) element.close();
   }, [open]);
 
+  // Start at the field to fill in, else at the title, when the sheet opens and
+  // when a step inside it changes.
+  useEffect(() => {
+    if (!open) return;
+    const field = ref.current?.querySelector<HTMLElement>('[data-autofocus]');
+    (field ?? document.getElementById(titleId))?.focus();
+  }, [open, title, titleId]);
+
+  // iOS keeps the page height when the keyboard opens, so lift the sheet by
+  // what the keyboard covers. (Android resizes the page: see `viewport`.)
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!open || !viewport) return;
+    const update = () => {
+      const covered = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      ref.current?.style.setProperty('--keyboard', `${Math.round(covered)}px`);
+    };
+    update();
+    viewport.addEventListener('resize', update);
+    viewport.addEventListener('scroll', update);
+    return () => {
+      viewport.removeEventListener('resize', update);
+      viewport.removeEventListener('scroll', update);
+    };
+  }, [open]);
+
+  const heading = (
+    <h2 id={titleId} className="sheet-title" tabIndex={-1}>
+      {title}
+    </h2>
+  );
+  const ownLine = dialog || caption !== undefined || onBack !== undefined;
+
   return (
     <dialog
       ref={ref}
       className={`sheet${dialog ? ' is-dialog' : ''}`}
       aria-labelledby={titleId}
+      onCancel={(event) => {
+        // The owner decides; a dialog that is busy stays open.
+        event.preventDefault();
+        onClose();
+      }}
       onClose={() => {
+        // The browser can still close it by itself (a second Escape).
         if (wanted.current) onClose();
       }}
       onClick={(event) => {
@@ -210,10 +287,37 @@ export function Sheet({
       }}
     >
       {open ? (
-        <div className="stack-lg">
-          <h2 id={titleId} className="title">
-            {title}
-          </h2>
+        <div className="sheet-body">
+          {dialog ? null : (
+            <>
+              <span className="grab" aria-hidden="true" />
+              <div className="sheet-top">
+                {onBack ? (
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label={COPY.common.back}
+                    onClick={onBack}
+                  >
+                    <LeftIcon />
+                  </button>
+                ) : ownLine ? (
+                  <span className="caption">{caption}</span>
+                ) : (
+                  heading
+                )}
+                <button
+                  type="button"
+                  className="icon-btn end"
+                  aria-label={COPY.common.close}
+                  onClick={onClose}
+                >
+                  <CloseIcon />
+                </button>
+              </div>
+            </>
+          )}
+          {ownLine ? heading : null}
           {children}
         </div>
       ) : null}
@@ -227,6 +331,7 @@ export function ConfirmDialog({
   title,
   message,
   confirmLabel,
+  cancelLabel = COPY.common.cancel,
   danger = false,
   busy,
   error,
@@ -237,6 +342,7 @@ export function ConfirmDialog({
   title: string;
   message: string;
   confirmLabel: string;
+  cancelLabel?: string;
   danger?: boolean;
   busy?: boolean;
   error?: string | null;
@@ -244,35 +350,63 @@ export function ConfirmDialog({
   onClose: () => void;
 }) {
   return (
-    <Sheet open={open} onClose={onClose} title={title} dialog>
+    // Nothing closes the question while its answer is being carried out.
+    <Sheet open={open} onClose={() => !busy && onClose()} title={title} dialog>
       <p className="muted">{message}</p>
       {error ? <ErrorBanner message={error} /> : null}
       <div className="stack">
         <Button variant={danger ? 'danger' : 'primary'} busy={busy} onClick={onConfirm}>
           {confirmLabel}
         </Button>
-        <Button variant="ghost" onClick={onClose}>
-          취소
+        <Button variant="ghost" disabled={busy} onClick={onClose}>
+          {cancelLabel}
         </Button>
       </div>
     </Sheet>
   );
 }
 
-/** Short feedback for save, copy and similar (about 1.4 seconds). */
+export interface ToastAction {
+  label: string;
+  run(): void;
+}
+
+/**
+ * Short feedback at the bottom of the screen: 5 seconds when it can be undone,
+ * otherwise 2. A new one replaces the one before.
+ */
 export function useToast() {
-  const [message, setMessage] = useState<string | null>(null);
+  const [current, setCurrent] = useState<{ message: string; action?: ToastAction } | null>(null);
   useEffect(() => {
-    if (!message) return;
-    const timer = window.setTimeout(() => setMessage(null), 1400);
+    if (!current) return;
+    const timer = window.setTimeout(() => setCurrent(null), current.action ? 5000 : 2000);
     return () => window.clearTimeout(timer);
-  }, [message]);
-  const toast = message ? (
-    <div className="toast" role="status">
-      {message}
+  }, [current]);
+  const show = useCallback(
+    (message: string, action?: ToastAction) => setCurrent({ message, action }),
+    [],
+  );
+  const toast = (
+    <div className="toast-area" role="status">
+      {current ? (
+        <div className="toast">
+          <span>{current.message}</span>
+          {current.action ? (
+            <button
+              type="button"
+              onClick={() => {
+                setCurrent(null);
+                current.action?.run();
+              }}
+            >
+              {current.action.label}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
-  ) : null;
-  return { toast, show: setMessage };
+  );
+  return { toast, show, visible: current !== null };
 }
 
 /** True while the browser reports no network. Phase 1 is online only. */
@@ -300,9 +434,10 @@ export function OfflineBanner() {
 export function LoadingScreen() {
   return (
     <main className="screen" aria-busy="true" aria-label="불러오는 중">
-      <div className="skeleton" style={{ height: 44 }} />
-      <div className="skeleton" style={{ height: 120 }} />
-      <div className="skeleton" />
+      <div className="nav" />
+      <div className="skeleton" style={{ width: 240, height: 32 }} />
+      <div className="skeleton" style={{ height: 24 }} />
+      <div className="skeleton" style={{ width: 168, height: 24 }} />
     </main>
   );
 }
