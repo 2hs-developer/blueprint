@@ -7,6 +7,8 @@
 | `seed.sql` | **로컬 전용** 예시 데이터: 73칸을 모두 채운 보드 1개 + 일부만 채운 보드 1개 |
 | `migrations/20261224000000_goal_period.sql` | 목표의 기간(`period`)을 저장하는 함수 `set_goal_period` (이슈 #4) |
 | `migrations/20261224000100_ai_draft_quota.sql` | AI 초안 요청 기록 표 `ai_draft_requests`와 하루 횟수 제한 함수 `ai_claim_draft` (이슈 #8) |
+| `migrations/20261226000000_account_deletion.sql` | 회원탈퇴용 함수 `account_delete_data` · `account_export_paths` — 서버(service role)만 호출 (이슈 #12) |
+| `functions/delete-account/` | 회원탈퇴 Edge Function. 로직은 `functions/_shared/account.ts`에 있고 `tests/account-deletion.test.ts`가 검증한다 |
 | `functions/generate-board-draft/` | AI 보드 초안 Edge Function. 로직은 `functions/_shared/`(프롬프트 · 응답 검증 · 제공자 어댑터 · 요청 처리)에 있고 `tests/draft.test.ts`가 검증한다 |
 | `tests/` | 내장 PostgreSQL(PGlite)로 마이그레이션·시드·RLS·쓰기 함수를 검증하는 테스트 |
 
@@ -96,3 +98,34 @@ pnpm exec supabase functions deploy generate-board-draft
 - 다른 제공자로 바꾸려면 `functions/_shared/<이름>.ts` 어댑터를 추가하고 `providers.ts`에 한 줄을 더한 뒤 `LLM_PROVIDER`를 바꾼다.
 - 함수가 배포되지 않은 동안에도 앱은 동작한다: 새 계획은 빈 보드로 시작한다.
 - 공용 타입은 `functions/generate-board-draft/deno.json`이 `packages/shared-types/dist`에서 가져온다. 그래서 배포 전에 `shared-types`를 빌드해야 하고, 이 설정 파일은 함수 폴더 안에 있어야 한다.
+
+## 회원탈퇴 · 삭제 범위 (이슈 #12, REQ-33)
+
+앱은 `delete-account` 함수를 로그인 토큰과 함께 `POST { "confirm": "delete-my-account" }`로 부른다(`packages/client`의 `deleteAccount(true)`). 지울 대상은 **토큰에서 읽은 사용자**뿐이고, 요청 본문에 적힌 사용자 id는 쓰지 않는다. 되돌릴 수 없다.
+
+순서: ① 내보내기 파일 삭제 → ② DB 함수 `account_delete_data`가 아래 표의 행을 **한 트랜잭션**으로 삭제(중간에 실패하면 전부 되돌림) → ③ Auth 사용자 삭제.
+
+| 표 / 대상 | 지워지는 것 | 방법 |
+| --- | --- | --- |
+| Storage `print-exports` 버킷 | 본인 내보내기 파일(`print_exports.storage_path`) | ① 함수가 Storage API로 삭제. 버킷 이름은 `PRINT_EXPORTS_BUCKET`으로 바꿀 수 있다 |
+| `progress_logs` | 본인 목표의 진행 기록 전부 | ② 본인 `goal_nodes`에 속한 행 삭제 |
+| `reminders` | 본인 리마인드 전부 | ② `user_id` |
+| `share_tokens` | 본인 공유 링크 전부(공유 주소가 즉시 끊김) | ② `user_id` |
+| `print_exports` | 본인 내보내기 기록 전부 | ② `user_id` |
+| `cells` | 본인 보드의 만다라트 칸 전부 | ② 본인 `boards`에 속한 행 삭제 |
+| `goal_relations` | 본인 목표 사이의 관계 전부 | ② `user_id` |
+| `board_views` | 본인 보드의 View 설정 전부 | ② `user_id` |
+| `goal_nodes` | 본인 목표 전부(제목 · 메모 · 진행률 · 기간) | ② `user_id` |
+| `boards` | 본인 보드 전부(보관한 보드 포함) | ② `user_id` |
+| `mcp_tokens` | 본인 AI 연결 토큰 전부(연결한 AI가 즉시 끊김) | ② `user_id` |
+| `entitlements` | 본인 이용 권한 기록 전부 | ② `user_id` |
+| `ai_draft_requests` | 본인 AI 초안 요청 기록 전부 | ② `user_id` |
+| `profiles` | 본인 프로필(온보딩 답 · 테마) | ② `user_id` |
+| `auth.users` | 로그인 계정(이메일 · 비밀번호 해시 · 이름 · 동의 시각)과 로그인 세션 | ③ 함수가 Auth 관리 API로 삭제 |
+
+- **다시 시도해도 안전하다.** 단계마다 이미 지워진 것은 건너뛴다. ②까지 끝나고 ③이 실패하면 데이터는 이미 없고 로그인은 남아 있으므로, 같은 요청을 다시 보내면 ③만 마저 한다. ①이 실패하면 아무것도 지우지 않는다.
+- **이중 안전장치.** 모든 표는 `auth.users`에 `on delete cascade`로 묶여 있어, ②와 ③ 사이에 다른 기기에서 생긴 행도 ③에서 함께 지워진다.
+- **권한.** `account_delete_data` · `account_export_paths`는 `service_role`만 실행할 수 있다. 로그인한 사용자나 방문자가 직접 부르면 거부된다. service role key는 함수 안에서만 쓴다.
+- **새 표를 추가할 때.** `tests/helpers.ts`의 `ALL_TABLES`에 넣으면 `tests/account-deletion.test.ts`가 실패한다. `account_delete_data`에 삭제를 추가하고(새 마이그레이션), 테스트의 예시 데이터에도 행을 넣는다.
+- **하지 않는 것.** 구독 해지(결제 연동 이후), 삭제 전 내보내기(#6), Supabase가 보관하는 백업 · 로그에서의 삭제.
+- **배포(아직 하지 않음).** `shared-types` 빌드 → `pnpm exec supabase db push --linked` → `pnpm exec supabase functions deploy delete-account`. 새 비밀값은 필요 없다.
