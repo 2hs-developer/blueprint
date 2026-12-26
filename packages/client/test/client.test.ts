@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { DEFAULT_PROFILE, DELETE_ACCOUNT_CONFIRMATION } from '@blueprint/shared-types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
@@ -7,6 +8,7 @@ import {
   ERROR_MESSAGES,
   NO_CONSENTS,
   ONBOARDING_OPTIONS,
+  PASSWORD_MIN_LENGTH,
   SIGNUP_STEPS,
   agreeAll,
   answerStep,
@@ -413,6 +415,39 @@ describe('account api', () => {
     await api.revokeToken('t1');
     expect(calls.some((call) => call.method === 'delete')).toBe(true);
     expect(calls.at(-1)).toMatchObject({ method: 'eq', args: ['id', 't1'] });
+  });
+
+  describe('a password reset link', () => {
+    it('is used through verifyOtp or as a login, and says when it is not valid', async () => {
+      const asked: unknown[] = [];
+      let error: unknown = null;
+      const answer = (name: string) => async (input: unknown) => {
+        asked.push([name, input]);
+        return { data: {}, error };
+      };
+      const { api } = fakeClient({
+        client: { auth: { verifyOtp: answer('verifyOtp'), setSession: answer('setSession') } },
+      });
+      await api.openRecovery({ token_hash: 'abc' });
+      await api.openRecovery({ access_token: 'a', refresh_token: 'r' });
+      expect(asked).toEqual([
+        ['verifyOtp', { token_hash: 'abc', type: 'recovery' }],
+        ['setSession', { access_token: 'a', refresh_token: 'r' }],
+      ]);
+      error = { message: 'Email link is invalid or has expired', code: 'otp_expired', status: 403 };
+      await expect(api.openRecovery({ token_hash: 'abc' })).rejects.toMatchObject({
+        code: 'session_expired',
+      });
+      error = { name: 'AuthRetryableFetchError', status: 0 };
+      await expect(api.openRecovery({ token_hash: 'abc' })).rejects.toMatchObject({
+        code: 'offline',
+      });
+    });
+  });
+
+  it('has the same password minimum as the server settings', () => {
+    const config = readFileSync(new URL('../../../supabase/config.toml', import.meta.url), 'utf8');
+    expect(/^minimum_password_length = (\d+)/m.exec(config)?.[1]).toBe(String(PASSWORD_MIN_LENGTH));
   });
 
   describe('deleting the account', () => {

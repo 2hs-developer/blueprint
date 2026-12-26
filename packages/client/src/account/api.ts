@@ -32,6 +32,10 @@ export interface CreatedMcpToken extends McpTokenSummary {
   token: string;
 }
 
+/** What a password reset link carries: a one-time hash, or a short login. */
+export type RecoveryProof =
+  { token_hash: string } | { access_token: string; refresh_token: string };
+
 export type SignUpResult =
   | { status: 'signed_in'; user: AccountUser }
   /** The account exists but the email must be confirmed first. */
@@ -159,6 +163,23 @@ export function createAccountApi(client: SupabaseClient) {
     async requestPasswordReset(email: string, redirectTo?: string): Promise<void> {
       const { error } = await client.auth.resetPasswordForEmail(email.trim(), { redirectTo });
       if (error) throw toAppError(error);
+    },
+
+    /**
+     * Signs in with what a password reset link carried, so that
+     * `updatePassword` may follow. It uses the link up: call it once, when the
+     * person sends the new password, not when the page opens (mail scanners
+     * open links too). Throws `session_expired` when the link is not valid.
+     */
+    async openRecovery(proof: RecoveryProof): Promise<void> {
+      const { error } =
+        'token_hash' in proof
+          ? await client.auth.verifyOtp({ token_hash: proof.token_hash, type: 'recovery' })
+          : await client.auth.setSession(proof);
+      if (!error) return;
+      const failure = toAppError(error);
+      if (failure.code === 'offline' || failure.code === 'rate_limited') throw failure;
+      throw new AppError('session_expired');
     },
 
     async updatePassword(password: string): Promise<void> {

@@ -12,5 +12,7 @@ sql_paths = ["./seed.sql"]
 # Where links in account emails may land (issue #7). The deployed web app
 # first; localhost for development on this machine.
 [auth]
+# Same as PASSWORD_MIN_LENGTH in packages/client/src/validation.ts.
+minimum_password_length = 8
 site_url = "https://blueprint-web-sigma.vercel.app"
 additional_redirect_urls = ["https://blueprint-web-sigma.vercel.app/**", "http://localhost:3000/**"]
