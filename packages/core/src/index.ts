@@ -11,4 +11,5 @@ export * from './habits/dates.js';
 export * from './habits/rules.js';
 export * from './habits/title.js';
 export * from './progress/today.js';
+export * from './progress/week.js';
 export * from './reminders/rules.js';
