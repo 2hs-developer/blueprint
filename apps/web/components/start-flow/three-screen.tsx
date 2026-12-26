@@ -1,19 +1,27 @@
 'use client';
 
-import { START_COPY, itemRuleText } from '@blueprint/client';
 import {
-  countPlan,
-  dueWithin,
-  planItems,
-  startInJanuary,
-  summarizeStartDay,
-  isoWeekday,
-  type LocalClock,
-  type StartChoice,
-} from '@blueprint/core';
+  START_COPY,
+  cutByEnd,
+  dateOf,
+  daysInMonth,
+  formOf,
+  itemOf,
+  itemRuleText,
+  partsOf,
+  pickedOf,
+  startWords,
+  swapOf,
+  titleErrorOf,
+  withItem,
+  type ItemForm,
+  type OpenPlan,
+  type Period,
+} from '@blueprint/client';
+import { countPlan, dueWithin, planItems, type LocalClock } from '@blueprint/core';
 import type { PlanDraft, PlanFormat, PlanItem } from '@blueprint/shared-types';
 import { useState } from 'react';
-import { ItemForm, dateOf, daysInMonth, nameProblem } from '../plan/item-form';
+import { ItemFields } from '../plan/item-form';
 import { WishSheet } from '../plan/item-sheets';
 import { PlanShape, ShapeSheet, useShape, type ShapeArea } from '../plan/shape';
 import {
@@ -36,13 +44,13 @@ import {
   TitleRow,
   WishLine,
 } from '../start';
-import { restLineOf } from './pick-screen';
 
 const c = START_COPY.three;
 
 export interface DraftChange {
-  draft?: PlanDraft;
-  picks?: string[];
+  /** What to do with the plan, whichever is the newest by then. */
+  draft?(draft: PlanDraft): PlanDraft;
+  picks?: readonly string[];
 }
 
 type Open =
@@ -50,26 +58,11 @@ type Open =
   | { kind: 'area'; index: number }
   | { kind: 'edit'; id: string };
 
-const withItem = (draft: PlanDraft, id: string, patch: Partial<PlanItem>): PlanDraft => ({
-  ...draft,
-  areas: draft.areas.map((area) => ({
-    ...area,
-    items: area.items.map((item) => (item.id === id ? { ...item, ...patch } : item)),
-  })),
-});
-
-/** The next one of the same area that is not chosen, so that pressing again goes on. */
-function nextFree(draft: PlanDraft, picks: readonly string[], id: string): PlanItem | undefined {
-  const own = draft.areas.find(({ items }) => items.some((item) => item.id === id))?.items ?? [];
-  const at = own.findIndex((item) => item.id === id);
-  return [...own.slice(at + 1), ...own.slice(0, at)].find((item) => !picks.includes(item.id));
-}
-
 /** S-start-10: the plan as it was made, and what to begin with. */
 export function ThreeScreen({
+  plan,
   draft,
-  picks,
-  choice,
+  period,
   clock,
   january,
   onJanuary,
@@ -84,9 +77,10 @@ export function ThreeScreen({
   onRedo,
   onStart,
 }: {
+  plan: OpenPlan;
+  /** The same with the dates of this start. */
   draft: PlanDraft;
-  picks: readonly string[];
-  choice: StartChoice;
+  period: Period;
   clock: LocalClock;
   january: boolean;
   onJanuary(january: boolean): void;
@@ -104,18 +98,16 @@ export function ThreeScreen({
   onStart(): void;
 }) {
   const [open, setOpen] = useState<Open | null>(null);
-  const { word, start_day, end_day } = choice;
+  const { word, start_day, end_day } = period;
+  const { picks } = plan;
   const items = planItems(draft);
-  const picked = items.filter(({ id }) => picks.includes(id));
+  const picked = pickedOf(draft, picks);
   const { areas, total } = countPlan(draft);
   const { shape, name } = useShape(
     format,
     areas.map(({ title }) => title),
   );
-  const { first_day, rest_first } = summarizeStartDay(picked, start_day);
-  const byAi =
-    picked.length === draft.starters.length &&
-    picked.every(({ id }) => draft.starters.includes(id));
+  const words = startWords(plan, draft, period, putBack);
   const close = () => setOpen(null);
   const ruleOf = (item: PlanItem) =>
     itemRuleText({ ...item, due_date: dueWithin(item.due_date, end_day) });
@@ -156,14 +148,9 @@ export function ThreeScreen({
   );
   const begin = (
     <>
-      <Heading top={isList ? 0 : 8}>
-        {c.lead(word, picked.length, rest_first ? isoWeekday(first_day) : undefined)}
-      </Heading>
+      <Heading top={isList ? 0 : 8}>{words.lead}</Heading>
       <Text tone="muted" top={4} role="status">
-        {putBack
-          ? c.putBack
-          : (restLineOf(picked, choice) ??
-            (byAi ? c.pickedByAi : c.othersStay(items.length - picked.length)))}
+        {words.help}
       </Text>
       <Card top={8}>
         {picked.map((item) => (
@@ -253,17 +240,17 @@ export function ThreeScreen({
         <WishSheet
           wish={draft.wish}
           onClose={close}
-          onSave={(wish) => onChange({ draft: { ...draft, wish } })}
+          onSave={(wish) => onChange({ draft: (now) => ({ ...now, wish }) })}
         />
       ) : null}
       {open?.kind === 'period' ? (
         <PeriodSheet
-          items={items}
-          choice={choice}
+          draft={draft}
+          period={period}
           clock={clock}
           january={january}
           onJanuary={onJanuary}
-          onEnd={(end) => onChange({ draft: { ...draft, end_day: end } })}
+          onEnd={(end) => onChange({ draft: (now) => ({ ...now, end_day: end }) })}
           onClose={close}
         />
       ) : null}
@@ -273,7 +260,7 @@ export function ThreeScreen({
           title={area.title}
           onClose={() => {
             close();
-            if (picked.length === 0) onChange({ picks: [...draft.starters] });
+            if (picked.length === 0) onChange({ picks: plan.starters });
           }}
         >
           {area.items.map((item) => (
@@ -295,8 +282,8 @@ export function ThreeScreen({
           item={edited}
           start={start_day}
           end={end_day}
-          other={nextFree(draft, picks, edited.id)}
-          onSave={(patch) => onChange({ draft: withItem(draft, edited.id, patch) })}
+          other={swapOf(draft, picks, edited.id)}
+          onSave={(patch) => onChange({ draft: (now) => withItem(now, edited.id, patch) })}
           onSwap={(id) => {
             onChange({ picks: picks.map((one) => (one === edited.id ? id : one)) });
             setOpen({ kind: 'edit', id });
@@ -323,30 +310,43 @@ function EditItemSheet({
   start: string;
   end: string;
   /** Another one of the same area that is not chosen. */
-  other?: PlanItem;
+  other: PlanItem | null;
   onSave(patch: Partial<PlanItem>): void;
   onSwap(id: string): void;
   onClose(): void;
 }) {
-  const [value, setValue] = useState(item);
+  const [before] = useState<ItemForm>(() => formOf(item));
+  const [form, setForm] = useState(before);
   const [error, setError] = useState<string | null>(null);
-  const finish = () => {
-    const title = value.title.trim();
-    const problem = nameProblem(title, item.title);
-    if (problem) return setError(problem);
+  /** `leaving` (Escape, Back) always gets out: with a name that cannot be, the one before stays. */
+  const finish = (leaving = false) => {
+    const problem = titleErrorOf(form.title, before.title);
+    if (problem && !leaving) return setError(problem);
     onClose();
-    const next = { ...value, title };
-    if (JSON.stringify(next) !== JSON.stringify(item)) onSave(next);
+    const next = itemOf(item, problem ? { ...form, title: before.title } : form);
+    // Only what was changed: another tab may have changed the rest.
+    const patch = Object.fromEntries(
+      Object.entries(next).filter(
+        ([key, value]) => JSON.stringify(value) !== JSON.stringify(item[key as keyof PlanItem]),
+      ),
+    ) as Partial<PlanItem>;
+    if (Object.keys(patch).length > 0) onSave(patch);
   };
   return (
-    <Sheet open done onClose={finish} title={START_COPY.edit.title}>
-      <ItemForm
-        value={value}
-        onChange={(patch) => {
-          setValue({ ...value, ...patch });
-          if (patch.title !== undefined) setError(nameProblem(patch.title, item.title));
+    <Sheet
+      open
+      done
+      onClose={() => finish()}
+      onDismiss={() => finish(true)}
+      title={START_COPY.edit.title}
+    >
+      <ItemFields
+        value={form}
+        onChange={(next) => {
+          setForm(next);
+          if (next.title !== form.title) setError(titleErrorOf(next.title, before.title));
         }}
-        onEnter={finish}
+        onEnter={() => finish()}
         start={start}
         end={end}
         nameError={error}
@@ -362,16 +362,16 @@ function EditItemSheet({
 
 /** S-start-18: every choice counts at once. */
 function PeriodSheet({
-  items,
-  choice,
+  draft,
+  period,
   clock,
   january,
   onJanuary,
   onEnd,
   onClose,
 }: {
-  items: readonly PlanItem[];
-  choice: StartChoice;
+  draft: PlanDraft;
+  period: Period;
   clock: LocalClock;
   january: boolean;
   onJanuary(january: boolean): void;
@@ -379,17 +379,12 @@ function PeriodSheet({
   onClose(): void;
 }) {
   const p = START_COPY.period;
-  const { start_day, end_day } = choice;
-  const [year = 0, month = 1, day = 1] = end_day.split('-').map(Number);
-  const newYear = startInJanuary(choice, clock);
-  // "내일" may be 1 January itself: then there is nothing to choose.
-  const canChoose = january || (newYear !== null && start_day < newYear.start_day);
-  const moved = items.filter(
-    (item) => !item.repeat && item.due_date !== null && item.due_date > end_day,
-  ).length;
+  const { start_day, end_day } = period;
+  const { year, month, day } = partsOf(end_day);
+  const moved = cutByEnd(draft, end_day);
   return (
     <Sheet open done onClose={onClose} title={p.title}>
-      {canChoose ? (
+      {period.january ? (
         <Chips columns={2} name={p.title}>
           <Chip selected={!january} onClick={() => onJanuary(false)}>
             {p.fromNow(clock.hour >= 18 ? 'tomorrow' : 'today')}

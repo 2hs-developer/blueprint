@@ -29,6 +29,7 @@
 .st-more b {
   color: var(--bp-accent);
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .st-area b.is-zero,
@@ -86,7 +87,6 @@
 }
 
 .st-map > .is-centre {
-  grid-row: 2 / 4;
   grid-column: 2;
   border-radius: 28px;
   background: var(--bp-accent-soft);
@@ -124,7 +124,8 @@
   }
 }
 
-.st-status:not(:empty) {
+/* The place for a message is there before the message, for screen readers. */
+.st-status > :not(:empty):last-child {
   margin-bottom: 12px;
 }
 

@@ -1,3 +1,4 @@
+export * from './color-mark';
 export * from './controls';
 export * from './fields';
 export * from './frame';

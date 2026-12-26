@@ -1,9 +1,8 @@
 'use client';
 
-import { START_COPY, type BoardSummary } from '@blueprint/client';
+import { PLAN_WORDS, START_COPY, type BoardSummary } from '@blueprint/client';
 import { useState } from 'react';
 import { AddRow, Card, Heading, Row, Sheet } from '../start';
-import { PLAN_WORDS } from './words';
 
 /**
  * Under the plan: the person's other plans, a new one, the archived ones, and

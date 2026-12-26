@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { useRequireUser } from '../../../components/account';
 import { Main, Waiting } from '../../../components/plan/main';
+import { MANAGE_WORDS } from '../../../components/plan/manage-words';
 import { ButtonLink, Header, Message } from '../../../components/ui';
 
 /** One plan by its address, opened on its plan tab. */
@@ -20,7 +21,7 @@ function PlanScreen() {
       missing={
         <main className="screen is-plain">
           <Header title="" backHref="/" />
-          <Message title={COPY.board.missing} help={COPY.board.missingHelp} />
+          <Message title={MANAGE_WORDS.missing} help={COPY.board.missingHelp} />
           <div className="bottom">
             <ButtonLink href="/">{COPY.board.goHome}</ButtonLink>
           </div>

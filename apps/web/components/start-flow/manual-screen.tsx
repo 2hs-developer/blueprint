@@ -1,9 +1,17 @@
 'use client';
 
-import { START_COPY, itemRuleText } from '@blueprint/client';
-import { linesOver, planLines, type HandItem } from '@blueprint/core';
+import {
+  START_COPY,
+  formOf,
+  itemOf,
+  itemRuleText,
+  writeHand,
+  type HandLines,
+  type ItemForm,
+} from '@blueprint/client';
+import { linesOver, planLines } from '@blueprint/core';
 import { useState } from 'react';
-import { ItemForm } from '../plan/item-form';
+import { ItemFields } from '../plan/item-form';
 import {
   ButtonArea,
   Card,
@@ -20,7 +28,6 @@ import {
   Title,
   TopRow,
 } from '../start';
-import { writeHand, type Hand } from './hand';
 
 const c = START_COPY.manual;
 /** From so many lines on nobody needs ideas. */
@@ -40,8 +47,8 @@ export function ManualScreen({
   onSubmit,
   onBack,
 }: {
-  hand: Hand;
-  onHand(hand: Hand): void;
+  hand: HandLines;
+  onHand(hand: HandLines): void;
   /** What was written for the AI before. */
   line: string;
   guest: boolean;
@@ -71,10 +78,10 @@ export function ManualScreen({
   const removing = adding && withPlan.added && items.length === 0;
   const edited = items.find(({ id }) => id === editing);
 
-  const change = (id: string, patch: Partial<HandItem>) =>
+  const change = (id: string, form: ItemForm) =>
     onHand({
       ...hand,
-      items: items.map((item) => (item.id === id ? { ...item, ...patch, edited: true } : item)),
+      items: items.map((item) => (item.id === id ? { ...itemOf(item, form), edited: true } : item)),
     });
 
   return (
@@ -181,10 +188,10 @@ export function ManualScreen({
       </Screen>
       {edited ? (
         <Sheet open done onClose={() => setEditing(null)} title={START_COPY.edit.title}>
-          <ItemForm
+          <ItemFields
             fixedName
-            value={edited}
-            onChange={(patch) => change(edited.id, patch)}
+            value={formOf(edited)}
+            onChange={(form) => change(edited.id, form)}
             onEnter={() => setEditing(null)}
             start={start}
             end={end}

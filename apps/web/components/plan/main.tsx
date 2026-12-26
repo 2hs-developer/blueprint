@@ -4,19 +4,23 @@ import {
   COPY,
   HOME_PICK_LIMIT,
   START_COPY,
+  allAreas,
   chooseHomeBoard,
   clockOfPlan,
-  dayOffsetOf,
+  currentRule,
   deviceClock,
   goalSaves,
+  habitDaysOf,
+  layoutOf,
+  startWordOf,
   toggleGoal,
   withShown,
   type BoardSummary,
   type Completable,
+  type GoalShown,
   type PlanRead,
   type TodayClock,
 } from '@blueprint/client';
-import { localDateOf, summarizeHabits } from '@blueprint/core';
 import type { GoalNode } from '@blueprint/shared-types';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -37,8 +41,7 @@ import {
   openOffline,
   useOfflineStatus,
 } from '../../lib/offline';
-import { startWordOf } from '../../lib/plan-items';
-import { allAreas, layoutOf } from '../../lib/plan-shape';
+import { BackClosesSheets, afterSheets, pushStep } from '../../lib/sheet-back';
 import { useLatestLoad } from '../../lib/use-latest-load';
 import { useAccount } from '../account';
 import { BoardMenu } from '../board-menu';
@@ -161,7 +164,10 @@ export function Main({
     const shown = boardId ?? main;
     const plans = await Promise.all(
       [...new Set([...today, ...(shown ? [shown] : [])])].map((id) =>
-        offline.readPlan(id, clock, HOME_PICK_LIMIT, { saved_only: saved_at !== null }),
+        offline.readPlan(id, clock, HOME_PICK_LIMIT, {
+          saved_only: saved_at !== null,
+          counts: id === shown,
+        }),
       ),
     );
     const found = plans.flatMap((plan) => (plan ? [plan.data] : []));
@@ -282,8 +288,8 @@ export function Main({
   }
 
   function go(href: string) {
-    if (navigator.onLine) router.push(href);
-    else if (!goOffline(href)) show(COPY.common.offline);
+    if (!navigator.onLine && !goOffline(href)) show(COPY.common.offline);
+    else if (navigator.onLine) afterSheets(() => router.push(href));
   }
 
   /** In place: asking the server for the same page needs a connection. */
@@ -291,7 +297,7 @@ export function Main({
     const next = new URLSearchParams(window.location.search);
     for (const name of ['goal', 'area']) next.delete(name);
     for (const [name, value] of Object.entries(change)) next.set(name, value);
-    window.history.pushState(null, '', `${pathname}?${next}`);
+    pushStep(null, `${pathname}?${next}`);
   }
 
   if (!loaded || !plan || !apis || (none && none.key === key)) {
@@ -324,10 +330,13 @@ export function Main({
     });
   }
 
+  /** A plan from before: made without choosing what to begin with. */
+  const isOlder = ({ home, detail }: PlanRead) => !home.chosen && !detail.board.period_start;
+
   /** A plan from before keeps the sheet it had; the new kind has its own. */
   function openItem(of: PlanRead, goal: Pick<GoalNode, 'id'>) {
     const { id } = of.detail.board;
-    if (!of.home.chosen && !of.detail.board.period_start) {
+    if (isOlder(of)) {
       setTarget({ plan: id, sheet: { kind: 'goal', goalId: goal.id } });
     } else {
       setSheets((before) => ({
@@ -338,7 +347,7 @@ export function Main({
   }
 
   return (
-    <>
+    <BackClosesSheets value>
       {tab === 'today' ? (
         <TodayTab
           plans={todayPlans}
@@ -348,6 +357,7 @@ export function Main({
           onRetry={load}
           tabs={tabs}
           onSettings={() => go('/settings')}
+          onNew={() => go('/new')}
           onOpen={openItem}
           onToggle={(of, pick, done) => {
             onToggle(of, pick, done);
@@ -362,8 +372,6 @@ export function Main({
         <PlanTab
           plan={plan}
           boards={loaded.boards}
-          client={apis.client}
-          version={loaded}
           format={format}
           onFormat={choose}
           failed={failed}
@@ -402,6 +410,21 @@ export function Main({
         plan={planOf(sheets.plan)}
         open={sheets.open}
         clock={loaded.clock}
+        pending={shown}
+        toast={toast}
+        onToggle={(of, goal, done) =>
+          onToggle(
+            of,
+            {
+              kind: currentRule(of.habits.rules, goal.id, of.home.day) ? 'habit' : 'goal',
+              goal_id: goal.id,
+              cell_id: of.detail.cells.find((cell) => cell.goal_node_id === goal.id)?.id ?? null,
+              progress_pct: goal.progress_pct,
+            },
+            done,
+          )
+        }
+        isOlder={isOlder}
         apis={apis}
         reload={load}
         say={say}
@@ -434,18 +457,20 @@ export function Main({
           }}
           onDeleted={() => {
             setManaging(false);
-            router.replace('/');
-            void load();
+            afterSheets(() => {
+              router.replace('/');
+              void load();
+            });
           }}
           onDuplicated={(id) => {
             setManaging(false);
-            router.push(`/b/${id}`);
+            afterSheets(() => router.push(`/b/${id}`));
           }}
         />
       ) : null}
       {region}
-      {toast}
-    </>
+      {sheets.open.at(-1)?.kind === 'area' && !target ? null : toast}
+    </BackClosesSheets>
   );
 }
 
@@ -454,6 +479,10 @@ function Sheets({
   plan,
   open,
   clock,
+  pending,
+  isOlder,
+  toast,
+  onToggle,
   apis,
   reload,
   say,
@@ -465,6 +494,12 @@ function Sheets({
   plan: PlanRead | null;
   open: readonly OpenSheet[];
   clock: TodayClock;
+  /** Ticks that are still being saved. */
+  pending: ReadonlyMap<string, GoalShown>;
+  isOlder(plan: PlanRead): boolean;
+  /** Shown in the area sheet while it is open: a page behind a sheet cannot be pressed. */
+  toast: ReactNode;
+  onToggle(plan: PlanRead, goal: GoalNode, done: boolean): void;
   apis: PlanApis;
   reload(): Promise<void>;
   say(message: string): void;
@@ -481,7 +516,7 @@ function Sheets({
     apis,
     say,
     onClose: pop,
-    when: (home.starts_on ? startWordOf(plan, clock) : null) ?? ('today' as const),
+    when: (home.starts_on ? startWordOf(home, clock.today) : null) ?? ('today' as const),
   };
   if (top.kind === 'wish') {
     const core = detail.goals.find((goal) => goal.level === 'core');
@@ -491,11 +526,11 @@ function Sheets({
       <WishSheet
         wish={core.title}
         onClose={pop}
-        onSave={(title) => {
-          void goalSaves
+        onSave={(title) =>
+          goalSaves
             .add(core.id, () => apis.boards.saveGoal(detail.board.id, cell.id, { title }))
-            .then(({ kind }) => kind === 'failed' && goalSaves.tell(COPY.toast.saveFailed));
-        }}
+            .then(({ kind }) => kind !== 'failed')
+        }
       />
     );
   }
@@ -519,6 +554,15 @@ function Sheets({
     <AreaSheet
       plan={plan}
       area={area}
+      ticks={
+        isOlder(plan)
+          ? {
+              habits: habitDaysOf(detail.board, plan.habits, home.day),
+              pending,
+              onToggle: (goal, done) => onToggle(plan, goal, done),
+            }
+          : undefined
+      }
       onItem={(goal) => openItem(plan, goal)}
       onAdd={() => {
         if (home.chosen || detail.board.period_start) push({ kind: 'add', areaId });
@@ -531,6 +575,7 @@ function Sheets({
           });
         }
       }}
+      toast={toast}
       onEdit={() => onGoal({ kind: 'goal', goalId: areaId, start: 'more' })}
       onClose={pop}
     />
@@ -557,16 +602,7 @@ function OlderSheet({
 }) {
   const changes = useMemo(() => boardChanges(plan?.detail), [plan]);
   const days = useMemo(
-    () =>
-      plan
-        ? summarizeHabits(
-            plan.habits.rules,
-            plan.habits.checks,
-            plan.detail.board,
-            plan.home.day,
-            localDateOf(plan.detail.board.created_at, dayOffsetOf(deviceClock())),
-          )
-        : NOTHING,
+    () => (plan ? habitDaysOf(plan.detail.board, plan.habits, plan.home.day) : NOTHING),
     [plan],
   );
   if (!plan) return null;

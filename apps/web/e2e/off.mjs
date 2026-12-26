@@ -38,6 +38,12 @@ await check('a plan has its tabs', async () => {
   await wait(800);
   await shot(person, 'off-new');
 });
+await check('the legal text is the one of the sign-up that is on', async () => {
+  const guest = await browser.person();
+  await guest.go(`${APP}/privacy`);
+  await guest.sees('수집하는 정보: 이름, 이메일 주소');
+  if (await guest.has('이름은 묻지 않아요')) throw new Error('the text of the new sign-up');
+});
 await check('nothing that is not deployed is asked for', async () => {
   if (asked().length) throw new Error(asked().join(', '));
 });

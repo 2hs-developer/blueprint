@@ -2,22 +2,35 @@
 
 import {
   COPY,
+  EMPTY_FORM,
+  PLAN_WORDS,
   START_COPY,
+  changesOf,
   createStartApi,
   currentRule,
+  formFromTitle,
+  formOf,
+  goalRuleText,
   goalSaves,
+  goalSide,
+  isDoing,
+  repeatFrom,
+  repeatOf,
+  titleErrorOf,
   toAppError,
+  type GoalShown,
+  type ItemForm,
+  type PlanArea,
   type PlanRead,
 } from '@blueprint/client';
-import { itemState, readPlanLine, type StartWord } from '@blueprint/core';
+import { itemState, type HabitDay, type StartWord } from '@blueprint/core';
 import type { CellFields, GoalNode, UpdateItemFields } from '@blueprint/shared-types';
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { PlanApis } from '../../lib/boards';
 import { isOnline, useOfflineStatus } from '../../lib/offline';
-import { isDoing, ruleInput } from '../../lib/plan-items';
-import { goalRuleText, goalSide, type PlanArea } from '../../lib/plan-shape';
 import {
   AddRow,
+  ColorMark,
   ErrorText,
   MainButton,
   MultilineField,
@@ -25,11 +38,9 @@ import {
   Sheet,
   Text,
   TextButton,
+  TickCircle,
 } from '../start';
-import { ItemForm, nameProblem, type ItemValue } from './item-form';
-import { PLAN_WORDS } from './words';
-
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+import { ItemFields } from './item-form';
 
 /** What needs a connection can be read without one, not changed. */
 function Online({ children }: { children: ReactNode }) {
@@ -46,6 +57,18 @@ function Online({ children }: { children: ReactNode }) {
   );
 }
 
+/** Whether the sheet is still there when an answer comes: closing twice would close another. */
+function useStillOpen() {
+  const still = useRef(true);
+  useEffect(() => {
+    still.current = true;
+    return () => {
+      still.current = false;
+    };
+  }, []);
+  return still;
+}
+
 interface ItemSheetProps {
   plan: PlanRead;
   apis: PlanApis;
@@ -56,7 +79,11 @@ interface ItemSheetProps {
   onClose(): void;
 }
 
-/** S-start-16 on a plan that has started: "완료" saves what was changed. */
+/**
+ * S-start-16 on a plan that has started. "완료", Escape and Back all save what
+ * was changed. A save that failed keeps the sheet and what was typed; then
+ * Escape or Back leaves without it.
+ */
 export function EditSheet({
   plan,
   goal,
@@ -68,93 +95,119 @@ export function EditSheet({
 }: ItemSheetProps & { goal: GoalNode; onMore(): void }) {
   const { detail, habits, home } = plan;
   const cellId = detail.cells.find((cell) => cell.goal_node_id === goal.id)?.id ?? null;
-  const [before] = useState<ItemValue>(() => ({
-    title: goal.title,
-    repeat: ruleInput(currentRule(habits.rules, goal.id, home.day)),
-    time_of_day: goal.time_of_day ?? 'any',
-    due_date: goal.target_date,
-    ask: false,
-  }));
-  const [value, setValue] = useState(before);
+  const [before] = useState<ItemForm>(() =>
+    formOf({
+      title: goal.title,
+      repeat: currentRule(habits.rules, goal.id, home.starts_on ?? home.day),
+      time_of_day: goal.time_of_day ?? 'any',
+      due_date: goal.target_date,
+    }),
+  );
+  const [form, setForm] = useState(before);
   const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const saving = useRef(false);
+  const still = useStillOpen();
   const doing = isDoing(plan, goal);
 
-  async function write(next: ItemValue, stage: UpdateItemFields['stage']) {
+  async function write(next: ItemForm, stage: UpdateItemFields['stage']) {
+    const start = createStartApi(apis.client);
     const fields: CellFields = {};
-    if (next.title !== before.title) fields.title = next.title;
-    if (!next.repeat && next.due_date !== before.due_date) fields.target_date = next.due_date;
+    const item: UpdateItemFields = stage ? { stage, from: home.day } : {};
+    for (const change of changesOf(before, next)) {
+      if (change.kind === 'title') fields.title = change.title;
+      else if (change.kind === 'due') fields.target_date = change.due_date;
+      else if (change.kind === 'time') item.time_of_day = change.time_of_day;
+    }
     if (cellId && Object.keys(fields).length > 0) {
       await apis.boards.saveGoal(detail.board.id, cellId, fields);
     }
-    if (!same(next.repeat, before.repeat)) {
-      if (next.repeat) await apis.habits.setRepeat(goal.id, next.repeat, home.day);
-      else await apis.habits.clearRepeat(goal.id);
+    for (const change of changesOf(before, next)) {
+      if (change.kind !== 'repeat') continue;
+      const from = repeatFrom(detail.board);
+      if (change.rule) await apis.habits.setRepeat(goal.id, change.rule, from);
+      else await apis.habits.clearRepeat(goal.id, from);
     }
-    const time = next.time_of_day === before.time_of_day ? {} : { time_of_day: next.time_of_day };
-    if (stage) {
-      await createStartApi(apis.client).updateItem(goal.id, { stage, from: home.day, ...time });
-    } else if (time.time_of_day) await createStartApi(apis.client).updateItem(goal.id, time);
+    if (Object.keys(item).length > 0) await start.updateItem(goal.id, item);
   }
 
-  /** False when the name has to be put right first. */
-  function finish(stage?: UpdateItemFields['stage']): boolean {
-    const next = { ...value, title: value.title.trim() };
-    const problem = nameProblem(next.title, before.title);
-    setError(problem);
-    if (problem) return false;
-    onClose();
-    if (!stage && same(next, before)) return true;
-    if (!isOnline()) {
-      goalSaves.tell(COPY.common.offline);
-      return true;
+  /** `leaving`: Escape, the dimmed background or Back, which always get out. */
+  async function finish({
+    stage,
+    leaving = false,
+    then,
+  }: { stage?: UpdateItemFields['stage']; leaving?: boolean; then?(): void } = {}) {
+    if (saving.current) return leaving ? onClose() : undefined;
+    if (leaving && failed) return onClose();
+    const problem = titleErrorOf(form.title, before.title);
+    if (problem && !leaving) return setError(problem);
+    // Left with a name that cannot be: the one before stays.
+    const next = problem ? { ...form, title: before.title } : form;
+    const done = () => {
+      onClose();
+      then?.();
+    };
+    if (!stage && changesOf(before, next).length === 0) return done();
+    if (!isOnline()) return setFailed(COPY.common.offline);
+    saving.current = true;
+    setFailed(null);
+    const result = await goalSaves.add(goal.id, () => write(next, stage));
+    saving.current = false;
+    if (result.kind === 'failed') {
+      if (still.current) setFailed(COPY.toast.saveFailed);
+      else goalSaves.tell(COPY.toast.saveFailed);
+      return;
     }
-    void goalSaves
-      .add(goal.id, () => write(next, stage))
-      .then((result) => {
-        if (result.kind === 'failed') goalSaves.tell(COPY.toast.saveFailed);
-        else if (stage === 'doing') say(START_COPY.edit.saidStarted(next.title, when));
-        else if (stage === 'later') say(START_COPY.edit.saidStopped(next.title));
-      });
-    return true;
+    if (still.current) done();
+    if (stage === 'doing') say(START_COPY.edit.saidStarted(next.title.trim(), when));
+    else if (stage === 'later') say(START_COPY.edit.saidStopped(next.title.trim()));
   }
 
   return (
-    <Sheet open done onClose={() => finish()} title={START_COPY.edit.title}>
+    <Sheet
+      open
+      done
+      onClose={() => void finish()}
+      onDismiss={() => void finish({ leaving: true })}
+      title={START_COPY.edit.title}
+    >
       <Online>
-        <ItemForm
-          value={value}
-          onChange={(patch) => {
-            setValue({ ...value, ...patch });
-            if (patch.title !== undefined) setError(nameProblem(patch.title, before.title));
+        <ItemFields
+          value={form}
+          onChange={(next) => {
+            setForm(next);
+            setFailed(null);
+            if (next.title !== form.title) setError(titleErrorOf(next.title, before.title));
           }}
-          onEnter={() => finish()}
+          onEnter={() => void finish()}
           start={home.starts_on ?? home.day}
           end={detail.board.period_end ?? `${detail.board.year}-12-31`}
           fixedName={!cellId}
           fixedDue={!cellId}
           nameError={error}
         />
+        {failed ? <ErrorText top={20}>{failed}</ErrorText> : null}
         {itemState(goal) === 'done' ? null : doing ? (
           <>
-            <TextButton quiet start top={12} onClick={() => finish('later')}>
+            <TextButton quiet start top={12} onClick={() => void finish({ stage: 'later' })}>
               {START_COPY.edit.stop}
             </TextButton>
             <Text small>{START_COPY.edit.stopHelp}</Text>
           </>
         ) : (
-          <MainButton onClick={() => finish('doing')}>{START_COPY.edit.begin(when)}</MainButton>
+          <MainButton onClick={() => void finish({ stage: 'doing' })}>
+            {START_COPY.edit.begin(when)}
+          </MainButton>
         )}
       </Online>
       {cellId ? (
-        <TextButton quiet start top={12} onClick={() => finish() && onMore()}>
+        <TextButton quiet start top={12} onClick={() => void finish({ then: onMore })}>
           {PLAN_WORDS.more}
         </TextButton>
       ) : null}
     </Sheet>
   );
 }
-
-const EMPTY: ItemValue = { title: '', repeat: null, time_of_day: 'any', due_date: null, ask: true };
 
 /** S-start-16, empty: how often is read from the words until the person says it. */
 export function AddSheet({
@@ -168,23 +221,25 @@ export function AddSheet({
 }: ItemSheetProps & { area: PlanArea; onSaved(): Promise<void> }) {
   const { board } = plan.detail;
   const { home } = plan;
-  const [value, setValue] = useState(EMPTY);
+  const [form, setForm] = useState(EMPTY_FORM);
   const [chosen, setChosen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   /** Made already, when only what came after it failed. */
   const made = useRef<string | null>(null);
+  const cellMade = useRef<string | null>(null);
+  const still = useStillOpen();
 
   async function save(begin: boolean) {
     if (busy) return;
-    const title = value.title.trim();
+    const title = form.title.trim();
     if (!title) {
       if (begin) setError(START_COPY.edit.nameFirst);
       else onClose();
       return;
     }
-    const problem = nameProblem(title, '');
+    const problem = titleErrorOf(title, '');
     setError(problem);
     if (problem) return;
     if (!isOnline()) return setFailed(COPY.common.offline);
@@ -198,23 +253,26 @@ export function AddSheet({
           title,
         );
         made.current = cell.goal_node_id;
-        if (!value.repeat && value.due_date) {
-          await apis.boards.saveGoal(board.id, cell.id, { target_date: value.due_date });
-        }
+        cellMade.current = cell.id;
+      }
+      const repeat = repeatOf(form);
+      if (cellMade.current && !repeat && form.due_date) {
+        await apis.boards.saveGoal(board.id, cellMade.current, { target_date: form.due_date });
       }
       const id = made.current;
       if (id) {
-        if (value.repeat) await apis.habits.setRepeat(id, value.repeat, home.day);
+        if (repeat) await apis.habits.setRepeat(id, repeat, repeatFrom(board));
         await createStartApi(apis.client).updateItem(id, {
           stage: begin ? 'doing' : 'later',
           from: home.day,
-          time_of_day: value.time_of_day,
+          time_of_day: form.time_of_day,
         });
       }
       await onSaved();
       if (begin) say(START_COPY.edit.saidStarted(title, when));
-      onClose();
+      if (still.current) onClose();
     } catch (cause) {
+      if (!still.current) return goalSaves.tell(COPY.toast.saveFailed);
       const { code, message } = toAppError(cause);
       setFailed(code === 'unknown' || code === 'offline' ? COPY.toast.saveFailed : message);
       setBusy(false);
@@ -222,27 +280,28 @@ export function AddSheet({
   }
 
   return (
-    <Sheet open done onClose={() => void save(false)} title={START_COPY.edit.titleAdd}>
+    <Sheet
+      open
+      done
+      onClose={() => void save(false)}
+      onDismiss={() => {
+        if (busy || failed || titleErrorOf(form.title, '')) onClose();
+        else void save(false);
+      }}
+      title={START_COPY.edit.titleAdd}
+    >
       <fieldset disabled={busy}>
-        <ItemForm
+        <ItemFields
           adding
-          value={value}
-          onChange={(patch) => {
+          value={form}
+          onChange={(next) => {
             setFailed(null);
-            if (patch.title === undefined) {
+            if (next.title === form.title) {
               setChosen(true);
-              setValue({ ...value, ...patch });
-              return;
+              return setForm(next);
             }
-            setError(patch.title.trim() ? nameProblem(patch.title, '') : null);
-            const read = patch.title.trim() ? readPlanLine(patch.title.trim()) : EMPTY;
-            setValue({
-              ...value,
-              ...(chosen
-                ? {}
-                : { repeat: read.repeat, time_of_day: read.time_of_day, ask: read.ask }),
-              title: patch.title,
-            });
+            setError(next.title.trim() ? titleErrorOf(next.title, '') : null);
+            setForm(chosen ? next : formFromTitle(next, next.title));
           }}
           onEnter={() => void save(false)}
           start={home.starts_on ?? home.day}
@@ -262,40 +321,71 @@ export function AddSheet({
 export function AreaSheet({
   plan,
   area,
+  ticks,
   onItem,
   onAdd,
   onEdit,
+  toast,
   onClose,
 }: {
   plan: PlanRead;
   area: PlanArea;
+  /** A plan from before is ticked here as well; one with chosen items only on Today. */
+  ticks?: {
+    habits: ReadonlyMap<string, HabitDay>;
+    pending: ReadonlyMap<string, GoalShown>;
+    onToggle(goal: GoalNode, done: boolean): void;
+  };
   onItem(goal: GoalNode): void;
   onAdd(): void;
   onEdit(): void;
+  toast?: ReactNode;
   onClose(): void;
 }) {
   const { chosen } = plan.home;
+  const row = (goal: GoalNode) => (
+    <Row
+      key={goal.id}
+      size="tight"
+      before={<ColorMark color={goal.color} />}
+      small={goalRuleText(plan, goal)}
+      value={
+        itemState(goal) === 'done'
+          ? START_COPY.plan.finishedMark
+          : !isDoing(plan, goal)
+            ? null
+            : chosen
+              ? START_COPY.area.doing
+              : goalSide(plan, goal).side
+      }
+      onClick={() => onItem(goal)}
+    >
+      {goal.title}
+    </Row>
+  );
+  const tickRow = (goal: GoalNode, { habits, pending, onToggle }: NonNullable<typeof ticks>) => {
+    const habit = habits.get(goal.id);
+    const done = pending.get(goal.id)?.done ?? (habit ? habit.checked : itemState(goal) === 'done');
+    return (
+      <div key={goal.id} className="st-tick-row">
+        {!habit || habit.scheduled || done ? (
+          <TickCircle item={goal.title} done={done} onToggle={() => onToggle(goal, !done)} />
+        ) : (
+          // Not one of its days: there is nothing to tick.
+          <span className="is-empty" />
+        )}
+        {row(goal)}
+      </div>
+    );
+  };
   return (
-    <Sheet open onClose={onClose} title={area.goal.title}>
-      {area.actions.map((goal) => (
-        <Row
-          key={goal.id}
-          size="tight"
-          small={goalRuleText(plan, goal)}
-          value={
-            itemState(goal) === 'done'
-              ? START_COPY.plan.finishedMark
-              : !isDoing(plan, goal)
-                ? null
-                : chosen
-                  ? START_COPY.area.doing
-                  : goalSide(plan, goal).side
-          }
-          onClick={() => onItem(goal)}
-        >
-          {goal.title}
-        </Row>
-      ))}
+    <Sheet
+      open
+      onClose={onClose}
+      title={area.goal.title}
+      before={<ColorMark color={area.goal.color} />}
+    >
+      {area.actions.map((goal) => (ticks ? tickRow(goal, ticks) : row(goal)))}
       {area.cellId && area.freeSlot !== null ? (
         <AddRow onClick={onAdd}>{START_COPY.area.add}</AddRow>
       ) : null}
@@ -304,39 +394,66 @@ export function AreaSheet({
           {PLAN_WORDS.editArea}
         </TextButton>
       ) : null}
+      {toast}
     </Sheet>
   );
 }
 
-/** S-start-17: only the sentence changes. `onSave` gets it once it is not empty. */
+/**
+ * S-start-17: only the sentence changes. `onSave` gets it once it is not empty;
+ * when it says that saving failed, the sheet stays with what was typed.
+ */
 export function WishSheet({
   wish,
   onSave,
   onClose,
 }: {
   wish: string;
-  onSave(wish: string): void;
+  onSave(wish: string): Promise<boolean> | void;
   onClose(): void;
 }) {
   const [value, setValue] = useState(wish);
   const [error, setError] = useState<string | null>(null);
-  const finish = () => {
+  const [failed, setFailed] = useState(false);
+  const saving = useRef(false);
+  const still = useStillOpen();
+  async function finish(leaving = false) {
     const next = value.trim();
+    if (leaving && (!next || failed || saving.current)) return onClose();
+    if (saving.current) return;
     if (!next) return setError(START_COPY.wish.empty);
+    if (next === wish) return onClose();
+    const saved = onSave(next);
+    if (saved) {
+      saving.current = true;
+      const ok = await saved;
+      saving.current = false;
+      if (!still.current) return ok ? undefined : goalSaves.tell(COPY.toast.saveFailed);
+      if (!ok) {
+        setFailed(true);
+        return setError(COPY.toast.saveFailed);
+      }
+    }
     onClose();
-    if (next !== wish) onSave(next);
-  };
+  }
   return (
-    <Sheet open done onClose={finish} title={START_COPY.wish.title}>
+    <Sheet
+      open
+      done
+      onClose={() => void finish()}
+      onDismiss={() => void finish(true)}
+      title={START_COPY.wish.title}
+    >
       <MultilineField
         name={START_COPY.wish.title}
         value={value}
         maxLength={200}
         onChange={(next) => {
           setValue(next);
+          setFailed(false);
           if (next.trim()) setError(null);
         }}
-        onEnter={finish}
+        onEnter={() => void finish()}
         hint={START_COPY.wish.help}
         error={error}
       />

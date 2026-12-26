@@ -667,6 +667,27 @@ body:has(.st-screen.is-white) {
   line-height: 44px;
 }
 
+/* Narrower than 390: still one line and 44px high, only less wide. */
+@media (max-width: 389px) {
+  .st-circles {
+    flex-wrap: nowrap;
+  }
+
+  .st-circles button {
+    flex: 0 1 44px;
+    min-width: 0;
+    border-radius: 22px;
+  }
+
+  .st-circles button + button:nth-child(n) {
+    margin-left: 2px;
+  }
+
+  .st-circles > span {
+    flex: none;
+  }
+}
+
 /* Surfaces ------------------------------------------------------------ */
 .st-card {
   border-radius: 16px;
@@ -828,6 +849,81 @@ body:has(.st-screen.is-white) {
 .st-box b {
   color: var(--bp-accent);
   font-weight: 500;
+  white-space: nowrap;
+}
+
+/* The colour a person gave a goal: in the middle of the first line of its name. */
+.st-color {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.st-name > .st-color,
+.st-heading > .st-color,
+.st-area .st-color {
+  margin-right: 8px;
+  vertical-align: 1px;
+}
+
+/* Above the name, which stays in line with the ones next to it. */
+.st-box,
+.st-map-node {
+  position: relative;
+}
+
+.st-box > .st-color,
+.st-map-node > .st-color {
+  position: absolute;
+  top: 4px;
+  left: calc(50% - 4px);
+}
+
+.st-map-node > .st-color {
+  top: 3px;
+}
+
+/* A long word begins next to its dot, not on the line below. */
+.st-area span:has(> .st-color) {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.st-area .st-color {
+  position: relative;
+  top: -1px;
+}
+
+/* A row with something of its own to press before it. */
+.st-tick-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-left: -10px;
+}
+
+.st-tick-row > .st-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.st-tick-row > .is-empty {
+  flex: none;
+  width: 48px;
+}
+
+.st-tick-row + .st-tick-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 48px;
+  height: 1px;
+  background: var(--bp-border);
 }
 
 .st-progress-line b.is-zero {
@@ -971,6 +1067,13 @@ body:has(.st-screen.is-white) {
 
 .st-today-item .st-marks {
   margin-top: 12px;
+}
+
+/* No room beside the circle to tick: the week begins below it. */
+@media (max-width: 357px) {
+  .st:not(.is-large) .st-today-item .st-marks {
+    margin-left: -44px;
+  }
 }
 
 .st-today-open {
@@ -1307,6 +1410,10 @@ dialog.st-sheet::backdrop {
 }
 
 @media (forced-colors: active) {
+  .st-color {
+    forced-color-adjust: none;
+  }
+
   .st-main,
   .st-chip,
   .st-provider,

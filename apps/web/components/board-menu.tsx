@@ -1,10 +1,18 @@
 'use client';
 
-import { COPY, TITLE_LIMITS, titleProblem, toAppError, type BoardsApi } from '@blueprint/client';
+import {
+  COPY,
+  START_COPY,
+  TITLE_LIMITS,
+  titleProblem,
+  toAppError,
+  type BoardsApi,
+} from '@blueprint/client';
 import type { Board } from '@blueprint/shared-types';
 import { useEffect, useRef, useState } from 'react';
 import { OnlineOnly } from './goal-sheet';
 import { RightIcon } from './icons';
+import { MANAGE_WORDS } from './plan/manage-words';
 import { Button, ConfirmDialog, ErrorBanner, Sheet, TitleField } from './ui';
 
 type Mode = 'menu' | 'rename' | 'duplicate' | 'delete';
@@ -68,7 +76,13 @@ export function BoardMenu({
       if (mounted.current) then(result);
     } catch (cause) {
       const { code, message } = toAppError(cause);
-      setError(code === 'unknown' ? COPY.toast.saveFailed : message);
+      setError(
+        code === 'unknown'
+          ? COPY.toast.saveFailed
+          : code === 'too_many_boards'
+            ? START_COPY.notPlaced.planLimit
+            : message,
+      );
       setBusy(false);
     }
   }
@@ -77,7 +91,7 @@ export function BoardMenu({
     return (
       <ConfirmDialog
         open
-        title={COPY.boardMenu.removeTitle}
+        title={MANAGE_WORDS.removeTitle}
         message={COPY.boardMenu.removeHelp}
         confirmLabel={COPY.boardMenu.remove}
         danger
@@ -105,7 +119,7 @@ export function BoardMenu({
           }}
         >
           <TitleField
-            label={COPY.boardMenu.renameLabel}
+            label={MANAGE_WORDS.renameLabel}
             value={title}
             data-autofocus
             error={problem}
@@ -130,7 +144,7 @@ export function BoardMenu({
         onBack={() => !busy && go('menu')}
       >
         <div className="sheet-content">
-          <p className="muted">{COPY.boardMenu.duplicateHelp}</p>
+          <p className="muted">{MANAGE_WORDS.duplicateHelp}</p>
           <label className="check">
             <input
               type="checkbox"

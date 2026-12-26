@@ -1,49 +1,55 @@
 'use client';
 
 import {
+  NO_HAND,
+  NoConsentError,
   START_COPY,
+  TERMS_VERSION,
+  agreedAtSignUp,
   chooseHomeBoard,
+  createBoardsApi,
   createStartApi,
+  draftBack,
+  draftFrom,
+  firstStep,
+  lineOver,
+  localClock,
+  moveToHand,
+  newChangeId,
+  periodOf,
+  picksOf,
+  planOfHand,
+  planOfRow,
   toAppError,
+  withHand,
   type BoardSummary,
+  type HandLines,
+  type LineNote,
+  type OpenPlan,
   type StartDraftEdit,
 } from '@blueprint/client';
-import {
-  addHandItems,
-  draftFromLines,
-  isHandItem,
-  moveDueDates,
-  planItems,
-  startPlanInput,
-} from '@blueprint/core';
+import { isHandItem, planItems, startChoice, startPlanInput } from '@blueprint/core';
+import { isCurrentTerms } from '@blueprint/shared-types';
 import type { PlanDraft, PlanFormat, PlanStart } from '@blueprint/shared-types';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isOnline } from '../../lib/offline';
-import {
-  TERMS_VERSION,
-  choiceOf,
-  clearStartDraft,
-  dueFrom,
-  firstStep,
-  localClock,
-  readExtra,
-  saveExtra,
-  startDrafts,
-  type LineNote,
-} from '../../lib/start-flow';
+import { afterSheets } from '../../lib/sheet-back';
+import { clearStartDraft, startDrafts } from '../../lib/start-flow';
 import { getSupabase } from '../../lib/supabase';
 import { loginPath } from '../../lib/paths';
 import { useAccount } from '../account';
 import { AgreeSheet } from './agreement';
-import { NO_HAND, lineOver, moveToHand, picksOf, type Hand } from './hand';
 import { LineScreen } from './line-screen';
 import { MakingScreen, type MakingState } from './making-screen';
 import { ManualScreen } from './manual-screen';
+import { madeFromHand } from './made-from-hand';
 import { PickScreen } from './pick-screen';
+import { createRowSaver } from './row-saver';
 import './start-flow.css';
 import { useSteps } from './steps';
 import { ThreeScreen, type DraftChange } from './three-screen';
+import { UnknownScreen } from './unknown-screen';
 
 const STEPS = ['line', 'making', 'three', 'pick', 'manual', 'first'] as const;
 /** `pick` chooses in the AI's plan, `first` among lines written by hand. */
@@ -57,17 +63,28 @@ const sleep = (ms: number) => new Promise<void>((done) => window.setTimeout(done
 /** The words this plan was made from. */
 const madeFrom = (row: PlanStart | null) => row?.draft?.line ?? null;
 
+/** The plan as it is now: also with nothing picked, while that is being changed. */
+function openPlan(row: PlanStart | null): OpenPlan | null {
+  const plan = row && planOfRow(row);
+  if (!plan) return null;
+  const ids = new Set(planItems(plan.draft).map(({ id }) => id));
+  return { ...plan, line: madeFrom(row), picks: row.picks.filter((id) => ids.has(id)) };
+}
+
 export function MemberFlow({
   boards,
   onStarted,
+  onClose,
   waiting,
 }: {
   boards: readonly BoardSummary[];
-  onStarted(boardId: string): void;
+  onStarted(): void;
+  /** Where to go when nothing could be read; left out where this is the only page. */
+  onClose?(): void;
   /** Shown until it is known where to go on. */
   waiting: React.ReactNode;
 }) {
-  const { user, profile, setProfile } = useAccount();
+  const { user, profile, setProfile, api: account } = useAccount();
   const router = useRouter();
   const { step: asked, go, replace, back } = useSteps<Step>(STEPS, 'line');
   const email = user?.email ?? null;
@@ -80,39 +97,55 @@ export function MemberFlow({
   const hasPlan = active.length > 0;
 
   const [begun, setBegun] = useState(false);
+  /** What the server has could not be read. */
+  const [unknown, setUnknown] = useState(false);
   const [text, setText] = useState('');
   const [note, setNote] = useState<LineNote>(null);
   const [unclear, setUnclear] = useState(false);
   const [care, setCare] = useState(false);
-  const [hand, setHand] = useState<Hand>(NO_HAND);
+  const [hand, setHand] = useState<HandLines>(NO_HAND);
   const [way, setWay] = useState<'add' | 'only'>('only');
+  /** As the server has it, with what could not be saved yet. */
   const [row, setRow] = useState<PlanStart | null>(null);
+  const saver = useMemo(() => api && createRowSaver(api, setRow), [api]);
   const [making, setMaking] = useState<MakingState>('waiting');
   /** The plan that just came, while its boxes fill. */
   const [arrived, setArrived] = useState<PlanDraft | null>(null);
   const [putBack, setPutBack] = useState(false);
-  const [january, setJanuary] = useState(false);
+  /** The plan (`make_id`) that was moved to 1 January. */
+  const [januaryFor, setJanuaryFor] = useState<string | null>(null);
   const [format, setFormat] = useState<PlanFormat>('mandalart');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** What waits for the agreement. */
   const [agreeFor, setAgreeFor] = useState<'line' | 'hand' | null>(null);
   const afterAgree = useRef<() => void>(() => undefined);
+  /** Agreed a moment ago: when the server still says no, asking again is no help. */
+  const justAgreed = useRef(false);
+  /** Words changed for another try, while the plan of the ones before is looked at. */
+  const edited = useRef<string | null>(null);
 
   const clock = localClock();
   const save = useCallback((edit: StartDraftEdit) => startDrafts.save(edit, viewer), [viewer]);
 
-  /** The agreement given at sign-up is put on record; else it is asked for. */
   const agree = useCallback(async () => {
-    if (!api) return false;
+    if (!api) return;
     setProfile(await api.agreeToTerms(TERMS_VERSION));
-    return true;
   }, [api, setProfile]);
+  /**
+   * Agreed to the text of today. Who signed up with it is put on record without
+   * being asked again; an agreement to other words does not count.
+   */
   const isAgreed = useCallback(async () => {
-    if (profile?.agreed_at) return true;
+    if (isCurrentTerms(profile?.agreed_version)) return true;
+    // The one in hand may be this device's copy, older than the agreement.
+    const fresh = await account?.getProfile().catch(() => null);
+    if (isCurrentTerms(fresh?.agreed_version)) return true;
     const { data } = (await getSupabase()?.auth.getSession()) ?? { data: { session: null } };
-    return data.session?.user.user_metadata?.terms_agreed_at ? agree() : false;
-  }, [profile, agree]);
+    if (!agreedAtSignUp(data.session?.user.user_metadata)) return false;
+    await agree();
+    return true;
+  }, [profile, account, agree]);
 
   // --- Making -------------------------------------------------------------
 
@@ -128,7 +161,7 @@ export function MemberFlow({
 
   const make = useCallback(
     async (line: string, ask: boolean, wasAsked = false) => {
-      if (!api) return;
+      if (!api || !saver) return;
       const mine = ++run.current;
       const old = () => mine !== run.current;
       lineOf.current = line;
@@ -151,7 +184,7 @@ export function MemberFlow({
           let result: string = 'making';
           if (calling) {
             calling = false;
-            const { start_day, end_day } = choiceOf(localClock(), null, false);
+            const { start_day, end_day } = startChoice(localClock());
             const answer = api.makePlan({ line, year: Number(end_day.slice(0, 4)), start_day });
             // The screen gives up after 30 seconds; the server goes on.
             result = await Promise.race([
@@ -168,6 +201,7 @@ export function MemberFlow({
               return toLine();
             }
             if (result === 'no_consent') {
+              if (justAgreed.current) return finish('failed');
               afterAgree.current = () => {
                 go('making');
                 void make(line, true);
@@ -180,14 +214,14 @@ export function MemberFlow({
           }
           const next = await api.getPlanStart();
           if (old()) return;
-          setRow(next);
+          saver.adopt(next);
           const state = result === 'making' || result === 'late' ? next?.making : result;
           if (state === 'ready' && next?.draft && madeFrom(next) === line) {
             void save({ pressed: false });
             window.clearTimeout(slow);
             setPutBack(false);
-            setJanuary(false);
             setError(null);
+            edited.current = null;
             setMaking('waiting');
             return setArrived(next.draft);
           }
@@ -219,12 +253,12 @@ export function MemberFlow({
         if (code === 'session_expired') return router.replace(loginPath('/new', 'expired'));
         if (code === 'offline') return finish('offline');
         // It failed on the way: how often in a row is on the server.
-        await api.getPlanStart().then(setRow, () => undefined);
+        await api.getPlanStart().then(saver.adopt, () => undefined);
         void save({ pressed: false });
         finish('failed');
       }
     },
-    [api, go, replace, router, save],
+    [api, saver, go, replace, router, save],
   );
 
   // Said at once, not when the request gives up. The words stay `pressed`.
@@ -264,185 +298,239 @@ export function MemberFlow({
 
   // --- Starting -----------------------------------------------------------
 
+  /** Makes the board of `plan`. Resolves with true once it is there. */
   const start = useCallback(
-    async (plan: {
-      draft: PlanDraft;
-      picks: readonly string[];
-      line: string | null;
-      end: string | null;
-      january: boolean;
-      changeId: string;
-      format: PlanFormat;
-      leftover: PlanStart | null;
-    }) => {
-      if (!api) return;
-      setError(null);
-      if (!isOnline()) return setError(START_COPY.three.failed);
-      setBusy(true);
+    async (
+      plan: OpenPlan,
+      options: { january?: boolean; format?: PlanFormat; leftover?: PlanStart | null } = {},
+    ): Promise<'started' | 'no_consent' | 'refused' | 'failed'> => {
+      if (!api) return 'failed';
+      const { january = false, format: view_type = 'mandalart', leftover } = options;
+      const { start_day, end_day } = periodOf(plan, localClock(), january);
+      const draft = draftFrom(plan, start_day);
+      const title = (draft.wish || START_COPY.three.title(end_day)).slice(0, 100).trim();
       try {
-        const { start_day, end_day } = choiceOf(localClock(), plan.end, plan.january);
-        const title = (plan.draft.wish || START_COPY.three.title(end_day)).slice(0, 100).trim();
-        const { board_id } = await api.startPlan(
+        await api.startPlan(
           startPlanInput({
-            draft: dueFrom(plan.draft, start_day),
+            draft,
             picks: plan.picks,
             title,
             line: plan.line || null,
-            view_type: plan.format,
+            view_type,
             start_day,
             end_day,
           }),
-          plan.changeId,
+          plan.change_id,
         );
-        if (plan.leftover) await api.discardPlanStart(plan.leftover).catch(() => undefined);
-        await clearStartDraft().catch(() => undefined);
-        onStarted(board_id);
       } catch (cause) {
+        if (cause instanceof NoConsentError) return 'no_consent';
         const { code } = toAppError(cause);
-        setBusy(false);
-        if (code === 'session_expired') return router.replace(loginPath('/new', 'expired'));
-        setError(
-          code === 'too_many_boards' ? START_COPY.notPlaced.planLimit : START_COPY.three.failed,
-        );
+        if (code === 'session_expired') router.replace(loginPath('/new', 'expired'));
+        else if (code === 'too_many_boards') setError(START_COPY.notPlaced.planLimit);
+        else {
+          setError(START_COPY.three.failed);
+          return code === 'invalid_input' ? 'refused' : 'failed';
+        }
+        return 'failed';
       }
+      if (leftover) await api.discardPlanStart(leftover).catch(() => undefined);
+      return 'started';
     },
-    [api, onStarted, router],
+    [api, router],
   );
+  /** `start_plan` wants the agreement: ask, and go on with `again` after it. */
+  const askToStart = (again: () => void) => {
+    if (justAgreed.current) return setError(START_COPY.three.failed);
+    setError(null);
+    afterAgree.current = again;
+    setAgreeFor('hand');
+  };
 
+  /** For a device that keeps nothing: one number as long as the lines are the same. */
+  const fallback = useRef({ of: '', id: '' });
   /** Lines written by hand. The number to start with is the device's own. */
   const startByHand = useCallback(
-    async (from: Hand, line: string, leftover: PlanStart | null) => {
+    async (from: HandLines, line: string, leftover: PlanStart | null) => {
+      if (starting.current) return;
+      const again = () => void startByHandNow.current(from, line, leftover);
       if (!(await isAgreed().catch(() => false))) {
-        afterAgree.current = () => void startByHand(from, line, leftover);
+        afterAgree.current = again;
         return setAgreeFor('hand');
       }
+      setError(null);
+      if (!isOnline()) return setError(START_COPY.three.failed);
+      starting.current = true;
+      setBusy(true);
+      const { text: lines, items } = from;
       const picks = picksOf(from);
-      await save({ hand: { ...from, picks } });
+      const before = await startDrafts.read(viewer);
+      await save({ hand: { text: lines, items, picks }, sent: true });
       const read = await startDrafts.read(viewer);
-      const kept = read.state === 'own' ? read.draft.hand : null;
-      fallbackId.current ??= window.crypto.randomUUID();
-      await start({
-        draft: draftFromLines(from.items, areaName, lineOver(line)),
-        picks,
-        line: lineOver(line),
-        end: null,
-        january: false,
-        changeId: kept?.change_id ?? fallbackId.current,
-        format: 'mandalart',
-        leftover,
-      });
+      const kept = read.state === 'own' && read.draft.hand?.text === lines ? read.draft : null;
+      const of = JSON.stringify([lines, picks]);
+      if (fallback.current.of !== of) fallback.current = { of, id: newChangeId() };
+      const change_id = kept?.hand?.change_id ?? fallback.current.id;
+      const plan = planOfHand(
+        { items, picks, change_id },
+        lineOver(line),
+        startChoice(localClock()).start_day,
+      );
+      let result = await start(plan, { leftover });
+      // The same lines were sent before, perhaps for another first day. If that
+      // worked and only its answer was lost, the plan is there already.
+      const sentBefore =
+        before.state === 'own' &&
+        before.draft.hand?.sent === true &&
+        before.draft.hand.change_id === change_id;
+      if (result === 'refused' && sentBefore) {
+        const client = getSupabase();
+        const made =
+          client &&
+          (await madeFromHand(
+            createBoardsApi(client, 'web'),
+            items.map(({ title }) => title),
+            before.draft.saved_at,
+          ).catch(() => false));
+        if (made) result = 'started';
+      }
+      if (result === 'started') {
+        // Lines written while it was starting are not in that plan: they stay.
+        const now = await startDrafts.read(viewer);
+        const other =
+          now.state === 'own' && now.draft.hand !== null && now.draft.hand.text !== lines;
+        if (!other) await clearStartDraft().catch(() => undefined);
+        return onStarted();
+      }
+      starting.current = false;
+      setBusy(false);
+      if (result === 'no_consent') askToStartNow.current(again);
     },
-    [isAgreed, save, start, viewer],
+    [isAgreed, save, start, viewer, onStarted],
   );
-  /** For a device that keeps nothing. */
-  const fallbackId = useRef<string | null>(null);
+  const starting = useRef(false);
+  const startByHandNow = useRef(startByHand);
+  const askToStartNow = useRef(askToStart);
+  useEffect(() => {
+    startByHandNow.current = startByHand;
+    askToStartNow.current = askToStart;
+  });
 
   // --- Where to begin -----------------------------------------------------
 
+  const enter = useCallback(async () => {
+    if (!api || !saver) return;
+    const [device, server] = await Promise.all([
+      startDrafts.read(viewer),
+      api.getPlanStart().catch(() => undefined),
+    ]);
+    const next = firstStep(device, server ?? null, localClock());
+    // Without a connection only what was asked for goes on, and waits for it.
+    if (server === undefined && (isOnline() || next.step !== 'making')) {
+      setUnknown(true);
+      return setBegun(true);
+    }
+    setUnknown(false);
+    // From now on it is this account's, also when the login runs out.
+    if (device.state === 'own') void save({});
+    const draft = device.state === 'own' || device.state === 'unclaimed' ? device.draft : null;
+    const lines: HandLines = draft?.hand ?? NO_HAND;
+    setHand(lines);
+    saver.adopt(server ?? null);
+    setJanuaryFor(draft?.january ?? null);
+    const typed = draft?.line.trim() ? draft.line : null;
+    edited.current = server?.draft && typed !== madeFrom(server) ? typed : null;
+    setText(next.step === 'line' || next.step === 'making' ? next.line : (draft?.line ?? ''));
+    const agreed = await isAgreed().catch(() => false);
+    if (next.step === 'making') {
+      if (agreed || !next.ask) {
+        replace('making');
+        setBegun(true);
+        return void make(next.line, next.ask);
+      }
+      afterAgree.current = () => {
+        go('making');
+        void make(next.line, true);
+      };
+      setAgreeFor('line');
+      replace('line');
+    } else if (next.step === 'hand') {
+      // Goes on by itself, and Back leads to the lines.
+      void save({ pressed: false });
+      replace('manual');
+      setBegun(true);
+      if (lines.items.length > 5) go('first');
+      else void startByHand(lines, draft?.line ?? '', server ?? null);
+      return;
+    } else {
+      if (next.step === 'line') {
+        setNote(next.note);
+        setUnclear(next.unclear);
+      }
+      const here = new URLSearchParams(window.location.search).get('step');
+      if (next.step === 'three') {
+        if (!here || here === 'making') replace('three');
+      } else if (here && here !== 'manual') replace('line');
+    }
+    setBegun(true);
+  }, [api, saver, viewer, isAgreed, make, replace, go, save, startByHand]);
   const opened = useRef(false);
   useEffect(() => {
     if (!api || opened.current) return;
     opened.current = true;
-    void (async () => {
-      const [device, server] = await Promise.all([
-        startDrafts.read(viewer),
-        isOnline() ? api.getPlanStart().catch(() => null) : null,
-      ]);
-      const extra = readExtra();
-      const draft = device.state === 'own' || device.state === 'unclaimed' ? device.draft : null;
-      const lines: Hand = draft?.hand ?? NO_HAND;
-      setHand(lines);
-      setRow(server);
-      setJanuary(server !== null && extra.january === server.make_id);
-      const next = firstStep(device, extra.way, server, localClock());
-      setText(next.step === 'line' || next.step === 'making' ? next.line : (draft?.line ?? ''));
-      const agreed = await isAgreed().catch(() => false);
-      if (next.step === 'making') {
-        if (agreed || !next.ask) {
-          replace('making');
-          setBegun(true);
-          return void make(next.line, next.ask);
-        }
-        afterAgree.current = () => {
-          go('making');
-          void make(next.line, true);
-        };
-        setAgreeFor('line');
-        replace('line');
-      } else if (next.step === 'hand') {
-        // Goes on by itself, and Back leads to the lines.
-        void save({ pressed: false });
-        replace('manual');
-        setBegun(true);
-        if (lines.items.length > 5) go('first');
-        else void startByHand(lines, draft?.line ?? '', server);
-        return;
-      } else {
-        if (next.step === 'line') {
-          setNote(next.note);
-          setUnclear(next.unclear);
-        }
-        const here = new URLSearchParams(window.location.search).get('step');
-        if (next.step === 'three') {
-          if (!here || here === 'making') replace('three');
-        } else if (here && here !== 'manual') replace('line');
-      }
-      setBegun(true);
-    })();
-  }, [api, viewer, isAgreed, make, replace, go, save, startByHand]);
+    void enter();
+  }, [api, enter]);
 
   // --- The plan before it starts ------------------------------------------
 
-  /** One save after the other, each on the row the one before gave back. */
-  const saved = useRef<PlanStart | null>(null);
-  const saving = useRef<Promise<void>>(Promise.resolve());
-  const change = (edit: DraftChange) => {
-    if (!row || !api) return;
-    const next = { ...row, ...edit };
-    setRow(next);
+  const januaryOf = (of: PlanStart | null) => of !== null && januaryFor === of.make_id;
+  const january = januaryOf(row);
+  /** The dates in it count from the day it was made; `shownDraft` has the ones of its start. */
+  const plan = useMemo(() => openPlan(row), [row]);
+  const period = plan && periodOf(plan, clock, january);
+  const startDay = period?.start_day ?? null;
+  const shownDraft = useMemo(
+    () => (plan && startDay ? draftFrom(plan, startDay) : null),
+    [plan, startDay],
+  );
+  const draft = plan?.draft ?? null;
+  const picks = plan?.picks ?? [];
+
+  const change = ({ draft: edit, picks: next }: DraftChange) => {
+    if (!saver || !startDay) return;
     setPutBack(false);
     setError(null);
-    if (!saved.current || saved.current.make_id !== row.make_id) saved.current = row;
-    saving.current = saving.current.then(async () => {
-      if (!saved.current) return;
-      try {
-        saved.current = await api.savePlanStart(saved.current, edit);
-      } catch (cause) {
-        // Without a connection it stays as shown and is sent with the next
-        // change or the start. Changed elsewhere: that one is the plan now.
-        if (toAppError(cause).code !== 'plan_changed') return;
-        const fresh = await api.getPlanStart().catch(() => null);
-        if (!fresh) return;
-        const other = fresh.make_id !== row.make_id;
-        saved.current = fresh;
-        if (other) setRow(fresh);
-        else saved.current = await api.savePlanStart(fresh, edit).catch(() => fresh);
-      }
+    saver.change({
+      ...(edit
+        ? {
+            draft(now, of) {
+              const on = openPlan({ ...of, draft: now })!;
+              return draftBack(on, edit(draftFrom(on, startDay)), startDay);
+            },
+          }
+        : {}),
+      ...(next ? { picks: () => next } : {}),
     });
   };
+  // What could not be saved goes as soon as there is a connection.
+  useEffect(() => {
+    const again = () => void saver?.flush();
+    window.addEventListener('online', again);
+    return () => window.removeEventListener('online', again);
+  }, [saver]);
 
-  const draft = row?.draft ?? null;
-  const known = draft ? new Set(planItems(draft).map(({ id }) => id)) : null;
-  const picks = row?.picks.filter((id) => known?.has(id)) ?? [];
-  const choice = choiceOf(clock, draft?.end_day ?? null, january);
-  const shownDraft = useMemo(
-    () => draft && dueFrom(draft, choice.start_day),
-    [draft, choice.start_day],
-  );
-
+  /** Only this device knows: the dates that are kept stay as they were made. */
   function changeJanuary(next: boolean) {
-    if (!row || !draft || next === january) return;
-    const from = choice.start_day;
-    const to = choiceOf(clock, draft.end_day, next).start_day;
-    setJanuary(next);
-    saveExtra({ january: next ? row.make_id : undefined });
-    change({ draft: moveDueDates(draft, from, to) });
+    if (!row || next === january) return;
+    const of = next ? row.make_id : null;
+    setJanuaryFor(of);
+    setError(null);
+    void save({ january: of });
   }
 
   /** Nothing chosen is no plan: the first three are back. */
   function keepOne() {
-    if (picks.length > 0 || !draft) return;
-    change({ picks: [...draft.starters] });
+    if (picks.length > 0 || !plan) return;
+    change({ picks: plan.starters });
     setPutBack(true);
   }
   // Also with the browser's own back button.
@@ -455,10 +543,21 @@ export function MemberFlow({
   });
 
   if (!begun || !api) return waiting;
+  if (unknown) {
+    return (
+      <UnknownScreen
+        onRetry={() => {
+          setBegun(false);
+          void enter();
+        }}
+        onClose={onClose}
+      />
+    );
+  }
 
   const made = madeFrom(row);
   const redoing = draft !== null;
-  const goHome = () => router.push('/');
+  const goHome = () => afterSheets(() => router.push('/'));
   const step: Step =
     ((asked === 'three' || asked === 'pick') && !draft) ||
     (asked === 'making' && !lineOf.current) ||
@@ -466,30 +565,40 @@ export function MemberFlow({
       ? 'line'
       : asked;
 
-  const changeHand = (next: Hand) => {
+  const changeHand = (next: HandLines) => {
+    const { text: lines, items } = next;
     setHand(next);
-    void save({ hand: next.text ? { ...next, picks: picksOf(next) } : null });
+    void save({ hand: lines ? { text: lines, items, picks: picksOf(next) } : null });
   };
   const byHand = () => go('manual');
   const otherPlan = chooseHomeBoard([...active], null, null)?.board.title ?? null;
-  const startDraft = () =>
-    row &&
-    draft &&
-    void saving.current.then(() =>
-      start({
-        draft,
-        picks,
-        line: made,
-        end: draft.end_day,
-        january,
-        changeId: row.change_id,
-        format,
-        leftover: null,
-      }),
-    );
-  const added = (
-    draft && hand.items.length > 0 ? addHandItems(draft, hand.items, areaAdded) : null
-  ) as PlanDraft | null;
+  async function startDraft() {
+    if (!saver || !plan || starting.current) return;
+    setError(null);
+    if (!isOnline()) return setError(START_COPY.three.failed);
+    starting.current = true;
+    setBusy(true);
+    // Another tab may have changed it meanwhile: that is what starts, with the
+    // picks this button counted.
+    const { row: fresh, gone } = await saver.refresh();
+    const newest = openPlan(fresh);
+    let result: Awaited<ReturnType<typeof start>> = 'failed';
+    if (newest && newest.line === plan.line) {
+      const ids = new Set(planItems(newest.draft).map(({ id }) => id));
+      const chosen = plan.picks.filter((id) => ids.has(id));
+      result = await start({ ...newest, picks: chosen }, { january: januaryOf(fresh), format });
+    }
+    // Started already, by another tab or before the answer was lost.
+    if (result === 'refused' && gone) result = 'started';
+    if (result === 'started') {
+      await clearStartDraft().catch(() => undefined);
+      return onStarted();
+    }
+    starting.current = false;
+    setBusy(false);
+    if (result === 'no_consent') askToStart(() => void startDraft());
+  }
+  const added = plan && hand.items.length > 0 ? withHand(plan, hand.items) : null;
   const hasAdded = draft ? planItems(draft).some(isHandItem) : false;
   const canAdd = added !== null || hasAdded || (draft !== null && draft.areas.length < 8);
 
@@ -528,18 +637,18 @@ export function MemberFlow({
         }}
       />
     );
-  } else if (step === 'three' && shownDraft) {
+  } else if (step === 'three' && plan && period && shownDraft) {
     screen = (
       <ThreeScreen
+        plan={plan}
         draft={shownDraft}
-        picks={picks}
-        choice={choice}
+        period={period}
         clock={clock}
         january={january}
         onJanuary={changeJanuary}
         onChange={(edit) => {
           change(edit);
-          if (edit.picks?.length === draft?.starters.length && picks.length === 0) setPutBack(true);
+          if (edit.picks === plan.starters && picks.length === 0) setPutBack(true);
         }}
         putBack={putBack}
         format={format}
@@ -549,37 +658,40 @@ export function MemberFlow({
         error={error}
         onPick={() => go('pick')}
         onRedo={() => {
-          setText(made ?? text);
+          setText(edited.current ?? made ?? text);
           setUnclear(false);
           setNote(null);
           go('line');
         }}
-        onStart={startDraft}
+        onStart={() => void startDraft()}
       />
     );
-  } else if (step === 'pick' && shownDraft) {
+  } else if (step === 'pick' && plan && period && shownDraft) {
     screen = (
       <PickScreen
+        plan={plan}
         draft={shownDraft}
-        picks={picks}
         onPicks={(next) => change({ picks: next })}
-        choice={choice}
+        period={period}
         busy={busy}
         error={error}
-        onStart={startDraft}
+        onStart={() => void startDraft()}
         onBack={() => back('three')}
       />
     );
   } else if (step === 'first') {
+    const { start_day } = startChoice(clock);
+    const own = planOfHand(
+      { items: hand.items, picks: picksOf(hand), change_id: '' },
+      lineOver(text),
+      start_day,
+    );
     screen = (
       <PickScreen
-        draft={draftFromLines(hand.items, areaName)}
-        picks={hand.picks ?? picksOf(hand)}
-        onPicks={(next) => {
-          setHand({ ...hand, picks: next });
-          void save({ hand: { ...hand, picks: next } });
-        }}
-        choice={choiceOf(clock, null, false)}
+        plan={{ ...own, picks: picksOf(hand) }}
+        draft={draftFrom(own, start_day)}
+        onPicks={(next) => changeHand({ ...hand, picks: next })}
+        period={periodOf(own, clock, false)}
         busy={busy}
         error={error}
         onStart={() => void startByHand(hand, text, row)}
@@ -587,7 +699,7 @@ export function MemberFlow({
       />
     );
   } else if (step === 'manual') {
-    const plain = choiceOf(clock, null, false);
+    const plain = startChoice(clock);
     screen = (
       <ManualScreen
         guest={false}
@@ -603,10 +715,11 @@ export function MemberFlow({
         error={error}
         onSubmit={() => {
           if (draft && canAdd && way === 'add') {
-            const next = addHandItems(draft, hand.items, areaAdded);
-            if (!next) return setWay('only');
-            const own = picks.filter((id) => !id.startsWith('h'));
-            change({ draft: next, picks: [...own, ...picksOf(hand)] });
+            if (!added) return setWay('only');
+            change({
+              draft: (now) => withHand({ ...plan!, draft: now }, hand.items)?.draft ?? now,
+              picks: added.picks,
+            });
             return go('three');
           }
           if (hand.items.length > 5) go('first');
@@ -624,6 +737,7 @@ export function MemberFlow({
         text={text}
         onText={(line) => {
           setText(line);
+          if (redoing) edited.current = line;
           setNote(null);
           setError(null);
           void save({ line });
@@ -637,6 +751,7 @@ export function MemberFlow({
         onSubmit={(line, wasAsked) => {
           setNote(null);
           setUnclear(false);
+          justAgreed.current = false;
           void save({ line });
           go('making');
           void make(line, true, wasAsked);
@@ -661,20 +776,17 @@ export function MemberFlow({
         onClose={() => setAgreeFor(null)}
         onAgree={async () => {
           try {
-            if (!(await agree())) return false;
-          } catch {
-            return false;
+            await agree();
+          } catch (cause) {
+            const { code, message } = toAppError(cause);
+            return code === 'offline' ? START_COPY.common.offline : message;
           }
+          justAgreed.current = true;
           setAgreeFor(null);
           afterAgree.current();
-          return true;
+          return null;
         }}
       />
     </>
   );
 }
-
-/** `n` counts from 1; the copy from 0. */
-const areaName = (n: number) => START_COPY.manual.area(n - 1);
-const areaAdded = (n: number) =>
-  n === 1 ? START_COPY.manual.addedArea : `${START_COPY.manual.addedArea} ${n}`;

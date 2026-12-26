@@ -14,6 +14,7 @@ import { ButtonArea, MainButton, RoundPicture, Screen, Text, Title, TopRow } fro
 import { SetupNeeded } from '../ui';
 import { GuestFlow } from './guest-flow';
 import { MemberFlow } from './member-flow';
+import { UnknownScreen } from './unknown-screen';
 
 /** `/new`: another plan, or going on with one that was asked for before signing in. */
 export function NewPlanFlow() {
@@ -21,25 +22,39 @@ export function NewPlanFlow() {
   const apis = usePlanApis();
   const router = useRouter();
   const [boards, setBoards] = useState<BoardSummary[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!ready || !apis) return;
     let gone = false;
     // Only says whether there is another plan; the new one does not wait for more.
-    apis.boards
-      .listBoards()
-      .catch(() => [])
-      .then((list) => !gone && setBoards(list));
+    apis.boards.listBoards().then(
+      (list) => !gone && setBoards(list),
+      () => !gone && setFailed(true),
+    );
     return () => {
       gone = true;
     };
-  }, [ready, apis]);
+  }, [ready, apis, attempt]);
 
   const onStarted = useCallback(() => router.replace('/'), [router]);
+  const onClose = useCallback(() => router.push('/'), [router]);
+  if (ready && failed) {
+    return (
+      <UnknownScreen
+        onRetry={() => {
+          setFailed(false);
+          setAttempt(attempt + 1);
+        }}
+        onClose={onClose}
+      />
+    );
+  }
   if (!ready || !boards) return <Waiting />;
   return (
     <Suspense fallback={<Waiting />}>
-      <MemberFlow boards={boards} waiting={<Waiting />} onStarted={onStarted} />
+      <MemberFlow boards={boards} waiting={<Waiting />} onStarted={onStarted} onClose={onClose} />
     </Suspense>
   );
 }

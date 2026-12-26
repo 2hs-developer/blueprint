@@ -2,19 +2,27 @@
 
 import { START_COPY, fitsNineBoxes } from '@blueprint/client';
 import type { PlanFormat } from '@blueprint/shared-types';
-import { NineBoxes, Row, Sheet, Text, useLargeText } from '../start';
+import { ColorMark, NineBoxes, Row, Sheet, Text, useLargeText } from '../start';
 import './plan.css';
 
 /** One area as every shape draws it: before the start with counts, after it with percents. */
 export interface ShapeArea {
   id: string;
   title: string;
+  /** What the person gave it; `name` says it as well. */
+  color?: string | null;
   /** "8개" or "12%". */
   value: string;
   zero: boolean;
   /** What a screen reader says for it. */
   name: string;
-  items: { id: string; title: string; side?: string | null; zero?: boolean }[];
+  items: {
+    id: string;
+    title: string;
+    color?: string | null;
+    side?: string | null;
+    zero?: boolean;
+  }[];
   onOpen(): void;
 }
 
@@ -62,13 +70,19 @@ function PlanList({ areas }: { areas: readonly ShapeArea[] }) {
       onClick={area.onOpen}
     >
       <span className="st-area-head">
-        {area.title}
+        <span>
+          <ColorMark color={area.color} />
+          {area.title}
+        </span>
         <Value {...area} />
       </span>
       <ul>
         {area.items.map((item) => (
           <li key={item.id}>
-            <span>{item.title}</span>
+            <span>
+              <ColorMark color={item.color} />
+              {item.title}
+            </span>
             {item.side ? (
               <span className={item.zero ? undefined : 'is-moving'}>{item.side}</span>
             ) : null}
@@ -84,6 +98,8 @@ function MindMap({ areas, centre }: Pick<ShapeProps, 'areas' | 'centre'>) {
   const nodes = areas.flatMap((area, index) =>
     area ? [{ area, left: index < 4, row: (index % 4) + 1 }] : [],
   );
+  // A plan with a few areas has fewer rows; the centre stays in their middle.
+  const rows = Math.max(1, ...nodes.map(({ row }) => row));
   return (
     <div className="st-map">
       <svg
@@ -96,7 +112,8 @@ function MindMap({ areas, centre }: Pick<ShapeProps, 'areas' | 'centre'>) {
       >
         {nodes.map(({ area, left, row }) => {
           const x = left ? 28 : 72;
-          const y = 11 + (row - 1) * 26;
+          // Rows of 64px with 12px between them.
+          const y = ((32 + (row - 1) * 76) / (rows * 76 - 12)) * 100;
           const middle = (x + 50) / 2;
           return (
             <path
@@ -107,7 +124,7 @@ function MindMap({ areas, centre }: Pick<ShapeProps, 'areas' | 'centre'>) {
           );
         })}
       </svg>
-      <div className="is-centre">
+      <div className="is-centre" style={{ gridRow: `1 / span ${rows}` }}>
         <span>{START_COPY.three.whole}</span>
         <Value {...centre} />
       </div>
@@ -121,6 +138,7 @@ function MindMap({ areas, centre }: Pick<ShapeProps, 'areas' | 'centre'>) {
           aria-haspopup="dialog"
           onClick={area.onOpen}
         >
+          <ColorMark silent color={area.color} />
           <span>{area.title}</span>
           <Value {...area} />
         </button>
@@ -151,6 +169,7 @@ export function PlanShape({
             (area) =>
               area && {
                 title: area.title,
+                before: <ColorMark silent color={area.color} />,
                 value: area.value,
                 zero: area.zero,
                 name: area.name,
@@ -162,7 +181,13 @@ export function PlanShape({
       )}
       {more.map((area) => (
         <div key={area.id} className="st-more">
-          <Row size="snug" value={<Value {...area} />} aria-label={area.name} onClick={area.onOpen}>
+          <Row
+            size="snug"
+            before={<ColorMark silent color={area.color} />}
+            value={<Value {...area} />}
+            aria-label={area.name}
+            onClick={area.onOpen}
+          >
             {area.title}
           </Row>
         </div>

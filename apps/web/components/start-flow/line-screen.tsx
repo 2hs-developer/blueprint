@@ -1,11 +1,10 @@
 'use client';
 
-import { START_COPY } from '@blueprint/client';
+import { START_COPY, localClock, withChips, type LineNote } from '@blueprint/client';
 import { checkPlanText, startChoice } from '@blueprint/core';
 import { PLAN_TEXT_MAX_LENGTH } from '@blueprint/shared-types';
 import { useEffect, useRef, useState } from 'react';
 import { isOnline } from '../../lib/offline';
-import { localClock, type LineNote } from '../../lib/start-flow';
 import {
   ButtonArea,
   Chip,
@@ -118,7 +117,7 @@ export function LineScreen({
     }
     if (redo && line === made && !chips.length) return setProblem('same');
     if (!guest && !isOnline()) return setError(START_COPY.common.offline);
-    const more = chips.length ? `${line}. ${chips.join(', ')}` : line;
+    const more = withChips(line, chips);
     const full = more.length > PLAN_TEXT_MAX_LENGTH ? line : more;
     if (full !== text) onText(full);
     setChips([]);

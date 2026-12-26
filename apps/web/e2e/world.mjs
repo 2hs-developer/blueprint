@@ -37,6 +37,8 @@ export async function open(folder) {
       console.log(`FAIL  ${name}\n${String(error.stack ?? error).slice(0, 700)}`);
     }
     checking -= 1;
+    // What a failed check left broken is not the next one's trouble.
+    if (!checking) Object.assign(server.state, { broken: [], cut: [], lost: [] });
     if (!checking) {
       await Promise.all(opened.map((person) => person.close().catch(() => undefined)));
       opened = [];

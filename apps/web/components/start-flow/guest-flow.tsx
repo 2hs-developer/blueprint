@@ -1,9 +1,21 @@
 'use client';
 
-import { isValidEmail, type StartDraftEdit, type StartProvider } from '@blueprint/client';
-import { checkPlanText } from '@blueprint/core';
+import {
+  NO_HAND,
+  isValidEmail,
+  lineOver,
+  localClock,
+  moveToHand,
+  picksOf,
+  wayOf,
+  type HandLines,
+  type StartDraftEdit,
+  type StartProvider,
+  type StartWay,
+} from '@blueprint/client';
+import { checkPlanText, startChoice } from '@blueprint/core';
 import { useEffect, useRef, useState } from 'react';
-import { choiceOf, localClock, saveExtra, startDrafts, type StartWay } from '../../lib/start-flow';
+import { startDrafts } from '../../lib/start-flow';
 import { getSupabase } from '../../lib/supabase';
 import { useAccount } from '../account';
 import {
@@ -14,7 +26,6 @@ import {
   WaysScreen,
   type Kept,
 } from './account-screens';
-import { NO_HAND, lineOver, moveToHand, picksOf, type Hand } from './hand';
 import { LineScreen } from './line-screen';
 import { ManualScreen } from './manual-screen';
 import './start-flow.css';
@@ -40,13 +51,16 @@ export function GuestFlow({
   const first = start === 'join' ? JOIN : start === 'login' ? LOGIN : 'line';
   const { step: asked, go, replace, back } = useSteps<Step>(STEPS, first);
   const [text, setText] = useState('');
-  const [hand, setHand] = useState<Hand>(NO_HAND);
+  const [hand, setHand] = useState<HandLines>(NO_HAND);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   /** What the button was last pressed for. */
   const [way, setWay] = useState<StartWay | null>(null);
   /** Written or pressed in this visit, not left here by someone else. */
   const mine = useRef(false);
+  /** The address that the words of an earlier visit were typed for. */
+  const leftBy = useRef<string | null>(null);
+  /** The address they were given to in this visit. */
   const owner = useRef<string | null>(null);
   const touched = useRef({ text: false, hand: false });
 
@@ -58,10 +72,10 @@ export function GuestFlow({
       if (!touched.current.text) setText(draft.line);
       if (!touched.current.hand && draft.hand) setHand(draft.hand);
       if (draft.email) {
-        owner.current = draft.email;
+        leftBy.current = draft.email;
         if (draft.pressed) setEmail((typed) => typed || draft.email!);
       }
-      if (draft.pressed) setWay(draft.hand?.items.length && !draft.line.trim() ? 'hand' : 'line');
+      if (draft.pressed) setWay(wayOf(draft));
     });
     return () => {
       gone = true;
@@ -73,19 +87,28 @@ export function GuestFlow({
     touched.current.text = true;
     mine.current = true;
     setText(line);
-    void save({ line });
+    void save({ line, ...emptied(line, hand.text) });
   }
-  function changeHand(next: Hand) {
+  /** Once nothing of the words is left, they belong to nobody. */
+  function emptied(line: string, lines: string): StartDraftEdit {
+    if (leftBy.current === null || line.trim() || lines.trim()) return {};
+    leftBy.current = null;
+    return { email: null, pressed: false };
+  }
+  function changeHand(next: HandLines) {
     touched.current.hand = true;
     mine.current = true;
     setHand(next);
-    void save({ hand: next.text ? { ...next, picks: picksOf(next) } : null });
+    const { text: lines, items } = next;
+    void save({
+      hand: lines ? { text: lines, items, picks: picksOf(next) } : null,
+      ...emptied(text, lines),
+    });
   }
   function press(next: StartWay) {
     mine.current = true;
     setWay(next);
-    saveExtra({ way: next });
-    void save({ pressed: true });
+    void save({ pressed: true, way: next });
     go(JOIN);
   }
   /** Someone who wrote something and then says they are a member. */
@@ -93,8 +116,7 @@ export function GuestFlow({
     const written = from === 'line' && mine.current && checkPlanText(text) === 'ok';
     if (written && !way) {
       setWay('line');
-      saveExtra({ way: 'line' });
-      void save({ pressed: true });
+      void save({ pressed: true, way: 'line' });
     }
     go(LOGIN);
   }
@@ -107,13 +129,17 @@ export function GuestFlow({
         : null;
 
   /**
-   * The words go on by themselves only for the one who wrote them. What another
-   * person left here keeps their address, so it is not shown to this one.
+   * The words go on by themselves only for the one who wrote them. What was
+   * typed for another account in an earlier visit keeps that address, so nobody
+   * else sees it after signing in. Written here, but given to another address
+   * before: shown, and this person presses the button.
    */
-  const beforeSignIn = async () => {
-    const before = owner.current;
-    if (!mine.current && before !== null && !same(before, email)) return;
-    const theirs = mine.current || before !== null;
+  const beforeSignIn = async (joining: boolean) => {
+    if (!text.trim() && hand.items.length === 0) return;
+    if (leftBy.current !== null && !same(leftBy.current, email)) return;
+    const other = !joining && owner.current !== null && !same(owner.current, email);
+    if (other) return void (await save({ email: null, pressed: false }));
+    const theirs = mine.current || leftBy.current !== null;
     await save({ email: email.trim(), ...(theirs ? {} : { pressed: false }) });
   };
 
@@ -132,7 +158,7 @@ export function GuestFlow({
   if (!api) return null;
 
   if (step === 'manual') {
-    const { start_day, end_day } = choiceOf(localClock(), null, false);
+    const { start_day, end_day } = startChoice(localClock());
     return (
       <ManualScreen
         guest

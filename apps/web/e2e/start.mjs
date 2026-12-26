@@ -13,6 +13,7 @@ const { state } = server;
 const LINE = '내년엔 몸 좀 챙기고 엄마랑 여행도 가고 싶어';
 /** 31 December 2026, in the evening, like the approved page. */
 const EVENING = '2026-12-31T20:50:00+09:00';
+state.now = EVENING;
 const kept = (person) => person.run(`localStorage.getItem('blueprint.start') ?? ''`);
 
 const guest = await browser.person({ now: EVENING, height: 800 });
@@ -69,7 +70,7 @@ await check('signing up: three mistakes at once, then the mail', async () => {
   await guest.sees('필수 항목에 동의하면 가입할 수 있어요.');
   await shot(guest, '03-mailjoin-error');
   await guest.press('개인정보 수집과 이용 보기');
-  await guest.sees('수집하는 정보');
+  await guest.sees('모으는 정보');
   await guest.press('닫기');
   await guest.type('이메일 주소', 'new.person@naver.com');
   await guest.type('비밀번호', PASSWORD);

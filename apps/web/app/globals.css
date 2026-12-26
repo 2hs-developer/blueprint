@@ -680,7 +680,8 @@ fieldset:disabled .chip {
 }
 
 /* Inside a sheet the message stands above it, so it never covers a button. */
-.sheet .toast-area {
+.sheet .toast-area,
+.st-sheet .toast-area {
   top: 24px;
   bottom: auto;
 }

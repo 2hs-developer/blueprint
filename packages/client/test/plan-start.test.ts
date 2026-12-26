@@ -106,6 +106,38 @@ describe('what was typed, on this device', () => {
     expect(await store.read(null)).toMatchObject({ draft: { hand: null } });
   });
 
+  it('gives changed lines a new change id once they were sent', async () => {
+    const { store } = device();
+    const hand = (text: string) => ({ text, items: readPlanLines(text), picks: ['h1'] });
+    const idOf = async () => {
+      const read = await store.read(ME);
+      return read.state === 'own' ? read.draft.hand!.change_id : null;
+    };
+    await store.save({ hand: hand('책 매일 읽기') }, ME);
+    const first = await idOf();
+    await store.save({ sent: true }, ME);
+    // The same lines again are the same plan.
+    await store.save({ hand: hand('책 매일 읽기') }, ME);
+    expect(await idOf()).toBe(first);
+    await store.save({ hand: hand('물 마시기') }, ME);
+    const second = await idOf();
+    expect(second).not.toBe(first);
+    // Not sent yet: one number until it is.
+    await store.save({ hand: hand('물 매일 마시기') }, ME);
+    expect(await idOf()).toBe(second);
+  });
+
+  it('does not show a guest what someone signed in wrote', async () => {
+    const { store } = device();
+    await store.save({ line: LINE }, null);
+    expect((await store.read(null)).state).toBe('own');
+    await store.save({ line: `${LINE}!` }, ME);
+    expect(await store.read(null)).toEqual({ state: 'other' });
+    expect(await store.read(ME)).toMatchObject({ state: 'own', draft: { line: `${LINE}!` } });
+    await store.save({ line: '새 글' }, null);
+    expect(await store.read(ME)).toMatchObject({ state: 'unclaimed', draft: { line: '새 글' } });
+  });
+
   it('drops what it cannot read and says when it cannot keep anything', async () => {
     const broken = device(createMemoryStorage({ [START_DRAFT_KEY]: '{"version":1}' }));
     expect(await broken.store.read(null)).toEqual({ state: 'none' });

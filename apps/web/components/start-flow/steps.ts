@@ -1,8 +1,14 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { useCallback, useLayoutEffect, useRef } from 'react';
+import { afterSheets, pushStep } from '../../lib/sheet-back';
 import { focusHeading } from '../start';
+
+/** In the state of the history: how many steps before this one can be gone back to. */
+const DEPTH = 'bpSteps';
+const depth = (): number =>
+  Number((window.history.state as Record<string, unknown> | null)?.[DEPTH] ?? 0);
 
 /**
  * The step is in the address (`?step=mail`), so the browser's back button goes
@@ -11,17 +17,6 @@ import { focusHeading } from '../start';
 export function useSteps<S extends string>(steps: readonly S[], initial: S) {
   const asked = useSearchParams().get('step');
   const step = steps.find((one) => one === asked) ?? initial;
-  /** Steps of this visit that the browser can go back to. */
-  const depth = useRef(0);
-
-  useEffect(() => {
-    const left = () => {
-      depth.current = Math.max(0, depth.current - 1);
-    };
-    window.addEventListener('popstate', left);
-    return () => window.removeEventListener('popstate', left);
-  }, []);
-
   const shown = useRef(step);
   useLayoutEffect(() => {
     if (shown.current === step) return;
@@ -42,22 +37,22 @@ export function useSteps<S extends string>(steps: readonly S[], initial: S) {
   );
   const go = useCallback(
     (next: S) => {
-      depth.current += 1;
-      window.history.pushState(null, '', address(next));
+      pushStep({ [DEPTH]: depth() + 1 }, address(next));
     },
     [address],
   );
   /** In place of this step: nobody comes back to it. */
   const replace = useCallback(
-    (next: S) => window.history.replaceState(null, '', address(next)),
+    (next: S) => window.history.replaceState({ [DEPTH]: depth() }, '', address(next)),
     [address],
   );
   /** `parent` when this step was opened by its address. */
   const back = useCallback(
-    (parent: S) => {
-      if (depth.current > 0) window.history.back();
-      else replace(parent);
-    },
+    (parent: S) =>
+      afterSheets(() => {
+        if (depth() > 0) window.history.back();
+        else replace(parent);
+      }),
     [replace],
   );
   return { step, go, replace, back };

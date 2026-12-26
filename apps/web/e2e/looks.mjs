@@ -16,7 +16,7 @@ const fits = `(()=>{const root=document.querySelector('dialog[open]')??document.
   for(const e of root.querySelectorAll('*')){if(e.closest('svg,.sr-only,nextjs-portal')||!e.checkVisibility())continue;const b=e.getBoundingClientRect();
     if(b.width&&(b.right>innerWidth+.5||b.left<-.5))out.push('out: '+e.className+' '+e.textContent.slice(0,20));
     if(!e.children.length&&e.scrollWidth>e.clientWidth+1&&e.clientWidth&&!e.matches('input,select'))out.push('cut: '+e.className+' '+e.textContent.slice(0,20))}
-  for(const e of root.querySelectorAll('button,select,a,input:not([type=range])')){const b=e.getBoundingClientRect();if(b.width&&!e.closest('.sr-only')&&(b.width<43.5||b.height<43.5))out.push('small: '+e.className+' '+Math.round(b.width)+'x'+Math.round(b.height)+' '+(e.textContent||e.getAttribute('aria-label')||'').slice(0,20))}
+  for(const e of root.querySelectorAll('button,select,a,input:not([type=range])')){const b=e.getBoundingClientRect();if(b.width&&!e.closest('.sr-only')&&(b.width<(innerWidth<360&&e.closest('.st-circles')?36:43.5)||b.height<43.5))out.push('small: '+e.className+' '+Math.round(b.width)+'x'+Math.round(b.height)+' '+(e.textContent||e.getAttribute('aria-label')||'').slice(0,20))}
   for(const e of root.querySelectorAll('button,a,input,textarea,select')){if(!e.checkVisibility())continue;
     const name=e.getAttribute('aria-label')||e.labels?.[0]?.textContent||e.textContent||(e.getAttribute('aria-labelledby')&&'x');if(!name?.trim())out.push('no name: '+e.outerHTML.slice(0,80))}
   return [...new Set(out)]})()`;

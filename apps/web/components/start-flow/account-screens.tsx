@@ -4,13 +4,15 @@ import {
   START_COPY,
   isValidEmail,
   isValidPassword,
+  mailboxOf,
   toAppError,
+  TERMS_VERSION,
   type AccountApi,
   type StartProvider,
 } from '@blueprint/client';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { isOnline } from '../../lib/offline';
-import { PROVIDERS, mailboxOf } from '../../lib/start-flow';
+import { PROVIDERS } from '../../lib/start-flow';
 import {
   ButtonArea,
   ErrorText,
@@ -125,8 +127,8 @@ interface MailScreenProps {
   email: string;
   onEmail(email: string): void;
   kept: Kept;
-  /** Remembers whose words are on this device. */
-  beforeSignIn(): Promise<unknown>;
+  /** Remembers whose words are on this device. `joining`: with a new address. */
+  beforeSignIn(joining: boolean): Promise<unknown>;
   onBack(): void;
 }
 
@@ -172,13 +174,11 @@ export function MailJoinScreen({
     if (!isOnline()) return setError(common.offline);
     setBusy(true);
     try {
-      await beforeSignIn();
+      await beforeSignIn(true);
       const { status } = await api.signUp({
         email,
         password,
-        // Not asked (D-59). `signUp` still wants one.
-        name: '',
-        consents: { terms: true, privacy: true, marketing: false },
+        terms_version: TERMS_VERSION,
         redirectTo: `${window.location.origin}/auth/confirm`,
       });
       if (status === 'confirm_email') onJoined(password);
@@ -301,7 +301,7 @@ export function MailLoginScreen({
     setErrors({});
     setBusy(true);
     try {
-      await beforeSignIn();
+      await beforeSignIn(false);
       await api.signIn(email, password);
       // The page moves on once the login is in place.
     } catch (cause) {

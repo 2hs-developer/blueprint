@@ -1,12 +1,19 @@
 'use client';
 
-import { COPY, START_COPY, type BoardSummary, type PlanRead } from '@blueprint/client';
+import {
+  PLAN_WORDS,
+  START_COPY,
+  allAreas,
+  goalSide,
+  layoutOf,
+  planProgressOf,
+  timesOf,
+  type BoardSummary,
+  type PlanArea,
+  type PlanRead,
+} from '@blueprint/client';
 import type { PlanFormat } from '@blueprint/shared-types';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { useMemo, useState, type ReactNode } from 'react';
-import { useCheckCounts } from '../../lib/check-counts';
-import { isDoing, wishOf } from '../../lib/plan-items';
-import { allAreas, goalSide, layoutOf, progressOf, type PlanArea } from '../../lib/plan-shape';
 import { OfflineLine } from '../offline-line';
 import {
   Card,
@@ -19,10 +26,10 @@ import {
   Text,
   TitleRow,
   WishLine,
+  withColorName,
 } from '../start';
 import { PlansCard } from './plans-card';
 import { PlanShape, ShapeSheet, useShape, type ShapeArea } from './shape';
-import { PLAN_WORDS } from './words';
 
 const c = START_COPY.plan;
 
@@ -30,8 +37,6 @@ const c = START_COPY.plan;
 export function PlanTab({
   plan,
   boards,
-  client,
-  version,
   format,
   onFormat,
   failed,
@@ -47,9 +52,6 @@ export function PlanTab({
 }: {
   plan: PlanRead;
   boards: readonly BoardSummary[];
-  client: SupabaseClient;
-  /** Another one after every read. */
-  version: unknown;
   format: PlanFormat;
   onFormat(format: PlanFormat): void;
   failed: boolean;
@@ -66,34 +68,32 @@ export function PlanTab({
   const [choosing, setChoosing] = useState(false);
   const { board } = plan.detail;
   const layout = useMemo(() => layoutOf(plan), [plan]);
-  const { doing, finished } = useMemo(() => progressOf(plan, layout), [plan, layout]);
+  const { doing, finished, waiting } = useMemo(() => planProgressOf(plan, layout), [plan, layout]);
   const areas = allAreas(layout);
   const { shape, name } = useShape(
     format,
     areas.map(({ goal }) => goal.title),
   );
-  const rules = new Map(plan.habits.rules.map((rule) => [rule.goal_node_id, rule.kind]));
-  const counts = useCheckCounts(
-    client,
-    doing.map(({ goal }) => goal.id).filter((id) => rules.has(id)),
-    version,
-  );
+  const title = START_COPY.three.title(board.period_end ?? `${board.year}-12-31`);
+  // A plan without a wish carries its own name there: once is enough.
+  const wish = layout.core?.title.trim();
 
   const toShape = (area: PlanArea): ShapeArea => ({
     id: area.goal.id,
     title: area.goal.title,
+    color: area.goal.color,
     value: START_COPY.common.percent(area.percent),
     zero: area.percent === 0,
-    name: c.areaName(area.goal.title, area.percent),
+    name: withColorName(c.areaName(area.goal.title, area.percent), area.goal.color),
     items: area.actions.map((goal) => ({
       id: goal.id,
       title: goal.title,
+      color: goal.color,
       ...goalSide(plan, goal),
     })),
     onOpen: () => onArea(area.goal.id),
   });
   const { freeSlot } = layout;
-  const waiting = areas.some(({ actions }) => actions.some((goal) => !isDoing(plan, goal)));
 
   return (
     <Screen
@@ -104,18 +104,15 @@ export function PlanTab({
             <>
               <Heading top={32}>{c.doing}</Heading>
               <Card top={12}>
-                {doing.map(({ goal, area }) => {
-                  const times = counts.get(goal.id) ?? 0;
-                  return (
-                    <ProgressItem
-                      key={goal.id}
-                      area={area}
-                      title={goal.title}
-                      percent={goal.progress_pct}
-                      times={times > 0 ? c.times(times, rules.get(goal.id) === 'daily') : null}
-                    />
-                  );
-                })}
+                {doing.map(({ goal, area }) => (
+                  <ProgressItem
+                    key={goal.id}
+                    area={area}
+                    title={goal.title}
+                    percent={goal.progress_pct}
+                    times={timesOf(plan, goal)}
+                  />
+                ))}
               </Card>
             </>
           ) : null}
@@ -147,17 +144,19 @@ export function PlanTab({
       }
     >
       <TitleRow action={<IconButton icon="settings" name={c.settings} onClick={onSettings} />}>
-        {START_COPY.three.title(board.period_end ?? `${board.year}-12-31`)}
+        {title}
       </TitleRow>
-      <WishLine pencil={false} aria-haspopup="dialog" onClick={onWish}>
-        {wishOf(plan)}
-      </WishLine>
+      {wish && wish !== title ? (
+        <WishLine pencil={false} aria-haspopup="dialog" onClick={onWish}>
+          {wish}
+        </WishLine>
+      ) : null}
       <div className="st-bar">
         <PickerButton onClick={() => setChoosing(true)}>{name}</PickerButton>
       </div>
       <div className="st-status">
         <OfflineLine failed={failed} onRetry={onRetry} />
-        {board.is_archived ? <Text small>{COPY.board.archived}</Text> : null}
+        {board.is_archived ? <Text small>{PLAN_WORDS.archivedNow}</Text> : null}
       </div>
       <PlanShape
         look="plan"

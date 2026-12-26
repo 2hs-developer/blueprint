@@ -243,6 +243,9 @@ describe('errors and formatting', () => {
       ],
       [new TypeError('Failed to fetch'), 'offline'],
       [{ name: 'AuthRetryableFetchError', message: '' }, 'offline'],
+      [{ name: 'AuthRetryableFetchError', status: 0, message: '' }, 'offline'],
+      // The server answered: that is not the connection.
+      [{ name: 'AuthRetryableFetchError', status: 503, message: '' }, 'unknown'],
       [{ message: 'too_many_tokens: at most 10 tokens' }, 'too_many_tokens'],
       [
         { message: 'too_many_boards: delete a board before making a new one (limit 50)' },

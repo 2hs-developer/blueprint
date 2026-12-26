@@ -70,7 +70,8 @@ export function toAppError(error: unknown): AppError {
   const text = `${code} ${message}`.toLowerCase();
 
   if (
-    name === 'AuthRetryableFetchError' ||
+    // Also thrown for a 5xx: then the server was reached.
+    (name === 'AuthRetryableFetchError' && !status) ||
     status === 0 ||
     /failed to fetch|network request failed|networkerror|load failed|fetch failed/.test(text)
   ) {

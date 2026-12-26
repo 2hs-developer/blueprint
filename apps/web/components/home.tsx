@@ -1,6 +1,6 @@
 'use client';
 
-import { COPY, type BoardSummary } from '@blueprint/client';
+import { COPY, PLAN_WORDS, type BoardSummary } from '@blueprint/client';
 import Link from 'next/link';
 import { useState } from 'react';
 import { usePlanApis } from '../lib/boards';
@@ -24,7 +24,7 @@ function EmptyHome({ boards }: { boards: readonly BoardSummary[] }) {
           <div className="nav">
             {boards.length > 0 ? (
               <button type="button" className="board-btn" onClick={() => setOpen(true)}>
-                {COPY.home.archived}
+                {PLAN_WORDS.archived}
                 <DownIcon />
               </button>
             ) : (
@@ -36,7 +36,7 @@ function EmptyHome({ boards }: { boards: readonly BoardSummary[] }) {
           </div>
         }
       />
-      <Sheet open={open} onClose={() => setOpen(false)} title={COPY.home.archived}>
+      <Sheet open={open} onClose={() => setOpen(false)} title={PLAN_WORDS.archived}>
         <ul>
           {boards.map(({ board, achievement_pct }) => (
             <li key={board.id}>

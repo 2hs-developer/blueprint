@@ -26,6 +26,7 @@ export function Row({
   children,
   small,
   size = 'normal',
+  before,
   icon,
   value,
   checked,
@@ -36,6 +37,8 @@ export function Row({
   small?: ReactNode;
   /** normal 64, snug 56, tight 52 with the small text beside the name. */
   size?: 'normal' | 'snug' | 'tight';
+  /** Right before the name, in its line. */
+  before?: ReactNode;
   icon?: StartIconName;
   /** Blue words before the arrow. */
   value?: ReactNode;
@@ -57,6 +60,7 @@ export function Row({
         </span>
       ) : null}
       <span className="st-name">
+        {before}
         {children}
         {small ? <small>{small}</small> : null}
       </span>
@@ -183,6 +187,8 @@ export function ProgressItem({
 
 export interface NineCell {
   title: string;
+  /** Above the name. */
+  before?: ReactNode;
   /** Under the name: how many items, or how far. */
   value?: string;
   /** Nothing done yet: the value is grey. */
@@ -210,6 +216,7 @@ export function NineBoxes({
   const box = (cell: NineCell | null | undefined, key: string, middle = false) => {
     const content = cell ? (
       <>
+        {cell.before}
         <span>{cell.title}</span>
         {cell.value ? <b className={classes(cell.zero && 'is-zero')}>{cell.value}</b> : null}
       </>

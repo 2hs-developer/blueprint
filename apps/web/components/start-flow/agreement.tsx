@@ -1,10 +1,12 @@
 'use client';
 
-import { LEGAL, START_COPY } from '@blueprint/client';
+import { START_COPY, legalNotices } from '@blueprint/client';
 import { useState } from 'react';
 import { CheckLine, ErrorText, Lines, MainButton, Sheet, SmallAction, Text } from '../start';
 
 const c = START_COPY.agree;
+/** These screens are only there with the new sign-up. */
+const LEGAL = legalNotices('new');
 export type Agreed = readonly [terms: boolean, privacy: boolean];
 export type LegalName = 'terms' | 'privacy';
 export const NOT_AGREED: Agreed = [false, false];
@@ -56,7 +58,7 @@ export function Agreement({
   );
 }
 
-/** S-start-06: for someone whose agreement is not on record. Resolves with false when it was not saved. */
+/** S-start-06: for someone whose agreement is not on record. Resolves with why it was not saved, or null. */
 export function AgreeSheet({
   open,
   hand,
@@ -65,16 +67,18 @@ export function AgreeSheet({
 }: {
   open: boolean;
   hand: boolean;
-  onAgree(): Promise<boolean>;
+  onAgree(): Promise<string | null>;
   onClose(): void;
 }) {
   const [agreed, setAgreed] = useState(NOT_AGREED);
   const [view, setView] = useState<LegalName | null>(null);
-  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const all = agreed[0] && agreed[1];
   return (
     <Sheet
       open={open}
+      levels={view ? 2 : 1}
       onClose={() => (view ? setView(null) : onClose())}
       title={view ? c[view] : c.title}
     >
@@ -88,14 +92,18 @@ export function AgreeSheet({
               {c.why}
             </Text>
           )}
-          {state === 'failed' ? <ErrorText top={16}>{START_COPY.common.offline}</ErrorText> : null}
+          {error ? <ErrorText top={16}>{error}</ErrorText> : null}
           <MainButton
             disabled={!all}
-            busy={state === 'busy'}
+            busy={busy}
             aria-describedby={all ? undefined : 'agree-why'}
             onClick={() => {
-              setState('busy');
-              void onAgree().then((saved) => setState(saved ? 'idle' : 'failed'));
+              setBusy(true);
+              setError(null);
+              void onAgree().then((why) => {
+                setBusy(false);
+                setError(why);
+              });
             }}
           >
             {hand ? c.submitStart : c.submitPlan}

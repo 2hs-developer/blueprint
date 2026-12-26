@@ -1,28 +1,29 @@
 'use client';
 
 import {
+  PLAN_WORDS,
   START_COPY,
+  entriesOf,
+  entryLines,
+  isFinished,
+  restOf,
+  talkOf,
+  weekOf,
   type GoalShown,
   type HomePick,
   type PlanRead,
   type TodayClock,
+  type TodayEntry,
 } from '@blueprint/client';
 import { isoWeekday, orderTodayItems, type TodayGroup } from '@blueprint/core';
 import { useMemo, type ReactNode } from 'react';
-import {
-  entriesOf,
-  entryLines,
-  restOf,
-  talkOf,
-  weekOf,
-  type TodayEntry,
-} from '../../lib/plan-items';
 import { OfflineLine } from '../offline-line';
 import {
   Card,
   GroupTitle,
   IconButton,
   Lines,
+  MainButton,
   Screen,
   TalkLine,
   Text,
@@ -38,6 +39,15 @@ const GROUP_NAMES: Record<TodayGroup, string> = {
   evening: c.groups.evening,
 };
 
+/** A sentence of the older home still says "보드" (`homeHeadline`). */
+const sayPlan = (line: string) => line.replace('보드에', '계획에');
+
+/** Also a plan with few items, which is far from 100% of its 73 places. */
+const isAllFinished = ({ detail }: PlanRead) => {
+  const actions = detail.goals.filter(({ level }) => level === 'action');
+  return actions.length > 0 && actions.every(isFinished);
+};
+
 /** S-start-13: what there is to do today, in all plans that are on. */
 export function TodayTab({
   plans,
@@ -47,6 +57,7 @@ export function TodayTab({
   onRetry,
   tabs,
   onSettings,
+  onNew,
   onToggle,
   onOpen,
 }: {
@@ -58,6 +69,7 @@ export function TodayTab({
   onRetry(): Promise<void>;
   tabs: ReactNode;
   onSettings(): void;
+  onNew(): void;
   onToggle(plan: PlanRead, pick: HomePick, done: boolean): void;
   onOpen(plan: PlanRead, goal: { id: string }): void;
 }) {
@@ -68,12 +80,18 @@ export function TodayTab({
   const { grouped, groups } = useMemo(() => orderTodayItems(entriesOf(plans), day), [plans, day]);
   const entries = groups.flatMap(({ items }) => items);
   const isDone = ({ pick }: TodayEntry) => pending.get(pick.goal_id)?.done ?? pick.done;
-  const talk = talkOf(plans, entries, isDone, clock);
+  const talkWith = (done: (entry: TodayEntry) => boolean) =>
+    talkOf(plans, entries, done, { clock, platform: 'web' }).map(sayPlan);
+  const talk = talkWith(isDone);
+  // Nothing is left in any plan: the next thing to do is another one.
+  const complete =
+    entries.every(isDone) &&
+    (talk[0] === c.allFinished || (plans.length > 0 && plans.every(isAllFinished)));
   // The longest line that one more tick can bring keeps its room.
   const next = [entries.slice(0, 1), entries].map((ticked) =>
-    talkOf(plans, entries, (entry) => ticked.includes(entry), clock),
+    talkWith((entry) => ticked.includes(entry)),
   );
-  const reserve = [talk, talkOf(plans, entries, () => false, clock), ...next]
+  const reserve = [talk, talkWith(() => false), ...next]
     .filter((lines) => lines.length === 1)
     .map(([line = '']) => line)
     .sort((a, b) => b.length - a.length)[0];
@@ -82,7 +100,7 @@ export function TodayTab({
   const row = (entry: TodayEntry) => {
     const { plan, pick } = entry;
     const done = isDone(entry);
-    const marks = weekOf(entry, done);
+    const week = weekOf(entry, done) ?? undefined;
     return (
       <TodayItem
         key={pick.goal_id}
@@ -91,11 +109,7 @@ export function TodayTab({
         done={done}
         onToggle={() => onToggle(plan, pick, !done)}
         onOpen={() => onOpen(plan, { id: pick.goal_id })}
-        week={
-          marks
-            ? { marks, name: c.weekName(marks.filter(({ state }) => state === 'done').length) }
-            : undefined
-        }
+        week={week}
       />
     );
   };
@@ -121,6 +135,11 @@ export function TodayTab({
             </section>
           ))
         : entries.length > 0 && <Card>{entries.map(row)}</Card>}
+      {complete ? (
+        <MainButton top={16} onClick={onNew}>
+          {PLAN_WORDS.newPlan}
+        </MainButton>
+      ) : null}
       {rest.otherDays + rest.inPlan > 0 ? (
         <Text tone="muted" center top={16}>
           <Lines

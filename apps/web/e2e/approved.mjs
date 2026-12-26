@@ -49,9 +49,9 @@ export async function openApproved(browser) {
 
   /**
    * `setup`: how the approved page gets there. `but`: kinds that differ on
-   * purpose (part of the text). Returns what is more than 1px off.
+   * purpose (part of the text). `down`: how much lower all but the title stands here.
    */
-  return async function sameAs(person, name, setup, but = []) {
+  return async function sameAs(person, name, setup, but = [], down = 0) {
     await page.run(`stop();${setup}draw();document.activeElement?.blur();0`);
     await wait(350);
     const theirs = await page.run(
@@ -68,6 +68,7 @@ export async function openApproved(browser) {
       for (const group of map.values()) group.sort((p, q) => p[2] - q[2] || p[1] - q[1]);
       return map;
     };
+    for (const item of theirs) if (item[2] > 50) item[2] += down;
     const [left, right] = [groups(theirs), groups(ours)];
     const wrong = [];
     let count = 0;

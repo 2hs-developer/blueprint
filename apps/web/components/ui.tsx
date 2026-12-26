@@ -15,6 +15,7 @@ import {
   type ReactNode,
   type TextareaHTMLAttributes,
 } from 'react';
+import { useBackClosesSheets, useSheetBack } from '../lib/sheet-back';
 import { focusGoal, openerOf, returnFocus, watchPresses } from '../lib/sheet-focus';
 import { CloseIcon, LeftIcon } from './icons';
 
@@ -298,6 +299,8 @@ export function Sheet({
   const wanted = useRef(open);
   const pressedOutside = useRef(false);
   const opener = useRef<HTMLElement | null>(null);
+  // A question and a step inside a sheet both lead back to something.
+  useSheetBack(useBackClosesSheets() && open, onBack ?? onClose, dialog || onBack ? 2 : 1);
 
   useEffect(() => {
     wanted.current = open;

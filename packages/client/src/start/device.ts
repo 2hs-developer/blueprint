@@ -27,6 +27,11 @@ export interface HandDraft {
   picks: string[];
   /** For `start_plan`, so that pressing twice makes one plan. */
   change_id: string;
+  /**
+   * `start_plan` was asked with exactly these lines, and the answer may be
+   * lost. Other lines get a new `change_id`: they are another plan.
+   */
+  sent?: true;
 }
 
 /** Which button was pressed: the line for the AI, or the list written by hand. */
@@ -49,6 +54,8 @@ export interface StartDraft {
   /** The address given at sign-up or login; null while still a guest. */
   email: string | null;
   hand: HandDraft | null;
+  /** Kept by someone signed in: not shown to a guest, also when the login ran out. */
+  member?: true;
   /** When anything last changed; 7 days later it is gone. */
   saved_at: string;
 }
@@ -57,7 +64,9 @@ export type StartDraftEdit = Partial<
   Pick<StartDraft, 'line' | 'pressed' | 'way' | 'january' | 'email'>
 > & {
   /** Null removes it. A new one gets its change id here. */
-  hand?: Omit<HandDraft, 'change_id'> | null;
+  hand?: Omit<HandDraft, 'change_id' | 'sent'> | null;
+  /** The lines are on their way to `start_plan` now. */
+  sent?: true;
 };
 
 /** The signed-in person; null for a guest. */
@@ -98,6 +107,7 @@ function parseHand(value: unknown): HandDraft | null {
     items,
     picks: PlanItemIdSchema.array().parse(raw.picks),
     change_id: IdSchema.parse(raw.change_id),
+    ...(raw.sent === true ? { sent: true } : {}),
   };
 }
 
@@ -114,7 +124,30 @@ function parseDraft(text: string): StartDraft {
     january: typeof raw.january === 'string' ? raw.january : null,
     email: raw.email,
     hand: parseHand(raw.hand),
+    ...(raw.member === true ? { member: true } : {}),
     saved_at: TimestampSchema.parse(raw.saved_at),
+  };
+}
+
+/** The same text for the same content, whatever order its keys are in. */
+const contentOf = ({ text, items, picks }: Pick<HandDraft, 'text' | 'items' | 'picks'>): string =>
+  JSON.stringify([text, items, picks], (_, value: unknown) =>
+    value !== null && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : value,
+  );
+
+/** The lines to keep, with the number of the plan they are to become. */
+function handAfter(old: HandDraft | null, { hand, sent }: StartDraftEdit): HandDraft | null {
+  if (hand === null) return null;
+  if (!hand) return old && (sent ? { ...old, sent } : old);
+  const { text, items, picks } = hand;
+  const lines = { text, items, picks };
+  const same = old !== null && contentOf(lines) === contentOf(old);
+  return {
+    ...lines,
+    change_id: old && (same || !old.sent) ? old.change_id : newChangeId(),
+    ...(sent || (same && old.sent) ? { sent: true } : {}),
   };
 }
 
@@ -146,7 +179,7 @@ export function createStartDraftStore(
 
   function sort(draft: StartDraft | null, viewer: StartViewer): StartDraftRead {
     if (!draft) return { state: 'none' };
-    if (!viewer) return { state: 'own', draft };
+    if (!viewer) return draft.member ? { state: 'other' } : { state: 'own', draft };
     if (draft.email === null) return { state: 'unclaimed', draft };
     return viewer.email !== null && sameAddress(viewer.email, draft.email)
       ? { state: 'own', draft }
@@ -190,10 +223,8 @@ export function createStartDraftStore(
           way: edit.way === undefined ? old.way : edit.way,
           january: edit.january === undefined ? old.january : edit.january,
           email: viewer?.email ?? (edit.email === undefined ? old.email : edit.email),
-          hand:
-            edit.hand === undefined
-              ? old.hand
-              : edit.hand && { ...edit.hand, change_id: old.hand?.change_id ?? newChangeId() },
+          hand: handAfter(old.hand, edit),
+          ...(viewer ? { member: true } : {}),
           saved_at: at,
         };
         await storage.setItem(START_DRAFT_KEY, JSON.stringify({ version: VERSION, ...next }));

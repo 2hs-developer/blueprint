@@ -25,9 +25,13 @@ export async function startServer() {
     /** What `make-plan` answers: ok, slow, fail, limit, unclear. */
     ai: 'ok',
     aiMs: 600,
+    /** The clock of the person, where a plan has to be made on their day. */
+    now: null,
     /** Paths (part of them) that fail, with a 500 or without an answer. */
     broken: [],
     cut: [],
+    /** Functions that do their work while the answer gets lost. */
+    lost: [],
     users: new Map(),
     /** Someone who signed up and has not pressed the button in the mail. */
     unconfirmed: new Set(),
@@ -60,8 +64,8 @@ export async function startServer() {
     };
   };
 
-  async function addUser(email, { agreed = true, name = '' } = {}) {
-    const user = { id: randomUUID(), email, name, password: PASSWORD };
+  async function addUser(email, { agreed = true, name = '', data = {} } = {}) {
+    const user = { id: randomUUID(), email, name, data, password: PASSWORD };
     state.users.set(email, user);
     await db
       .query('insert into auth.users (id, email, email_confirmed_at) values ($1, $2, now())', [
@@ -166,7 +170,7 @@ export async function startServer() {
         tx.query(
           `select to_jsonb(t)${joined ? ` || jsonb_build_object(${joined.slice(2)})` : ''} as v from ${name} t${filter.from}${filter.sql}` +
             (order.length ? ` order by ${order.join(', ')}` : '') +
-            (limit ? ` limit ${Number(limit)}` : ''),
+            (limit ? ` limit ${Number(limit)} offset ${Number(params.get('offset') ?? 0)}` : ''),
           values,
         ),
       );
@@ -206,6 +210,12 @@ export async function startServer() {
     const begun = rows[0].v;
     if (begun.result !== 'go') return begun.result;
     const { ai } = state;
+    if (state.now) {
+      await db.query('update public.plan_starts set making_since = $2 where user_id = $1', [
+        user.id,
+        state.now,
+      ]);
+    }
     const end = async (result) => {
       const draft = result === 'ready' ? exampleDraft(start_day) : null;
       await db.query('select public.plan_make_end($1, $2, $3, $4::jsonb, $5::jsonb)', [
@@ -311,7 +321,11 @@ export async function startServer() {
         if (path === 'delete-account') return send(200, { deleted: true });
         return send(200, { result: await makePlan(userOf(userId), body) });
       }
-      if (path.startsWith('rpc/')) return send(200, await rpc(userId, path.slice(4), body));
+      if (path.startsWith('rpc/')) {
+        const value = await rpc(userId, path.slice(4), body);
+        if (state.lost.includes(path.slice(4))) return response.destroy();
+        return send(200, value);
+      }
       const { rows, always } = await rest(
         userId,
         request.method,
