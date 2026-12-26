@@ -37,7 +37,11 @@ import { useSteps } from './steps';
 
 const ALL = ['line', 'manual', 'join', 'mailjoin', 'mail', 'login', 'maillogin'] as const;
 type Step = (typeof ALL)[number];
-const STEPS = HAS_PROVIDERS ? ALL : ALL.filter((step) => step !== 'join' && step !== 'login');
+/** By a simple login only, or by e-mail in a build without one (D-69). */
+const NOT_HERE: readonly Step[] = HAS_PROVIDERS
+  ? ['mailjoin', 'mail', 'maillogin']
+  : ['join', 'login'];
+const STEPS = ALL.filter((step) => !NOT_HERE.includes(step));
 const JOIN: Step = HAS_PROVIDERS ? 'join' : 'mailjoin';
 const LOGIN: Step = HAS_PROVIDERS ? 'login' : 'maillogin';
 
@@ -243,7 +247,6 @@ export function GuestFlow({
         notice={notice}
         problem={problem}
         onProvider={(provider) => void onProvider(provider, step)}
-        onMail={() => go(step === 'login' ? 'maillogin' : 'mailjoin')}
         onLogin={step === 'join' ? () => go('login') : undefined}
         onBack={() => back('line')}
       />

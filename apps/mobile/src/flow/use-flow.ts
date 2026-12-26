@@ -1228,11 +1228,6 @@ export function useFlow({ first, next: goTo }: FlowEntry = {}) {
       problem,
       withProvider,
       elsewhere,
-      byMail() {
-        setErrors({});
-        setProblem(null);
-        go(screen === 'login' ? 'mailLogin' : 'mailJoin');
-      },
       otherWay: openLogin,
       toLogin,
       /** What is waiting for the person, for the words over the fields. */

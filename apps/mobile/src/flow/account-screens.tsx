@@ -6,7 +6,6 @@ import {
   CheckLine,
   ErrorText,
   MainButton,
-  OrLine,
   PasswordField,
   ProviderButton,
   RoundPicture,
@@ -89,8 +88,8 @@ const LegalText = ({ name }: { name: LegalName }) =>
     </Text>
   ));
 
-/** The simple logins of this build, with why the last try did not work, and e-mail below. */
-function Ways({ flow, byMail }: { flow: Flow; byMail: string }) {
+/** The simple logins of this build, with why the last try did not work. Nothing else (D-69). */
+function Ways({ flow }: { flow: Flow }) {
   const { problem, withProvider, busy } = flow.account;
   const said =
     problem &&
@@ -113,10 +112,6 @@ function Ways({ flow, byMail }: { flow: Flow; byMail: string }) {
         ))}
       </View>
       {said ? <ErrorText top={0}>{said}</ErrorText> : null}
-      <OrLine>{JOIN.or}</OrLine>
-      <TextButton disabled={busy} onPress={flow.account.byMail}>
-        {byMail}
-      </TextButton>
     </>
   );
 }
@@ -139,7 +134,7 @@ export function JoinScreen({ flow }: { flow: Flow }) {
           {account.has === 'items' ? JOIN.ownItems(hand.items.length) : write.line.trim()}
         </WrittenBox>
       )}
-      <Ways flow={flow} byMail={JOIN.byMail} />
+      <Ways flow={flow} />
     </Screen>
   );
 }
@@ -149,7 +144,7 @@ export function LoginScreen({ flow, notice }: { flow: Flow; notice?: string | nu
   return (
     <Screen top={<TopRow onBack={flow.back} />}>
       <Title help={notice ?? LOGIN.help(flow.account.has)}>{LOGIN.title}</Title>
-      <Ways flow={flow} byMail={LOGIN.byMail} />
+      <Ways flow={flow} />
     </Screen>
   );
 }

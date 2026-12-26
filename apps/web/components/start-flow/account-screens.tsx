@@ -18,7 +18,6 @@ import {
   ButtonArea,
   ErrorText,
   MainButton,
-  OrLine,
   PasswordField,
   ProviderButton,
   RoundPicture,
@@ -62,14 +61,16 @@ const problemText = ({ provider, what }: { provider: SocialProvider; what: Socia
   return join[what === 'stopped' ? 'cancelled' : what](provider);
 };
 
-/** S-start-02 and 04: only where a simple login is set up. */
+/**
+ * S-start-02 and 04. Where a simple login is set up it is the only way (D-69):
+ * the screens for e-mail below are for a build without one.
+ */
 export function WaysScreen({
   returning,
   kept,
   notice,
   problem,
   onProvider,
-  onMail,
   onLogin,
   onBack,
 }: {
@@ -80,7 +81,6 @@ export function WaysScreen({
   /** Why the last try did not work. */
   problem: { provider: SocialProvider; what: SocialProblem } | null;
   onProvider(provider: SocialProvider): void;
-  onMail(): void;
   onLogin?(): void;
   onBack(): void;
 }) {
@@ -104,8 +104,6 @@ export function WaysScreen({
         ))}
       </div>
       {problem ? <ErrorText>{problemText(problem)}</ErrorText> : null}
-      <OrLine>{join.or}</OrLine>
-      <TextButton onClick={onMail}>{c.byMail}</TextButton>
     </Screen>
   );
 }

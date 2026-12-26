@@ -138,7 +138,6 @@ export function ReturnPage() {
             (what) => what && setProblem({ provider, what }),
           );
         }}
-        onMail={() => void leave(returning ? '/?step=maillogin' : '/?step=mailjoin')}
         onLogin={returning ? undefined : () => void leave('/?step=login')}
         onBack={() => void leave('/')}
       />

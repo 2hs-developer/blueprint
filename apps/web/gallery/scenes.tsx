@@ -20,7 +20,6 @@ import {
   MainButton,
   MultilineField,
   NineBoxes,
-  OrLine,
   PasswordField,
   PickerButton,
   ProgressBar,
@@ -171,8 +170,6 @@ function Join() {
       <Title help={C.join.help('text')}>{C.join.title}</Title>
       <WrittenBox>{LINE}</WrittenBox>
       <div style={{ marginTop: 24 }}>{providers}</div>
-      <OrLine>{C.join.or}</OrLine>
-      <TextButton>{C.join.byMail}</TextButton>
     </Screen>
   );
 }

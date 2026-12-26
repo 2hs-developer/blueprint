@@ -147,11 +147,11 @@ await check('stopped, closed, blocked, unconfirmed, and then by e-mail', async (
   const me = await phone();
   await written(me);
   await company(me, '카카오', 'no');
-  await me.sees('카카오 로그인을 그만뒀어요.');
+  await me.sees('카카오 로그인을 취소했어요.');
   await me.sees(LINE);
   await shot(me, 'app-stopped');
   await company(me, 'Google', 'close');
-  await me.sees('Google 로그인을 그만뒀어요.');
+  await me.sees('Google 로그인을 취소했어요.');
   await me.run('window.blocked=true');
   await me.press('카카오로 계속하기');
   await me.sees('카카오 로그인 화면을 열 수 없어요.');
@@ -159,16 +159,12 @@ await check('stopped, closed, blocked, unconfirmed, and then by e-mail', async (
   as('a-free', 'app-free@example.test', false);
   await company(me, '카카오', 'yes');
   await me.sees('카카오에 등록된 이메일이 아직 확인되지 않았어요.');
-  await server.addUser('app-mail@example.test');
   await me.press('로그인');
-  await me.press('이메일로 로그인하기');
-  await me.sees('이메일로 로그인해 주세요');
-  await me.type('이메일 주소', 'app-mail@example.test');
-  await me.type('비밀번호', 'wrong-password');
-  await me.press('로그인하기');
-  await me.sees('카카오, Google로 가입했다면 그 방법으로 로그인해 주세요.');
-  await me.type('비밀번호', PASSWORD);
-  await me.press('로그인하기');
+  await me.sees('로그인하면 적은 글로 바로');
+  expect(!(await me.run('document.body.innerText')).includes('이메일로'), 'offers e-mail');
+  as('a-mail', 'app-mail@example.test');
+  await company(me, 'Google', 'yes');
+  await agree(me);
   await me.sees('이 3개로 시작하기', 15000);
 });
 await check('without an address, and never the words of another account', async () => {

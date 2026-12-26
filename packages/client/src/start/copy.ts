@@ -163,18 +163,16 @@ export const START_COPY = {
     /** Stands for the logo of a company that is not set up yet. */
     providerLetter: (provider: StartProvider) =>
       ({ kakao: '카', naver: '네', google: 'G', apple: 'A' })[provider],
-    or: '또는',
-    byMail: '이메일로 가입하기',
     login: '로그인',
     /** 로그인 always ends in a consonant: 을. */
     cancelled: (provider: StartProvider) =>
-      `${PROVIDER_NAMES[provider]} 로그인을 그만뒀어요. 다른 방법으로도 할 수 있어요.`,
+      `${PROVIDER_NAMES[provider]} 로그인을 취소했어요. 계속하려면 다시 눌러 주세요.`,
     failed: (provider: StartProvider) =>
-      `${PROVIDER_NAMES[provider]} 로그인이 되지 않았어요. 다시 누르거나 다른 방법으로 해 주세요.`,
+      `${PROVIDER_NAMES[provider]} 로그인이 되지 않았어요. 다시 눌러 주세요.`,
     unconfirmed: (provider: StartProvider) =>
       `${PROVIDER_NAMES[provider]}에 등록된 이메일이 아직 확인되지 않았어요. 방금 보낸 메일의 버튼을 누르고 다시 해 주세요.`,
     blocked: (provider: StartProvider) =>
-      `${PROVIDER_NAMES[provider]} 로그인 화면을 열 수 없어요. 브라우저를 확인하거나 이메일로 해 주세요.`,
+      `${PROVIDER_NAMES[provider]} 로그인 화면을 열 수 없어요. 인터넷 창이 막혀 있지 않은지 확인하고 다시 눌러 주세요.`,
     /** Between the return and what comes next. */
     returning: '로그인하는 중이에요',
   },
@@ -202,9 +200,8 @@ export const START_COPY = {
       ({
         text: '로그인하면 적은 글로 바로 계획을 만들어요.',
         items: '로그인하면 적어 둔 할 일로 바로 시작해요.',
-        nothing: '가입할 때 쓴 방법으로 로그인해 주세요.',
+        nothing: '로그인하면 내 계획을 볼 수 있어요.',
       })[has],
-    byMail: '이메일로 로그인하기',
   },
 
   /** S-start-05 */

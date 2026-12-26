@@ -139,18 +139,16 @@ await check('stopped at the company: the same screen, the words, and another way
   const me = await browser.person();
   await written(me);
   await company(me, '카카오', '취소');
-  await me.sees('카카오 로그인을 그만뒀어요. 다른 방법으로도 할 수 있어요.');
+  await me.sees('카카오 로그인을 취소했어요. 계속하려면 다시 눌러 주세요.');
   await me.sees(LINE);
   await me.sees('가입해 주세요');
   await wait(200);
   await shot(me, 'social-stopped');
-  // Going on by e-mail is as if nothing had happened: the plan is made by itself.
-  await server.addUser('second@example.test');
+  // Going on by the other one is as if nothing had happened: the plan is made by itself.
+  as('g-second', 'second@example.test');
   await me.press('로그인');
-  await me.press('이메일로 로그인하기');
-  await me.type('이메일 주소', 'second@example.test');
-  await me.type('비밀번호', PASSWORD);
-  await me.press('로그인하기');
+  await company(me, 'Google');
+  await agree(me);
   await me.sees('이 3개로 시작하기', 15000);
 });
 
@@ -161,7 +159,7 @@ await check('back with the button of the browser, and then it works', async () =
   await me.press('Google로 계속하기');
   await me.sees('가짜');
   await me.run('history.back()');
-  await me.sees('Google 로그인을 그만뒀어요.');
+  await me.sees('Google 로그인을 취소했어요.');
   await me.sees(LINE);
   await company(me, 'Google');
   await agree(me);
@@ -218,37 +216,34 @@ await check('no address given: an account of its own, never mixed with another',
   expect((await box(me)) === '', `the words of another account: ${await box(me)}`);
 });
 
-await check('words typed for another account stay with it', async () => {
+await check('words left on the device never become the plan of who comes later', async () => {
   const me = await browser.person();
   await written(me, '이 글은 남의 것이에요. 운동하고 싶어요');
-  await me.press('이메일로 가입하기');
-  await me.type('이메일 주소', 'first@example.test');
-  await me.type('비밀번호', PASSWORD);
-  await me.press('모두 동의');
-  await me.press('가입하기');
-  await me.sees('메일을 확인해 주세요');
-  // Another visit, another person.
-  await server.addUser('visitor@example.test');
+  as('k-first', 'first@example.test');
+  await company(me, '카카오');
+  await me.sees('약관에 동의해 주세요');
+  // Closed without agreeing. Another visit, another person.
+  await me.send('Network.clearBrowserCookies');
+  await me.run('sessionStorage.clear()');
   as('k-visitor', 'visitor@example.test');
   const plans = made();
   await me.go(`${APP}/login`);
   await company(me, '카카오');
+  await agree(me);
   await me.sees('뭘 하고 싶으세요?');
-  await wait(300);
-  expect((await box(me)) === '', 'the words of another person');
+  await wait(500);
   expect(made() === plans, 'made a plan of the words of another person');
 });
 
-await check('e-mail login names only what is there', async () => {
+await check('there is no way by e-mail, not even with an old address', async () => {
   const me = await browser.person();
-  await me.go(`${APP}/login`);
-  await me.press('이메일로 로그인하기');
-  await me.type('이메일 주소', 'nobody@example.test');
-  await me.type('비밀번호', 'wrong-password');
-  await me.press('로그인하기');
-  await me.sees('카카오, Google로 가입했다면 그 방법으로 로그인해 주세요.');
-  await me.press('다른 방법으로 로그인하기');
-  await me.sees('로그인해 주세요');
+  for (const at of ['/login', '/signup', '/?step=mailjoin', '/?step=maillogin', '/?step=mail']) {
+    await me.go(`${APP}${at}`);
+    await me.until(`!!document.querySelector('main h1')`);
+    await wait(200);
+    const text = await me.run('document.body.innerText');
+    expect(!/이메일로|비밀번호/.test(text), `${at} offers e-mail`);
+  }
 });
 
 await check('members, the notice and other sizes', async () => {
@@ -269,11 +264,10 @@ await check('members, the notice and other sizes', async () => {
   // Opened by hand, with nothing to come back from.
   await me.go(`${APP}/auth/return`);
   await me.sees('뭘 하고 싶으세요?');
-  await server.addUser('in@example.test');
-  await me.go(`${APP}/login?step=maillogin`);
-  await me.type('이메일 주소', 'in@example.test');
-  await me.type('비밀번호', PASSWORD);
-  await me.press('로그인하기');
+  as('k-in', 'in@example.test');
+  await me.go(`${APP}/login`);
+  await company(me, '카카오');
+  await agree(me);
   await me.sees('뭘 하고 싶으세요?');
   await me.go(`${APP}/auth/return?code=not-mine`);
   await me.sees('뭘 하고 싶으세요?');
