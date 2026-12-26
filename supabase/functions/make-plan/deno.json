@@ -1,0 +1,8 @@
+{
+  "imports": {
+    "@blueprint/core": "../../../packages/core/dist/index.js",
+    "@blueprint/shared-types": "../../../packages/shared-types/dist/index.js",
+    "zod": "npm:zod@^4",
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@^2"
+  }
+}

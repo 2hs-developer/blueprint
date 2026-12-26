@@ -1,4 +1,5 @@
 import type { DraftProvider } from './draft.ts';
+import { ProviderLimitError } from './plan-provider.ts';
 
 /**
  * Google Gemini (generateContent REST API). Free tier while the service is
@@ -35,6 +36,7 @@ export function createGeminiProvider(options: {
         await new Promise((resolve) => setTimeout(resolve, 1500));
         if (!signal.aborted) response = await request();
       }
+      if (response.status === 429) throw new ProviderLimitError('gemini responded 429');
       if (!response.ok) throw new Error(`gemini responded ${response.status}`);
       const data = (await response.json()) as {
         candidates?: { content?: { parts?: { text?: string }[] } }[];
