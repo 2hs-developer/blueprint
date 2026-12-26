@@ -12,7 +12,7 @@ import {
   habitStreak,
   isoWeekday,
   isScheduledOn,
-  localDateOf,
+  localDateInZone,
   ruleOn,
   weekDates,
   weekStart,
@@ -79,13 +79,13 @@ describe('calendar dates', () => {
   it('turns one instant into different local dates, and so different weeks', () => {
     // Sunday 15:30 UTC is already Monday 00:30 in Seoul.
     const instant = '2027-01-03T15:30:00Z';
-    expect(localDateOf(instant, 'Asia/Seoul')).toBe('2027-01-04');
-    expect(localDateOf(instant, 'UTC')).toBe('2027-01-03');
-    expect(localDateOf(instant, 'America/Los_Angeles')).toBe('2027-01-03');
-    expect(localDateOf(new Date('2027-01-03T14:59:59Z'), 'Asia/Seoul')).toBe('2027-01-03');
-    expect(weekStart(localDateOf(instant, 'Asia/Seoul'))).toBe('2027-01-04');
-    expect(weekStart(localDateOf(instant, 'UTC'))).toBe('2026-12-28');
-    expect(() => localDateOf('not a time', 'UTC')).toThrow(RangeError);
+    expect(localDateInZone(instant, 'Asia/Seoul')).toBe('2027-01-04');
+    expect(localDateInZone(instant, 'UTC')).toBe('2027-01-03');
+    expect(localDateInZone(instant, 'America/Los_Angeles')).toBe('2027-01-03');
+    expect(localDateInZone(new Date('2027-01-03T14:59:59Z'), 'Asia/Seoul')).toBe('2027-01-03');
+    expect(weekStart(localDateInZone(instant, 'Asia/Seoul'))).toBe('2027-01-04');
+    expect(weekStart(localDateInZone(instant, 'UTC'))).toBe('2026-12-28');
+    expect(() => localDateInZone('not a time', 'UTC')).toThrow(RangeError);
   });
 });
 

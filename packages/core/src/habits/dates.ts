@@ -52,7 +52,7 @@ export function weekDates(date: string): string[] {
  * `Asia/Seoul`). Use it at the edge to turn "now" into the local date that
  * the habit functions take.
  */
-export function localDateOf(instant: string | Date, timeZone: string): string {
+export function localDateInZone(instant: string | Date, timeZone: string): string {
   const date = typeof instant === 'string' ? new Date(instant) : instant;
   if (Number.isNaN(date.getTime())) throw new RangeError('invalid timestamp');
   const parts = new Intl.DateTimeFormat('en-CA', {

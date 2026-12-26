@@ -6,6 +6,8 @@ import {
   pickTodayGoals,
   staleAfterDays,
   summarizeActivity,
+  summarizeHabits,
+  type TodayHabit,
   type TodayLog,
   type TodayPicks,
 } from '../src/index.js';
@@ -577,5 +579,153 @@ describe('today picks: edge cases', () => {
     expect(() => run(fixture.nodes, [], { today: '2027-3-15' })).toThrow(RangeError);
     expect(() => run(fixture.nodes, [], { today: 'today' })).toThrow(RangeError);
     expect(() => localDateOf('not a time', 0)).toThrow(RangeError);
+  });
+});
+
+describe('today picks: habits and undo', () => {
+  const DUE: TodayHabit = { scheduled: true, checked: false, due: true };
+  const CHECKED: TodayHabit = { scheduled: true, checked: true, due: false };
+  const OFF: TodayHabit = { scheduled: false, checked: false, due: false };
+  const WEEK_MET: TodayHabit = { scheduled: true, checked: false, due: false };
+
+  function withHabits(
+    goals: readonly GoalNode[],
+    habits: [GoalNode, TodayHabit][],
+    logs: TodayLog[] = [],
+  ) {
+    return pickTodayGoals({
+      goals,
+      activity: summarizeActivity(logs, TODAY, KST),
+      today: TODAY,
+      utcOffsetMinutes: KST,
+      habits: new Map(habits.map(([target, state]) => [target.id, state])),
+    });
+  }
+
+  it('ranks a habit that is due today with the due-today group', () => {
+    const core = goal('core', null);
+    const sub = goal('sub', core);
+    const other = goal('sub', core);
+    const overdue = goal('action', sub, { target_date: '2027-03-13' });
+    const tomorrow = goal('action', sub, { target_date: '2027-03-16' });
+    const dueToday = goal('action', other, { target_date: TODAY });
+    const habit = goal('action', other, { progress_pct: 40 });
+    const stale = goal('action', other, { progress_pct: 30 });
+    const result = withHabits(
+      deepFreeze([core, sub, other, overdue, tomorrow, dueToday, habit, stale]),
+      [[habit, DUE]],
+    );
+    expect(result.picks.map((pick) => [pick.goal.id, pick.reason, pick.habit])).toEqual([
+      [overdue.id, 'overdue', false],
+      [dueToday.id, 'due_soon', false],
+      [habit.id, 'habit_due', true],
+      [tomorrow.id, 'due_soon', false],
+      [stale.id, 'stale', false],
+    ]);
+    expect(result.picks[2]).toMatchObject({ days_left: null, done_today: false, start_pct: 40 });
+  });
+
+  it('keeps a habit checked today as done and leaves out one that is not due today', () => {
+    const core = goal('core', null);
+    const sub = goal('sub', core);
+    const checked = goal('action', sub, { progress_pct: 10 });
+    const off = goal('action', sub, { progress_pct: 10 });
+    const weekMet = goal('action', sub, { progress_pct: 10 });
+    const open = goal('action', sub, { progress_pct: 20 });
+    const result = withHabits(
+      [core, sub, checked, off, weekMet, open],
+      [
+        [checked, CHECKED],
+        [off, OFF],
+        [weekMet, WEEK_MET],
+      ],
+      [fresh(open)],
+    );
+    expect(ids(result)).toEqual([checked.id, open.id]);
+    expect(result.picks[0]).toMatchObject({ reason: 'habit_due', done_today: true, habit: true });
+    expect(result.done_count).toBe(1);
+    expect(result.state).toBe('active');
+  });
+
+  it('counts a habit as open only while it is due, and never as a brand-new board', () => {
+    const core = goal('core', null);
+    const sub = goal('sub', core);
+    const done = goal('action', sub, { progress_pct: 100 });
+    const habit = goal('action', sub);
+    expect(withHabits([core, sub, done, habit], [[habit, DUE]]).state).toBe('active');
+    expect(withHabits([core, sub, done, habit], [[habit, CHECKED]])).toMatchObject({
+      state: 'all_done',
+      done_count: 1,
+    });
+    expect(withHabits([core, sub, done, habit], [[habit, OFF]])).toMatchObject({
+      state: 'all_done',
+      picks: [],
+    });
+    // Untouched goals plus one habit: the ordinary rule, not "first steps".
+    const first = goal('action', sub);
+    const fresh0 = withHabits([core, sub, first, habit], [[habit, DUE]]);
+    expect(fresh0.state).toBe('active');
+    expect(reasons(fresh0)).toEqual(['habit_due', 'not_started']);
+  });
+
+  it('builds the habit states of a board from its rules and checks', () => {
+    const core = goal('core', null);
+    const sub = goal('sub', core);
+    const daily = goal('action', sub);
+    const weekly = goal('action', sub);
+    const tuesdays = goal('action', sub);
+    const version = { weekdays: null, times_per_week: null };
+    // 2027-03-15 is a Monday.
+    const states = summarizeHabits(
+      [
+        { ...version, goal_node_id: daily.id, effective_from: '2027-03-01', kind: 'daily' },
+        {
+          ...version,
+          goal_node_id: weekly.id,
+          effective_from: '2027-03-01',
+          kind: 'weekly_count',
+          times_per_week: 2,
+        },
+        {
+          ...version,
+          goal_node_id: tuesdays.id,
+          effective_from: '2027-03-01',
+          kind: 'weekdays',
+          weekdays: [2],
+        },
+      ],
+      [{ goal_node_id: daily.id, check_date: TODAY }],
+      { year: 2027, period_end: null },
+      TODAY,
+    );
+    expect(states.get(daily.id)).toMatchObject({ scheduled: true, checked: true, due: false });
+    expect(states.get(weekly.id)).toMatchObject({ due: true, week_done: 0, week_target: 2 });
+    expect(states.get(tuesdays.id)).toMatchObject({ scheduled: false, due: false });
+    expect(states.has(core.id)).toBe(false);
+    const result = pickTodayGoals({
+      goals: [core, sub, daily, weekly, tuesdays],
+      activity: summarizeActivity([], TODAY, KST),
+      today: TODAY,
+      utcOffsetMinutes: KST,
+      habits: states,
+    });
+    expect(ids(result)).toEqual([daily.id, weekly.id]);
+  });
+
+  it('does not let an undo log move "last touched"', () => {
+    const core = goal('core', null);
+    const sub = goal('sub', core);
+    const target = goal('action', sub, { progress_pct: 30 });
+    const real = log(target, 0, 30, at('2027-03-01'));
+    const undo = { ...log(target, 50, 30, at('2027-03-14')), is_undo: true };
+    const activity = summarizeActivity([real, undo], TODAY, KST);
+    expect(activity.lastProgressAt.get(target.id)).toBe(real.logged_at);
+    // Today's undo logs still explain the start-of-day progress.
+    const todayUndo = { ...log(target, 50, 30, at(TODAY, '09:00:00')), is_undo: true };
+    expect(summarizeActivity([todayUndo], TODAY, KST).todayLogs).toEqual([todayUndo]);
+    expect(run([core, sub, target], [real, undo]).picks[0]).toMatchObject({
+      reason: 'stale',
+      days_untouched: 14,
+    });
   });
 });

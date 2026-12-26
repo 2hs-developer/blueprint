@@ -12,9 +12,10 @@
  *    the user works through it. Start-of-day progress is the `previous_pct`
  *    of the goal's earliest log of today (its current progress when it has no
  *    log today). "Last touched" is the latest log before today whose progress
- *    changed (`previous_pct != new_pct`; note-only logs do not count), and
- *    falls back to the goal's `created_at`. Today's work shows up only as
- *    `done_today` / `progressed_today` on a pick.
+ *    changed (`previous_pct != new_pct`; note-only logs do not count, and
+ *    neither do undo logs, `is_undo`: taking a change back is not working on
+ *    the goal), and falls back to the goal's `created_at`. Today's work shows
+ *    up only as `done_today` / `progressed_today` on a pick.
  *
  * 1. Candidates. Only `action` goals without children (a goal with children
  *    is derived and cannot be acted on directly). A goal that was already
@@ -22,13 +23,25 @@
  *    stays in the list, marked `done_today`. A goal that was complete and is
  *    reopened today becomes a candidate again, ranked by its current progress.
  *
+ * 1h. Habits. A goal with a repeat rule (an entry in `habits`, the state of
+ *    today from `habitDay`) is a habit: its progress comes from daily checks,
+ *    so dates, staleness and percentages do not rank it. It is a candidate
+ *    only on a day it is scheduled, while something is left to do today
+ *    (`due`) or after it was checked today (then `done_today`). On other days
+ *    — not a chosen weekday, outside its period, or this week's count already
+ *    reached — it is not in the list. Its reason is `habit_due` and it ranks
+ *    with the `due_soon` group as "due today" (key 0), so by board position
+ *    among goals due today. The caps of rule 4 apply to it like to any pick.
+ *
  * 2. Reason and order. Each candidate gets the first reason that applies; the
  *    list is ordered by reason, then by the key given, then by board position
  *    (area order, then position inside the area):
  *      a. `overdue`     — has a target date 1 to 14 days in the past
  *                         (`OVERDUE_MAX_DAYS`). Most recently missed first.
  *      b. `due_soon`    — target date is today or within 7 days
- *                         (`DUE_SOON_DAYS`). Nearest first.
+ *                         (`DUE_SOON_DAYS`). Nearest first. A habit that is
+ *                         due today (`habit_due`, rule 1h) ranks here as
+ *                         "today".
  *      c. `stale`       — started (progress > 0, or status `in_progress`) and
  *                         untouched for at least the stale threshold: 2 days
  *                         for a `day` goal, 7 for `week` or no period, 14 for
@@ -54,7 +67,8 @@
  *    (preferring an area with fewer than 2 picks).
  *
  * 6. Brand-new board. When every action goal is 0% and not started, none has
- *    a target date and none has ever had a progress change before today, the
+ *    a target date, none is a habit and none has ever had a progress change
+ *    before today, the
  *    list is 3 picks (`FIRST_STEP_PICKS`) from 3 different areas, the first
  *    action of each, with reason `first_step`.
  *
@@ -64,13 +78,23 @@
  *  - Archived board: `state: 'archived'`, no picks.
  *  - No action goals: `state: 'no_actions'`, no picks.
  *  - Every action goal complete: `state: 'all_done'`; the picks are only the
- *    goals completed today (none on later days).
+ *    goals completed today (none on later days). A habit counts as open only
+ *    while it is due today, so a board whose other goals are complete is
+ *    `all_done` once today's habits are checked, and `active` again on the
+ *    next day one is due.
  *  - Midnight and time zones: a log belongs to the local date of its instant
  *    shifted by `utcOffsetMinutes`. Day counts are differences of local
  *    calendar dates, never of 24 hour spans.
  */
-import type { GoalPeriod, ProgressLog } from '@blueprint/shared-types';
+import type {
+  Board,
+  GoalPeriod,
+  GoalRepeatRule,
+  HabitCheck,
+  ProgressLog,
+} from '@blueprint/shared-types';
 import { buildGoalTree, type GoalLike } from '../goal-graph/tree.js';
+import { habitDay, habitPeriod, type HabitDay, type HabitRule } from '../habits/rules.js';
 
 export const TODAY_PICK_LIMIT = 5;
 export const FIRST_STEP_PICKS = 3;
@@ -94,7 +118,7 @@ const MS_PER_MINUTE = 60 * 1000;
 
 /** Why a goal is in today's list, most urgent first. */
 export type TodayReason =
-  'overdue' | 'due_soon' | 'stale' | 'in_progress' | 'not_started' | 'first_step';
+  'overdue' | 'due_soon' | 'habit_due' | 'stale' | 'in_progress' | 'not_started' | 'first_step';
 
 export type TodayState = 'archived' | 'no_actions' | 'all_done' | 'first_steps' | 'active';
 
@@ -104,7 +128,22 @@ export type TodayGoalLike = GoalLike & {
 };
 
 /** The fields of a `progress_logs` row the rule needs. */
-export type TodayLog = Pick<ProgressLog, 'goal_node_id' | 'previous_pct' | 'new_pct' | 'logged_at'>;
+export type TodayLog = Pick<
+  ProgressLog,
+  'goal_node_id' | 'previous_pct' | 'new_pct' | 'logged_at'
+> & {
+  /** An undo is not a touch: it never moves "last touched". */
+  is_undo?: boolean | null;
+};
+
+/** How a habit stands today: the fields of `habitDay(...)` the rule needs. */
+export interface TodayHabit {
+  /** Today can be checked (inside the period, a chosen weekday). */
+  scheduled: boolean;
+  checked: boolean;
+  /** Something is still left to do today. */
+  due: boolean;
+}
 
 /** Progress history split around the start of the user's day. */
 export interface TodayActivity {
@@ -123,6 +162,11 @@ export interface TodayInput<T extends TodayGoalLike> {
   today: string;
   /** Local time minus UTC in minutes: 540 for Korea. */
   utcOffsetMinutes: number;
+  /**
+   * Today's state of every habit goal, by goal id (rule 1h). A goal without
+   * an entry is an ordinary goal.
+   */
+  habits?: ReadonlyMap<string, TodayHabit>;
   /** Default 5. */
   limit?: number;
   /** An archived board has no list. */
@@ -147,6 +191,8 @@ export interface TodayPick<T> {
   done_today: boolean;
   /** Progress changed today (it may have been changed back). */
   progressed_today: boolean;
+  /** A habit: completed by checking today, never by typing a percentage. */
+  habit: boolean;
 }
 
 export interface TodayPicks<T> {
@@ -199,7 +245,7 @@ export function summarizeActivity(
       todayLogs.push(log);
       continue;
     }
-    if (log.previous_pct === log.new_pct) continue;
+    if (log.previous_pct === log.new_pct || log.is_undo === true) continue;
     const current = lastProgressAt.get(log.goal_node_id);
     if (current === undefined || Date.parse(log.logged_at) > Date.parse(current)) {
       lastProgressAt.set(log.goal_node_id, log.logged_at);
@@ -224,11 +270,13 @@ interface Candidate<T> {
   start_pct: number;
   done_today: boolean;
   progressed_today: boolean;
+  habit: boolean;
 }
 
 const TIER: Record<Exclude<TodayReason, 'first_step'>, number> = {
   overdue: 0,
   due_soon: 1,
+  habit_due: 1,
   stale: 2,
   in_progress: 3,
   not_started: 4,
@@ -311,11 +359,39 @@ export function pickTodayGoals<T extends TodayGoalLike>(input: TodayInput<T>): T
   let boardIndex = 0;
   let actionCount = 0;
   let openCount = 0;
+  let habitCount = 0;
   const walk = (goal: T, area: T | null): void => {
     const children = tree.childrenOf(goal.id);
     if (goal.level === 'action' && children.length === 0) {
       actionCount += 1;
       const siblings = area ? tree.childrenOf(area.id) : [];
+      const habit = input.habits?.get(goal.id);
+      if (habit) {
+        // Rule 1h: ranked by today's check alone.
+        habitCount += 1;
+        if (habit.due) openCount += 1;
+        if (habit.scheduled && (habit.due || habit.checked)) {
+          all.push({
+            goal,
+            area,
+            areaKey: area?.id ?? '',
+            reason: 'habit_due',
+            tier: TIER.habit_due,
+            key: 0,
+            boardIndex,
+            indexInArea: Math.max(0, siblings.indexOf(goal)),
+            started: true,
+            days_left: null,
+            days_untouched: null,
+            start_pct: firstToday.get(goal.id)?.previous_pct ?? goal.progress_pct,
+            done_today: habit.checked,
+            progressed_today: habit.checked,
+            habit: true,
+          });
+        }
+        boardIndex += 1;
+        return;
+      }
       const doneNow = goal.status === 'done' || goal.progress_pct >= 100;
       if (!doneNow) openCount += 1;
       const first = firstToday.get(goal.id);
@@ -365,6 +441,7 @@ export function pickTodayGoals<T extends TodayGoalLike>(input: TodayInput<T>): T
           start_pct,
           done_today: doneNow && dayStartPct < 100,
           progressed_today: changedToday.has(goal.id),
+          habit: false,
         });
       }
       boardIndex += 1;
@@ -377,6 +454,7 @@ export function pickTodayGoals<T extends TodayGoalLike>(input: TodayInput<T>): T
   if (actionCount === 0) return { state: 'no_actions', picks: [], done_count: 0 };
 
   const brandNew =
+    habitCount === 0 &&
     all.length === actionCount &&
     all.every(
       (item) =>
@@ -405,7 +483,40 @@ export function pickTodayGoals<T extends TodayGoalLike>(input: TodayInput<T>): T
     start_pct: item.start_pct,
     done_today: item.done_today,
     progressed_today: item.progressed_today,
+    habit: item.habit,
   }));
   const state: TodayState = openCount === 0 ? 'all_done' : brandNew ? 'first_steps' : 'active';
   return { state, picks, done_count: picks.filter((pick) => pick.done_today).length };
+}
+
+/**
+ * Today's state of every habit goal of a board, for `TodayInput.habits`.
+ * `rules` are all rule versions of the board and `checks` at least the checks
+ * of the Monday-Sunday week that holds `today` (an N-per-week rule needs the
+ * whole week).
+ */
+export function summarizeHabits(
+  rules: readonly (HabitRule & Pick<GoalRepeatRule, 'goal_node_id'>)[],
+  checks: readonly Pick<HabitCheck, 'goal_node_id' | 'check_date'>[],
+  board: Pick<Board, 'year' | 'period_end'>,
+  today: string,
+): Map<string, HabitDay> {
+  const rulesByGoal = new Map<string, HabitRule[]>();
+  for (const rule of rules) {
+    rulesByGoal.set(rule.goal_node_id, [...(rulesByGoal.get(rule.goal_node_id) ?? []), rule]);
+  }
+  const checksByGoal = new Map<string, string[]>();
+  for (const check of checks) {
+    checksByGoal.set(check.goal_node_id, [
+      ...(checksByGoal.get(check.goal_node_id) ?? []),
+      check.check_date,
+    ]);
+  }
+  const days = new Map<string, HabitDay>();
+  for (const [goalId, goalRules] of rulesByGoal) {
+    const period = habitPeriod(goalRules, board);
+    if (period)
+      days.set(goalId, habitDay(goalRules, period, checksByGoal.get(goalId) ?? [], today));
+  }
+  return days;
 }

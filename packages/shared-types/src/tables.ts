@@ -176,6 +176,12 @@ export const ProgressLogSchema = z.object({
   habit_date: DateOnlySchema.nullable().default(null),
   /** Set with `habit_date`: true for a check, false for an uncheck. */
   habit_checked: z.boolean().nullable().default(null),
+  /**
+   * True when the change takes an earlier one back (the home's "되돌리기").
+   * Undo rows are history, but not activity: they do not count as the goal
+   * being touched and are not listed as a recent change.
+   */
+  is_undo: z.boolean().nullable().default(false),
   logged_at: TimestampSchema,
 });
 export type ProgressLog = z.infer<typeof ProgressLogSchema>;

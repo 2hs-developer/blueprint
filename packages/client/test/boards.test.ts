@@ -299,6 +299,7 @@ describe('board model', () => {
         source: 'mcp',
         habit_date: null,
         habit_checked: null,
+        is_undo: false,
         logged_at: NOW,
       }),
     ).toBe('30% → 60% · AI');
@@ -311,6 +312,7 @@ describe('board model', () => {
       new_pct: 3,
       source: 'web',
       habit_date: '2027-01-04',
+      is_undo: false,
       logged_at: NOW,
     } as const;
     expect(describeLog({ ...habitLog, habit_checked: true })).toBe('1월 4일 체크 · 웹');

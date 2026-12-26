@@ -101,13 +101,17 @@ describe('goal graph schemas are view independent', () => {
       source: 'mcp',
       habit_date: null,
       habit_checked: null,
+      is_undo: false,
       logged_at: now,
     };
     expect(ProgressLogSchema.parse(log)).toEqual(log);
-    // Rows read before the habits migration have no habit columns.
+    expect(ProgressLogSchema.parse({ ...log, is_undo: true }).is_undo).toBe(true);
+    expect(ProgressLogSchema.parse({ ...log, is_undo: null }).is_undo).toBeNull();
+    // Rows read before the habits and integration migrations lack their columns.
     const legacy: Record<string, unknown> = { ...log };
     delete legacy.habit_date;
     delete legacy.habit_checked;
+    delete legacy.is_undo;
     expect(ProgressLogSchema.parse(legacy)).toEqual(log);
     expect(ProgressLogSchema.safeParse({ ...log, goal_node_id: null }).success).toBe(false);
   });

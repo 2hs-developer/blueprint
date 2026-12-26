@@ -40,6 +40,7 @@ export function buildProgressLog(change: ProgressChange): ProgressLogDraft | nul
     source: change.source,
     habit_date: null,
     habit_checked: null,
+    is_undo: false,
     logged_at: change.logged_at,
   };
 }

@@ -38,6 +38,7 @@ describe('progress logs', () => {
       source: 'mcp',
       habit_date: null,
       habit_checked: null,
+      is_undo: false,
       logged_at: at(3),
     });
   });

@@ -175,7 +175,12 @@ export function createBoardsApi(client: SupabaseClient, source: ClientSource) {
     },
 
     /** Direct progress input, for a goal without sub goals (PRD 4.4). */
-    async saveProgress(cellId: string, change: ProgressChangeInput): Promise<Cell> {
+    async saveProgress(
+      cellId: string,
+      change: ProgressChangeInput,
+      /** `undo`: the change takes an earlier one back; it is logged as an undo. */
+      options: { undo?: boolean } = {},
+    ): Promise<Cell> {
       return CellSchema.parse(
         await rpc('update_progress', {
           p_cell_id: cellId,
@@ -183,6 +188,7 @@ export function createBoardsApi(client: SupabaseClient, source: ClientSource) {
           p_status: change.status ?? null,
           p_note: change.note?.trim() || null,
           p_source: source,
+          ...(options.undo ? { p_is_undo: true } : {}),
         }),
       );
     },

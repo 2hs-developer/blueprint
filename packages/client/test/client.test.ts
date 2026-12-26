@@ -195,6 +195,11 @@ describe('errors and formatting', () => {
         'too_many_reminders',
       ],
       [{ message: 'too_many_views: at most 20 views per board' }, 'limit_reached'],
+      [
+        { message: 'too_many_progress_updates: too many progress changes in one hour' },
+        'too_many_updates',
+      ],
+      [{ message: 'habit_span_too_long: a habit can run for 5 years at most' }, 'invalid_input'],
       [{ message: 'too_many_relations: at most 200 links' }, 'limit_reached'],
       [{ message: 'config_too_large: a view config may be at most 16 kB' }, 'limit_reached'],
       [{ message: 'JWT expired', status: 401 }, 'session_expired'],

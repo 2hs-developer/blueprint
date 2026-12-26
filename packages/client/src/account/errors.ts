@@ -11,6 +11,7 @@ export type AppErrorCode =
   | 'too_many_tokens'
   | 'too_many_boards'
   | 'too_many_reminders'
+  | 'too_many_updates'
   | 'limit_reached'
   | 'not_found'
   | 'invalid_input'
@@ -29,6 +30,7 @@ export const ERROR_MESSAGES: Record<AppErrorCode, string> = {
   too_many_tokens: '토큰은 10개까지 만들 수 있어요. 안 쓰는 토큰을 지우고 다시 시도해 주세요.',
   too_many_boards: '보드는 50개까지 만들 수 있어요. 안 쓰는 보드를 지우고 다시 시도해 주세요.',
   too_many_reminders: '리마인드가 너무 많이 쌓였어요. 지난 리마인드를 정리하고 다시 시도해 주세요.',
+  too_many_updates: '진행률을 너무 자주 바꿨어요. 한 시간쯤 뒤에 다시 시도해 주세요.',
   limit_reached: '더 만들 수 없어요. 안 쓰는 것을 지우고 다시 시도해 주세요.',
   not_found: '찾을 수 없어요. 이미 지워졌을 수 있어요.',
   invalid_input: '입력한 내용을 다시 확인해 주세요.',
@@ -85,11 +87,12 @@ export function toAppError(error: unknown): AppError {
   if (/too_many_tokens/.test(text)) return new AppError('too_many_tokens');
   if (/too_many_boards/.test(text)) return new AppError('too_many_boards');
   if (/too_many_reminders/.test(text)) return new AppError('too_many_reminders');
+  if (/too_many_progress_updates/.test(text)) return new AppError('too_many_updates');
   if (/too_many_(views|relations)|config_too_large/.test(text))
     return new AppError('limit_reached');
   if (/(board|cell|parent|goal)_not_found/.test(text)) return new AppError('not_found');
   if (
-    /invalid_(fields|position|parent|level|period|progress|status|repeat|date)|not_a_habit|habit_progress_locked|title_(required|too_long)|core_goal_required|derived_progress_locked|progress_required/.test(
+    /invalid_(fields|position|parent|level|period|progress|status|repeat|date)|not_a_habit|habit_progress_locked|habit_span_too_long|title_(required|too_long)|core_goal_required|derived_progress_locked|progress_required/.test(
       text,
     )
   ) {
