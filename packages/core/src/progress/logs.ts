@@ -38,6 +38,9 @@ export function buildProgressLog(change: ProgressChange): ProgressLogDraft | nul
     previous_pct,
     new_pct,
     source: change.source,
+    habit_date: null,
+    habit_checked: null,
+    is_undo: false,
     logged_at: change.logged_at,
   };
 }

@@ -297,9 +297,26 @@ describe('board model', () => {
         previous_pct: 30,
         new_pct: 60,
         source: 'mcp',
+        habit_date: null,
+        habit_checked: null,
+        is_undo: false,
         logged_at: NOW,
       }),
     ).toBe('30% → 60% · AI');
+    const habitLog = {
+      id: uuid(1),
+      cell_id: null,
+      goal_node_id: uuid(2),
+      delta_note: null,
+      previous_pct: 3,
+      new_pct: 3,
+      source: 'web',
+      habit_date: '2027-01-04',
+      is_undo: false,
+      logged_at: NOW,
+    } as const;
+    expect(describeLog({ ...habitLog, habit_checked: true })).toBe('1월 4일 체크 · 웹');
+    expect(describeLog({ ...habitLog, habit_checked: false })).toBe('1월 4일 체크 해제 · 웹');
   });
 });
 

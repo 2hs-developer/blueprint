@@ -9,8 +9,19 @@ try {
   // No root .env (CI, Vercel): rely on real environment variables.
 }
 
+// Safe for every page: no script or style policy, so Next.js and the inline
+// theme script in app/layout.tsx keep working.
+const SECURITY_HEADERS = [
+  // No other site may show this app inside a frame (clickjacking).
+  { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+  { key: 'X-Frame-Options', value: 'DENY' },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+];
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  headers: async () => [{ source: '/:path*', headers: SECURITY_HEADERS }],
   // Only public values go to the browser. Never add the service role key here.
   env: {
     NEXT_PUBLIC_SUPABASE_URL:

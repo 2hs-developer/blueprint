@@ -23,6 +23,8 @@ export const ALL_TABLES = [
   'print_exports',
   'share_tokens',
   'ai_draft_requests',
+  'goal_repeat_rules',
+  'habit_checks',
 ] as const;
 
 const read = (...parts: string[]) => readFileSync(join(supabaseDir, ...parts), 'utf8');

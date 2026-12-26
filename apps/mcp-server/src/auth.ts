@@ -20,6 +20,9 @@ export function bearerToken(request: Request): string | null {
   return match ? (match[1] as string) : null;
 }
 
+/** `bp_` + 64 lowercase hex characters, as app.issue_mcp_token() makes them. */
+const TOKEN_FORMAT = /^bp_[0-9a-f]{64}$/;
+
 /** Turns a request into the user it acts for, or null when it has no valid token. */
 export type Authenticator = (request: Request) => Promise<AuthContext | null>;
 
@@ -30,7 +33,8 @@ export type Authenticator = (request: Request) => Promise<AuthContext | null>;
 export function createBearerAuthenticator(rpc: Rpc): Authenticator {
   return async (request) => {
     const token = bearerToken(request);
-    if (!token) return null;
+    // Anything else cannot be a token of ours: answer without touching the database.
+    if (!token || !TOKEN_FORMAT.test(token)) return null;
     const result = (await rpc('mcp_authenticate', { p_token_hash: await hashToken(token) })) as {
       token_id: string;
       user_id: string;

@@ -2,12 +2,7 @@ import { usePathname, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { useAccount } from './account';
 
-/** Only in-app paths may be used as a "return to" target after login. */
-export function safeNextPath(value: string | undefined, fallback = '/'): string {
-  if (!value || !value.startsWith('/') || value.startsWith('//')) return fallback;
-  if (value.startsWith('/login') || value.startsWith('/signup')) return fallback;
-  return value;
-}
+export { safeNextPath } from './next-path';
 
 /**
  * For screens that need a signed-in user. Sends guests to the login screen

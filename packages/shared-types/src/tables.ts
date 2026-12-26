@@ -16,6 +16,7 @@ import {
   ProgressSourceSchema,
   ReminderCadenceSchema,
   ReminderStatusSchema,
+  RepeatKindSchema,
   ReviewCadenceSchema,
   ThemeModeSchema,
   UpdatedBySchema,
@@ -168,9 +169,68 @@ export const ProgressLogSchema = z.object({
   previous_pct: ProgressPctSchema,
   new_pct: ProgressPctSchema,
   source: ProgressSourceSchema,
+  /**
+   * Set only for a habit check or uncheck: the local date it is about.
+   * Defaults to null so rows read before the habits migration still parse.
+   */
+  habit_date: DateOnlySchema.nullable().default(null),
+  /** Set with `habit_date`: true for a check, false for an uncheck. */
+  habit_checked: z.boolean().nullable().default(null),
+  /**
+   * True when the change takes an earlier one back (the home's "되돌리기").
+   * Undo rows are history, but not activity: they do not count as the goal
+   * being touched and are not listed as a recent change.
+   */
+  is_undo: z.boolean().nullable().default(false),
   logged_at: TimestampSchema,
 });
 export type ProgressLog = z.infer<typeof ProgressLogSchema>;
+
+// ---------------------------------------------------------------------------
+// Habits (issue #10, REQ-17) — part of the Goal Graph, view independent
+// ---------------------------------------------------------------------------
+
+/** ISO weekday: 1 = Monday ... 7 = Sunday. Weeks run Monday to Sunday. */
+export const IsoWeekdaySchema = z.number().int().min(1).max(7);
+export type IsoWeekday = z.infer<typeof IsoWeekdaySchema>;
+
+export const TimesPerWeekSchema = z.number().int().min(1).max(7);
+
+/**
+ * `goal_repeat_rules` — one version of a goal's repeat rule. A version applies
+ * from `effective_from` (a local date) until the next version starts, so a
+ * changed rule never rewrites the weeks before the change. A goal with at
+ * least one row is a habit; its progress comes from `habit_checks`.
+ */
+export const GoalRepeatRuleSchema = z.object({
+  id: IdSchema,
+  user_id: IdSchema,
+  board_id: IdSchema,
+  goal_node_id: IdSchema,
+  effective_from: DateOnlySchema,
+  kind: RepeatKindSchema,
+  /** Sorted, unique; set only for `weekdays`. */
+  weekdays: z.array(IsoWeekdaySchema).min(1).max(7).nullable(),
+  /** Set only for `weekly_count`. */
+  times_per_week: TimesPerWeekSchema.nullable(),
+  created_at: TimestampSchema,
+});
+export type GoalRepeatRule = z.infer<typeof GoalRepeatRuleSchema>;
+
+/**
+ * `habit_checks` — "done on this local date", at most one row per goal and
+ * date. Unchecking deletes the row; `progress_logs` keeps the history.
+ */
+export const HabitCheckSchema = z.object({
+  id: IdSchema,
+  user_id: IdSchema,
+  board_id: IdSchema,
+  goal_node_id: IdSchema,
+  check_date: DateOnlySchema,
+  source: ProgressSourceSchema,
+  created_at: TimestampSchema,
+});
+export type HabitCheck = z.infer<typeof HabitCheckSchema>;
 
 /** `reminders` — contextual reminders. */
 export const ReminderSchema = z.object({

@@ -8,6 +8,11 @@ import {
   MANDALART_TOTAL_CELLS,
   MCP_TOOL_NAMES,
   ProgressLogSchema,
+  RepeatRuleInputSchema,
+  SetGoalRepeatInputSchema,
+  SetHabitCheckInputSchema,
+  GoalRepeatRuleSchema,
+  HabitCheckSchema,
   UpdateProgressInputSchema,
   UpsertCellInputSchema,
   ViewTypeSchema,
@@ -94,10 +99,96 @@ describe('goal graph schemas are view independent', () => {
       previous_pct: 0,
       new_pct: 40,
       source: 'mcp',
+      habit_date: null,
+      habit_checked: null,
+      is_undo: false,
       logged_at: now,
     };
     expect(ProgressLogSchema.parse(log)).toEqual(log);
+    expect(ProgressLogSchema.parse({ ...log, is_undo: true }).is_undo).toBe(true);
+    expect(ProgressLogSchema.parse({ ...log, is_undo: null }).is_undo).toBeNull();
+    // Rows read before the habits and integration migrations lack their columns.
+    const legacy: Record<string, unknown> = { ...log };
+    delete legacy.habit_date;
+    delete legacy.habit_checked;
+    delete legacy.is_undo;
+    expect(ProgressLogSchema.parse(legacy)).toEqual(log);
     expect(ProgressLogSchema.safeParse({ ...log, goal_node_id: null }).success).toBe(false);
+  });
+});
+
+describe('habits', () => {
+  it('accepts the three kinds of repeat rule and nothing else', () => {
+    const good = [
+      { kind: 'daily' },
+      { kind: 'weekdays', weekdays: [1, 3, 5] },
+      { kind: 'weekdays', weekdays: [1, 2, 3, 4, 5, 6, 7] },
+      { kind: 'weekly_count', times_per_week: 1 },
+      { kind: 'weekly_count', times_per_week: 7 },
+    ];
+    for (const rule of good) expect(RepeatRuleInputSchema.parse(rule)).toEqual(rule);
+    const bad = [
+      { kind: 'monthly' },
+      { kind: 'weekdays' },
+      { kind: 'weekdays', weekdays: [] },
+      { kind: 'weekdays', weekdays: [0] },
+      { kind: 'weekdays', weekdays: [8] },
+      { kind: 'weekdays', weekdays: [1, 1] },
+      { kind: 'weekly_count' },
+      { kind: 'weekly_count', times_per_week: 0 },
+      { kind: 'weekly_count', times_per_week: 8 },
+      { kind: 'weekly_count', times_per_week: 2.5 },
+    ];
+    for (const rule of bad) {
+      expect(RepeatRuleInputSchema.safeParse(rule).success, JSON.stringify(rule)).toBe(false);
+    }
+  });
+
+  it('takes local calendar dates, not timestamps', () => {
+    const check = { goal_id: id(1), date: '2027-01-04', checked: true };
+    expect(SetHabitCheckInputSchema.parse(check)).toEqual(check);
+    expect(SetHabitCheckInputSchema.safeParse({ ...check, date: now }).success).toBe(false);
+    expect(SetHabitCheckInputSchema.safeParse({ ...check, date: '2027-02-30' }).success).toBe(
+      false,
+    );
+    const set = { goal_id: id(1), rule: { kind: 'daily' }, effective_from: '2027-01-04' };
+    expect(SetGoalRepeatInputSchema.parse(set)).toEqual(set);
+    expect(SetGoalRepeatInputSchema.parse({ goal_id: id(1), rule: null })).toEqual({
+      goal_id: id(1),
+      rule: null,
+    });
+    expect(
+      SetGoalRepeatInputSchema.safeParse({ goal_id: id(1), rule: { kind: 'daily' } }).success,
+    ).toBe(false);
+  });
+
+  it('keeps rules and checks on the goal, with no view coordinate', () => {
+    const rule = {
+      id: id(30),
+      user_id: id(2),
+      board_id: id(3),
+      goal_node_id: id(1),
+      effective_from: '2027-01-04',
+      kind: 'weekly_count',
+      weekdays: null,
+      times_per_week: 3,
+      created_at: now,
+    };
+    expect(GoalRepeatRuleSchema.parse(rule)).toEqual(rule);
+    const check = {
+      id: id(31),
+      user_id: id(2),
+      board_id: id(3),
+      goal_node_id: id(1),
+      check_date: '2027-01-04',
+      source: 'widget',
+      created_at: now,
+    };
+    expect(HabitCheckSchema.parse(check)).toEqual(check);
+    for (const schema of [GoalRepeatRuleSchema, HabitCheckSchema]) {
+      expect(Object.keys(schema.shape)).toContain('goal_node_id');
+      expect(Object.keys(schema.shape)).not.toContain('cell_id');
+    }
   });
 });
 

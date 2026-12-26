@@ -7,6 +7,11 @@
 | `seed.sql` | **로컬 전용** 예시 데이터: 73칸을 모두 채운 보드 1개 + 일부만 채운 보드 1개 |
 | `migrations/20261224000000_goal_period.sql` | 목표의 기간(`period`)을 저장하는 함수 `set_goal_period` (이슈 #4) |
 | `migrations/20261224000100_ai_draft_quota.sql` | AI 초안 요청 기록 표 `ai_draft_requests`와 하루 횟수 제한 함수 `ai_claim_draft` (이슈 #8) |
+| `migrations/20261226000300_limits_and_hardening.sql` | 계정당 저장 한도(보드 50개 · 대기 리마인드 100개 · 보드당 View 20개 · 목표 연결 200개), AI 초안 전체 하루 한도, `mcp_issue_token` 제거 |
+| `migrations/20261226000000_account_deletion.sql` | 회원탈퇴용 함수 `account_delete_data` · `account_export_paths` — 서버(service role)만 호출 (이슈 #12) |
+| `functions/delete-account/` | 회원탈퇴 Edge Function. 로직은 `functions/_shared/account.ts`에 있고 `tests/account-deletion.test.ts`가 검증한다 |
+| `migrations/20261226000100_habits.sql` | 습관·루틴(이슈 #10): 반복 규칙 표 `goal_repeat_rules`, 날짜별 체크 표 `habit_checks`, 함수 `set_goal_repeat` · `set_habit_check`. 습관 목표의 진행률은 체크로 계산해 저장하고 `update_progress`로는 바꿀 수 없다 |
+| `migrations/20261226000400_integration.sql` | 통합 보완: 되돌리기 표시(`progress_logs.is_undo`), 진행률 변경 한도(계정당 1시간 600건), 습관 보호 규칙(아직 오지 않은 날 체크 불가 · 기간 최대 5년 · 보드 기간을 바꾸면 다시 계산), 보드 복사 시 반복 규칙 복사, 회원탈퇴에 습관 표 포함, 홈 화면용 읽기 함수 `goal_last_progress_logs` |
 | `functions/generate-board-draft/` | AI 보드 초안 Edge Function. 로직은 `functions/_shared/`(프롬프트 · 응답 검증 · 제공자 어댑터 · 요청 처리)에 있고 `tests/draft.test.ts`가 검증한다 |
 | `tests/` | 내장 PostgreSQL(PGlite)로 마이그레이션·시드·RLS·쓰기 함수를 검증하는 테스트 |
 
@@ -44,9 +49,19 @@ supabase db reset
 | --- | --- |
 | `create_board(p_title, p_year, p_core_goal, p_sub_goals)` | 보드 + 기본 만다라트 View + 핵심 목표, 선택으로 세부 목표(최대 8)와 실행 계획(각 최대 8) |
 | `upsert_cell(p_board_id, p_fields, p_cell_id \| p_level, p_parent_id, p_position_index)` | 칸 하나를 만들거나 고친다(`title` · `memo` · `target_date` · `color`) |
-| `update_progress(p_cell_id, p_progress_pct, p_status, p_note, p_source)` | 하위 목표가 없는 목표의 진행률·상태 직접 입력 |
+| `update_progress(p_cell_id, p_progress_pct, p_status, p_note, p_source, p_is_undo)` | 하위 목표가 없는 목표의 진행률·상태 직접 입력. `p_is_undo`(기본 `false`)를 `true`로 주면 기록에 "되돌리기"로 표시된다. 습관 목표는 거부한다(`habit_progress_locked`) |
 | `delete_cell(p_cell_id)` | 칸을 비운다(그 아래 목표도 함께 삭제). 핵심 목표는 지울 수 없다 |
-| `duplicate_board(p_board_id, p_title, p_year, p_reset_progress)` | 목표·관계·View·칸을 새 보드로 복사. 진행 기록은 복사하지 않는다 |
+| `duplicate_board(p_board_id, p_title, p_year, p_reset_progress)` | 목표·관계·View·칸을 새 보드로 복사. 진행 기록은 복사하지 않는다. 습관은 복사한 날 적용 중인 반복 규칙 하나만 복사하고(시작일은 복사한 날과 새 계획의 첫날 중 늦은 쪽, 서버 UTC 날짜 기준), 체크는 복사하지 않으므로 0%에서 시작한다 |
+| `set_goal_repeat(p_goal_id, p_rule, p_effective_from, p_source)` | 목표를 습관으로 만들거나(반복 규칙) 해제한다. 규칙 시작일부터 계획 끝까지가 5년을 넘으면 거부한다(`habit_span_too_long`) |
+| `set_habit_check(p_goal_id, p_date, p_checked, p_source)` | 습관의 하루를 체크하거나 해제한다. 지구 어디에서도 아직 시작하지 않은 날(UTC+14 기준 오늘보다 뒤)은 체크할 수 없다(`invalid_date`) |
+| `goal_last_progress_logs(p_board_id, p_before)` | 읽기 전용. 목표마다 `p_before` 이전의 마지막 변화 기록 한 줄(되돌리기 · 메모만 남긴 기록 · 체크 해제는 제외). 호출한 사람의 권한(RLS)으로 실행된다 |
+
+**한도와 보호 규칙** (`20261226000400`)
+
+- 진행 기록은 계정당 **1시간에 600건**까지 쌓인다. 넘으면 `update_progress`와 습관 체크가 `too_many_progress_updates`로 거부된다(앱 · MCP 공통). 화면과 MCP 서버는 이 코드를 한국어 안내로 바꿔 보여 준다.
+- 보드의 연도나 기간(`year` · `period_start` · `period_end`)을 바꾸면 그 보드의 습관 진행률을 다시 계산한다. 바꾼 결과 습관 기간이 5년을 넘게 되면 보드 수정 자체가 `habit_span_too_long`으로 거부된다.
+- MCP 도구 7개의 이름과 입력은 그대로다. `mcp_update_progress`는 되돌리기 표시를 쓰지 않는다.
+- `seed.sql`은 2027년 1월 날짜의 예시 체크를 넣기 위해 "아직 오지 않은 날" 검사를 잠깐 끈다. 로컬 전용이다.
 
 구현은 비공개 스키마 `app`에 있고(`app.create_board(p_user_id, ...)` 등), `public`의 함수는 로그인한 사용자(`auth.uid()`)로 그것을 부른다. MCP 서버(#3)는 토큰 주인의 `user_id`로 `app.*`를 쓴다.
 
@@ -60,6 +75,8 @@ supabase db reset
 | `goal_nodes` | 본인 | 함수로만 | 함수로만 | 함수로만 | 접근 불가 |
 | `cells` | 본인 보드 | 함수로만 | 함수로만 | 함수로만 | 접근 불가 |
 | `progress_logs` | 본인 목표 | 함수로만 | 불가 | 불가(목표 삭제 시 함께 삭제) | 접근 불가 |
+| `goal_repeat_rules` | 본인 | 함수로만 | 함수로만 | 함수로만 | 접근 불가 |
+| `habit_checks` | 본인 | 함수로만 | 불가 | 함수로만 | 접근 불가 |
 | `goal_relations` | 본인 | 본인 | 본인(관계 종류) | 본인 | 접근 불가 |
 | `board_views` | 본인 | 본인 | 본인(제목·기본 여부·설정) | 본인 | 접근 불가 |
 | `profiles` | 본인 | 본인 | 본인 | 불가(계정 삭제 시 함께 삭제) | 접근 불가 |
@@ -92,7 +109,40 @@ pnpm exec supabase secrets set --env-file ../.env.functions
 pnpm exec supabase functions deploy generate-board-draft
 ```
 
-- `.env.functions`는 `LLM_PROVIDER` · `LLM_API_KEY`(· 선택 `LLM_MODEL` · `AI_DRAFT_DAILY_LIMIT`)만 담은 파일이다. 커밋되지 않는다(`.env*` 무시).
+- `.env.functions`는 `LLM_PROVIDER` · `LLM_API_KEY`(· 선택 `LLM_MODEL` · `AI_DRAFT_DAILY_LIMIT` · `AI_DRAFT_GLOBAL_DAILY_LIMIT`)만 담은 파일이다. 커밋되지 않는다(`.env*` 무시).
 - 다른 제공자로 바꾸려면 `functions/_shared/<이름>.ts` 어댑터를 추가하고 `providers.ts`에 한 줄을 더한 뒤 `LLM_PROVIDER`를 바꾼다.
 - 함수가 배포되지 않은 동안에도 앱은 동작한다: 새 계획은 빈 보드로 시작한다.
 - 공용 타입은 `functions/generate-board-draft/deno.json`이 `packages/shared-types/dist`에서 가져온다. 그래서 배포 전에 `shared-types`를 빌드해야 하고, 이 설정 파일은 함수 폴더 안에 있어야 한다.
+
+## 회원탈퇴 · 삭제 범위 (이슈 #12, REQ-33)
+
+앱은 `delete-account` 함수를 로그인 토큰과 함께 `POST { "confirm": "delete-my-account" }`로 부른다(`packages/client`의 `deleteAccount(true)`). 지울 대상은 **토큰에서 읽은 사용자**뿐이고, 요청 본문에 적힌 사용자 id는 쓰지 않는다. 되돌릴 수 없다.
+
+순서: ① 내보내기 파일 삭제 → ② DB 함수 `account_delete_data`가 아래 표의 행을 **한 트랜잭션**으로 삭제(중간에 실패하면 전부 되돌림) → ③ Auth 사용자 삭제.
+
+| 표 / 대상 | 지워지는 것 | 방법 |
+| --- | --- | --- |
+| Storage `print-exports` 버킷 | 본인 내보내기 파일(`print_exports.storage_path`) | ① 함수가 Storage API로 삭제. 버킷 이름은 `PRINT_EXPORTS_BUCKET`으로 바꿀 수 있다 |
+| `progress_logs` | 본인 목표의 진행 기록 전부 | ② 본인 `goal_nodes`에 속한 행 삭제 |
+| `habit_checks` | 본인 습관의 날짜별 체크 전부 | ② `user_id` |
+| `goal_repeat_rules` | 본인 습관의 반복 규칙 전부 | ② `user_id` |
+| `reminders` | 본인 리마인드 전부 | ② `user_id` |
+| `share_tokens` | 본인 공유 링크 전부(공유 주소가 즉시 끊김) | ② `user_id` |
+| `print_exports` | 본인 내보내기 기록 전부 | ② `user_id` |
+| `cells` | 본인 보드의 만다라트 칸 전부 | ② 본인 `boards`에 속한 행 삭제 |
+| `goal_relations` | 본인 목표 사이의 관계 전부 | ② `user_id` |
+| `board_views` | 본인 보드의 View 설정 전부 | ② `user_id` |
+| `goal_nodes` | 본인 목표 전부(제목 · 메모 · 진행률 · 기간) | ② `user_id` |
+| `boards` | 본인 보드 전부(보관한 보드 포함) | ② `user_id` |
+| `mcp_tokens` | 본인 AI 연결 토큰 전부(연결한 AI가 즉시 끊김) | ② `user_id` |
+| `entitlements` | 본인 이용 권한 기록 전부 | ② `user_id` |
+| `ai_draft_requests` | 본인 AI 초안 요청 기록 전부 | ② `user_id` |
+| `profiles` | 본인 프로필(온보딩 답 · 테마) | ② `user_id` |
+| `auth.users` | 로그인 계정(이메일 · 비밀번호 해시 · 이름 · 동의 시각)과 로그인 세션 | ③ 함수가 Auth 관리 API로 삭제 |
+
+- **다시 시도해도 안전하다.** 단계마다 이미 지워진 것은 건너뛴다. ②까지 끝나고 ③이 실패하면 데이터는 이미 없고 로그인은 남아 있으므로, 같은 요청을 다시 보내면 ③만 마저 한다. ①이 실패하면 아무것도 지우지 않는다.
+- **이중 안전장치.** 모든 표는 `auth.users`에 `on delete cascade`로 묶여 있어, ②와 ③ 사이에 다른 기기에서 생긴 행도 ③에서 함께 지워진다.
+- **권한.** `account_delete_data` · `account_export_paths`는 `service_role`만 실행할 수 있다. 로그인한 사용자나 방문자가 직접 부르면 거부된다. service role key는 함수 안에서만 쓴다.
+- **새 표를 추가할 때.** `tests/helpers.ts`의 `ALL_TABLES`에 넣으면 `tests/account-deletion.test.ts`가 실패한다. `account_delete_data`에 삭제를 추가하고(새 마이그레이션), 테스트의 예시 데이터에도 행을 넣는다.
+- **하지 않는 것.** 구독 해지(결제 연동 이후), 삭제 전 내보내기(#6), Supabase가 보관하는 백업 · 로그에서의 삭제.
+- **배포(아직 하지 않음).** `shared-types` 빌드 → `pnpm exec supabase db push --linked` → `pnpm exec supabase functions deploy delete-account`. 새 비밀값은 필요 없다. `db push`는 `20261226000000`부터 `20261226000400`까지를 함께 올려야 한다: 습관 표를 지우는 삭제 함수는 `000400`에 있다.

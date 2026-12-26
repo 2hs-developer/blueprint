@@ -5,9 +5,11 @@ import {
   DateOnlySchema,
   HexColorSchema,
   IdSchema,
+  IsoWeekdaySchema,
   MemoSchema,
   PositionIndexSchema,
   ProgressPctSchema,
+  TimesPerWeekSchema,
   TimestampSchema,
   TitleSchema,
 } from './tables.js';
@@ -161,3 +163,58 @@ export const GenerateBoardDraftResultSchema = z.union([
   z.object({ draft: z.null(), reason: DraftFallbackReasonSchema }),
 ]);
 export type GenerateBoardDraftResult = z.infer<typeof GenerateBoardDraftResultSchema>;
+
+// ---------------------------------------------------------------------------
+// Account deletion (issue #12, REQ-33)
+// ---------------------------------------------------------------------------
+
+/** The value the client must send so an account is never deleted by accident. */
+export const DELETE_ACCOUNT_CONFIRMATION = 'delete-my-account';
+
+export const DeleteAccountInputSchema = z.object({
+  confirm: z.literal(DELETE_ACCOUNT_CONFIRMATION),
+});
+export type DeleteAccountInput = z.infer<typeof DeleteAccountInputSchema>;
+
+/** Result of the `delete-account` function: rows removed, by table. */
+export const DeleteAccountResultSchema = z.object({
+  deleted: z.literal(true),
+  counts: z.record(z.string(), z.number().int().nonnegative()),
+});
+export type DeleteAccountResult = z.infer<typeof DeleteAccountResultSchema>;
+
+// ---------------------------------------------------------------------------
+// Habits (issue #10, REQ-17)
+// ---------------------------------------------------------------------------
+
+/** A repeat rule as the user chooses it: daily, chosen weekdays, or N times a week. */
+export const RepeatRuleInputSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('daily') }),
+  z.object({
+    kind: z.literal('weekdays'),
+    /** ISO weekdays, 1 = Monday ... 7 = Sunday. */
+    weekdays: z
+      .array(IsoWeekdaySchema)
+      .min(1)
+      .max(7)
+      .refine((days) => new Set(days).size === days.length, { message: 'weekdays must be unique' }),
+  }),
+  z.object({ kind: z.literal('weekly_count'), times_per_week: TimesPerWeekSchema }),
+]);
+export type RepeatRuleInput = z.infer<typeof RepeatRuleInputSchema>;
+
+/** Sets the rule from a local date on, or clears it (`rule: null`). */
+export const SetGoalRepeatInputSchema = z.union([
+  z.object({ goal_id: IdSchema, rule: RepeatRuleInputSchema, effective_from: DateOnlySchema }),
+  z.object({ goal_id: IdSchema, rule: z.null() }),
+]);
+export type SetGoalRepeatInput = z.infer<typeof SetGoalRepeatInputSchema>;
+
+/** Checks or unchecks one local date of a habit goal. */
+export const SetHabitCheckInputSchema = z.object({
+  goal_id: IdSchema,
+  /** The user's local calendar date, never derived from a server clock. */
+  date: DateOnlySchema,
+  checked: z.boolean(),
+});
+export type SetHabitCheckInput = z.infer<typeof SetHabitCheckInputSchema>;
