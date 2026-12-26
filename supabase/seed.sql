@@ -4,7 +4,8 @@
 -- Contents
 --   1. Demo user (no password; it only owns the sample data)
 --   2. "2027 나의 청사진"  — full board: 1 core + 8 sub + 64 action = 73 cells,
---                            with sample progress and history
+--                            with sample progress and history, and three
+--                            habits (daily, weekdays, N times a week)
 --   3. "2027 사이드 프로젝트" — partly filled board (empty squares have no rows)
 --
 -- Everything is created through the same write functions the apps use, so the
@@ -104,6 +105,31 @@ begin
          '최근 2주 동안 근력 운동 기록이 없음', now() + interval '1 day'
   from public.cells c
   where c.board_id = v_board and c.title = '주 2회 근력 운동';
+
+  -- Habits (issue #10). Dates are local calendar dates; 2027-01-04 is a Monday.
+  -- From here on these three goals take their value from the checks.
+  perform app.set_goal_repeat(
+    v_user, (select g.id from public.goal_nodes g where g.board_id = v_board and g.title = '하루 20분 단어 공부'),
+    '{"kind": "daily"}', '2027-01-01', 'app'
+  );
+  perform app.set_goal_repeat(
+    v_user, (select g.id from public.goal_nodes g where g.board_id = v_board and g.title = '경제 뉴스 주 3회 읽기'),
+    '{"kind": "weekdays", "weekdays": [1, 3, 5]}', '2027-01-01', 'app'
+  );
+  perform app.set_goal_repeat(
+    v_user, (select g.id from public.goal_nodes g where g.board_id = v_board and g.title = '명상 주 3회'),
+    '{"kind": "weekly_count", "times_per_week": 3}', '2027-01-04', 'app'
+  );
+  perform app.set_habit_check(v_user, g.id, x.check_date, true, x.source)
+  from (values
+    ('하루 20분 단어 공부', date '2027-01-01', 'app'),
+    ('하루 20분 단어 공부', date '2027-01-02', 'app'),
+    ('하루 20분 단어 공부', date '2027-01-04', 'widget'),
+    ('경제 뉴스 주 3회 읽기', date '2027-01-06', 'web'),
+    ('명상 주 3회', date '2027-01-04', 'app'),
+    ('명상 주 3회', date '2027-01-06', 'widget')
+  ) as x (title, check_date, source)
+  join public.goal_nodes g on g.board_id = v_board and g.title = x.title;
 
   -- ------------------------------------------------------------------------
   -- Partly filled board: 3 sub goals; one of them has no actions yet and

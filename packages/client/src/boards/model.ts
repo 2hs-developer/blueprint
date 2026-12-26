@@ -261,6 +261,12 @@ export function previewProgress(current: ProgressState, input: ProgressInput): P
 
 /** One history line: "30% → 60% · 웹". */
 export function describeLog(log: ProgressLog): string {
+  if (log.habit_date !== null && log.habit_checked !== null) {
+    // A habit check: the date matters, the percentage often does not move.
+    const [, month, day] = log.habit_date.split('-').map(Number);
+    const action = log.habit_checked ? '체크' : '체크 해제';
+    return `${month}월 ${day}일 ${action} · ${SOURCE_LABELS[log.source]}`;
+  }
   return `${log.previous_pct}% → ${log.new_pct}% · ${SOURCE_LABELS[log.source]}`;
 }
 

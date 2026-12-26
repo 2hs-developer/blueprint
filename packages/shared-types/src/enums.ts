@@ -35,6 +35,13 @@ export type ViewType = z.infer<typeof ViewTypeSchema>;
 export const ProgressSourceSchema = z.enum(['app', 'web', 'widget', 'mcp']);
 export type ProgressSource = z.infer<typeof ProgressSourceSchema>;
 
+/**
+ * How a habit goal repeats (issue #10, REQ-17): every day, on chosen
+ * weekdays, or a number of times per week on any days.
+ */
+export const RepeatKindSchema = z.enum(['daily', 'weekdays', 'weekly_count']);
+export type RepeatKind = z.infer<typeof RepeatKindSchema>;
+
 export const ReminderCadenceSchema = z.enum(['weekly', 'monthly', 'contextual']);
 export type ReminderCadence = z.infer<typeof ReminderCadenceSchema>;
 

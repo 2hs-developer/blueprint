@@ -36,6 +36,8 @@ describe('progress logs', () => {
       previous_pct: 20,
       new_pct: 60,
       source: 'mcp',
+      habit_date: null,
+      habit_checked: null,
       logged_at: at(3),
     });
   });

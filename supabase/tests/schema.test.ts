@@ -5,6 +5,8 @@ import {
   CellSchema,
   GoalNodeSchema,
   GoalRelationSchema,
+  GoalRepeatRuleSchema,
+  HabitCheckSchema,
   ProfileSchema,
   ProgressLogSchema,
   ReminderSchema,
@@ -87,6 +89,8 @@ describe('rows match packages/shared-types', () => {
       ['progress_logs', ProgressLogSchema],
       ['profiles', ProfileSchema],
       ['reminders', ReminderSchema],
+      ['goal_repeat_rules', GoalRepeatRuleSchema],
+      ['habit_checks', HabitCheckSchema],
     ] as const;
     for (const [table, schema] of checks) {
       const rows = await rowsOf(db, table);

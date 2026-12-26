@@ -7,6 +7,7 @@
 | `seed.sql` | **로컬 전용** 예시 데이터: 73칸을 모두 채운 보드 1개 + 일부만 채운 보드 1개 |
 | `migrations/20261224000000_goal_period.sql` | 목표의 기간(`period`)을 저장하는 함수 `set_goal_period` (이슈 #4) |
 | `migrations/20261224000100_ai_draft_quota.sql` | AI 초안 요청 기록 표 `ai_draft_requests`와 하루 횟수 제한 함수 `ai_claim_draft` (이슈 #8) |
+| `migrations/20261226000100_habits.sql` | 습관·루틴(이슈 #10): 반복 규칙 표 `goal_repeat_rules`, 날짜별 체크 표 `habit_checks`, 함수 `set_goal_repeat` · `set_habit_check`. 습관 목표의 진행률은 체크로 계산해 저장하고 `update_progress`로는 바꿀 수 없다 |
 | `functions/generate-board-draft/` | AI 보드 초안 Edge Function. 로직은 `functions/_shared/`(프롬프트 · 응답 검증 · 제공자 어댑터 · 요청 처리)에 있고 `tests/draft.test.ts`가 검증한다 |
 | `tests/` | 내장 PostgreSQL(PGlite)로 마이그레이션·시드·RLS·쓰기 함수를 검증하는 테스트 |
 

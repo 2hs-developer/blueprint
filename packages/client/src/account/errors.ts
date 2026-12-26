@@ -77,9 +77,9 @@ export function toAppError(error: unknown): AppError {
     return new AppError('rate_limited');
   }
   if (/too_many_tokens/.test(text)) return new AppError('too_many_tokens');
-  if (/(board|cell|parent)_not_found/.test(text)) return new AppError('not_found');
+  if (/(board|cell|parent|goal)_not_found/.test(text)) return new AppError('not_found');
   if (
-    /invalid_(fields|position|parent|level|period|progress|status)|title_(required|too_long)|core_goal_required|derived_progress_locked|progress_required/.test(
+    /invalid_(fields|position|parent|level|period|progress|status|repeat|date)|not_a_habit|habit_progress_locked|title_(required|too_long)|core_goal_required|derived_progress_locked|progress_required/.test(
       text,
     )
   ) {
