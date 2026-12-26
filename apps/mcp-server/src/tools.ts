@@ -321,6 +321,8 @@ const LIMIT_MESSAGES: Record<string, string> = {
   too_many_boards: '보드는 50개까지 만들 수 있어요. 안 쓰는 보드를 지우고 다시 시도해 주세요.',
   too_many_reminders: '리마인드가 너무 많이 쌓였어요. 지난 리마인드를 정리하고 다시 시도해 주세요.',
   too_many_progress_updates: '진행률을 너무 자주 바꿨어요. 한 시간쯤 뒤에 다시 시도해 주세요.',
+  too_many_cell_updates:
+    '한 시간에 고칠 수 있는 칸은 600개까지예요. 다음 정각이 지나면 다시 시도해 주세요.',
 };
 
 /** Scope check, validation, execution and logging — shared by MCP and REST. */

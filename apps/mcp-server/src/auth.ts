@@ -23,24 +23,41 @@ export function bearerToken(request: Request): string | null {
 /** `bp_` + 64 lowercase hex characters, as app.issue_mcp_token() makes them. */
 const TOKEN_FORMAT = /^bp_[0-9a-f]{64}$/;
 
-/** Turns a request into the user it acts for, or null when it has no valid token. */
-export type Authenticator = (request: Request) => Promise<AuthContext | null>;
+/** The user sent more requests than allowed; try again in `retryAfter` seconds. */
+export class RateLimitError extends Error {
+  constructor(readonly retryAfter: number) {
+    super('too_many_requests');
+    this.name = 'RateLimitError';
+  }
+}
+
+/**
+ * Turns a request into the user it acts for, or null when it has no valid
+ * token. `calls` is how many calls the request carries (an MCP batch); they
+ * count towards the user's limit. Throws `RateLimitError` when it is used up.
+ */
+export type Authenticator = (request: Request, calls?: number) => Promise<AuthContext | null>;
 
 /**
  * Bearer token authentication against `mcp_tokens`. Kept behind the
  * `Authenticator` type so OAuth can be added next to it later.
  */
 export function createBearerAuthenticator(rpc: Rpc): Authenticator {
-  return async (request) => {
+  return async (request, calls = 1) => {
     const token = bearerToken(request);
     // Anything else cannot be a token of ours: answer without touching the database.
     if (!token || !TOKEN_FORMAT.test(token)) return null;
-    const result = (await rpc('mcp_authenticate', { p_token_hash: await hashToken(token) })) as {
+    const result = (await rpc('mcp_authenticate', {
+      p_token_hash: await hashToken(token),
+      ...(calls > 1 ? { p_calls: calls } : {}),
+    })) as {
       token_id: string;
       user_id: string;
       scopes: McpScope[];
+      retry_after?: number | null;
     } | null;
     if (!result) return null;
+    if (result.retry_after) throw new RateLimitError(result.retry_after);
     return { userId: result.user_id, tokenId: result.token_id, scopes: result.scopes };
   };
 }

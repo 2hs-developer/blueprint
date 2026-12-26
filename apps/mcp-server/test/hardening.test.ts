@@ -154,7 +154,7 @@ describe('update_progress refusals an agent can pass on', () => {
 
     await h.db.query(
       `insert into public.progress_logs (goal_node_id, previous_pct, new_pct, source)
-       select $1, 0, 10, 'mcp' from generate_series(1, 600)`,
+       select $1, 0, 10, 'mcp' from generate_series(1, 599)`,
       [read.goal_node_id],
     );
     const limited = await post(
@@ -163,7 +163,8 @@ describe('update_progress refusals an agent can pass on', () => {
       { cell_id: read.id, progress_pct: 20 },
       token,
     );
-    expect(limited.status).toBe(400);
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get('retry-after')).toBe('3600');
     const body = (await limited.json()) as { error: { code: string; message: string } };
     expect(body.error.code).toBe('too_many_progress_updates');
     expect(body.error.message).toContain('너무 자주');

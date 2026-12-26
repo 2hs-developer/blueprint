@@ -15,6 +15,7 @@
 | `migrations/20261226000500_plan_formats.sql` | 계획표 세 가지(D-48): `board_views.view_type`에 `task_list` 추가, 기본 보기를 바꾸는 `set_default_view`, `create_board`에 선택 입력 `p_view_type` 추가. `board_views`만 쓰고 목표 · 칸 · 기록은 건드리지 않는다 |
 | `migrations/20261226000700_apply_once.sql` | 응답이 사라져 다시 보낸 쓰기를 한 번만 적용한다(이슈 #9): 비공개 표 `app.applied_changes`, `update_progress` · `set_habit_check` · `create_board`에 선택 입력 `p_change_id`, `update_progress`에 `p_expected_pct` |
 | `migrations/20261226000800_board_repeats.sql` | 초안으로 만든 계획의 반복(이슈 #10, D-50): `create_board`에 선택 입력 `p_repeats` · `p_repeats_from`. 보드와 반복 규칙을 한 트랜잭션으로 저장한다 |
+| `migrations/20261226000900_shared_limits.sql` | 공통 한도: 진행 기록 한도를 기록을 쓰는 모든 함수에 적용, AI 초안 전체 횟수를 개인정보 없는 시간별 숫자(`app.ai_draft_totals`)로 집계, MCP · REST 요청과 칸 수정 횟수를 사용자별로 집계(`app.mcp_usage`), 토큰 10개 한도를 한 번에 하나씩 확인 |
 | `functions/generate-board-draft/` | AI 보드 초안 Edge Function. 로직은 `functions/_shared/`(프롬프트 · 응답 검증 · 제공자 어댑터 · 요청 처리)에 있고 `tests/draft.test.ts`가 검증한다 |
 | `tests/` | 내장 PostgreSQL(PGlite)로 마이그레이션·시드·RLS·쓰기 함수를 검증하는 테스트 |
 
@@ -63,6 +64,9 @@ supabase db reset
 **한도와 보호 규칙** (`20261226000400`)
 
 - 진행 기록은 계정당 **1시간에 600건**까지 쌓인다. 넘으면 `update_progress`와 습관 체크가 `too_many_progress_updates`로 거부된다(앱 · MCP 공통). 화면과 MCP 서버는 이 코드를 한국어 안내로 바꿔 보여 준다.
+- 이 한도는 `progress_logs`의 트리거가 센다(`20261226000900`). 반복 설정이나 체크 해제처럼 기록이 남는 모든 쓰기에 같게 적용된다. 진행률이 바뀌지 않는 반복 설정은 기록을 남기지 않으므로 반복 64개짜리 새 계획은 한도를 쓰지 않는다.
+- AI 연결(MCP · REST)은 사용자당 **1분 120회 · 1시간 2,000회** 요청(토큰을 모두 합쳐서, 묶음 요청은 안에 든 수만큼)과 **1시간 600칸** 수정까지다. 넘으면 429와 `Retry-After`로 답한다. MCP 도구 안에서 난 한도 오류는 도구 오류로 전달된다.
+- AI 초안 전체 하루 한도는 계정을 지워도 줄지 않는다. 지운 계정에 대해서는 아무것도 남기지 않으므로, 다시 가입하면 개인 한도는 새로 시작하고 전체 한도만 적용된다.
 - 보드의 연도나 기간(`year` · `period_start` · `period_end`)을 바꾸면 그 보드의 습관 진행률을 다시 계산한다. 바꾼 결과 습관 기간이 5년을 넘게 되면 보드 수정 자체가 `habit_span_too_long`으로 거부된다.
 - MCP 도구 7개의 이름과 입력은 그대로다. `mcp_update_progress`는 되돌리기 표시를 쓰지 않는다.
 - `seed.sql`은 2027년 1월 날짜의 예시 체크를 넣기 위해 "아직 오지 않은 날" 검사를 잠깐 끈다. 로컬 전용이다.
@@ -145,6 +149,19 @@ pnpm exec supabase functions deploy generate-board-draft
 - 함수가 배포되지 않은 동안에도 앱은 동작한다: 새 계획은 빈 보드로 시작한다.
 - 공용 타입은 `functions/generate-board-draft/deno.json`이 `packages/shared-types/dist`에서 가져온다. 그래서 배포 전에 `shared-types`를 빌드해야 하고, 이 설정 파일은 함수 폴더 안에 있어야 한다.
 
+## 비밀번호 재설정 메일 (이슈 #7)
+
+웹의 `/auth/confirm`은 어느 기기에서 요청했든 링크를 열 수 있다. 링크에 든 값은 열자마자 주소창에서 지우고, 새 비밀번호를 보낼 때 한 번만 쓴다.
+
+- **기본 메일 양식**: 앱에서 요청한 링크가 웹에서 열린다. 웹에서 요청한 링크는 요청한 그 브라우저에서만 열린다.
+- **권장 양식**: 어디서 요청했든 어디서나 열리고, 메일 검사기가 링크를 먼저 열어도 쓸모없어지지 않는다. 대시보드 Authentication → Emails → Reset password의 링크를 아래로 바꾼다. **이 웹 버전을 배포한 뒤에** 바꾼다.
+
+```html
+<a href="{{ .SiteURL }}/auth/confirm?mode=recovery#token_hash={{ .TokenHash }}&type=recovery">비밀번호 다시 정하기</a>
+```
+
+Supabase 문서에 따르면 2026-06-03 이후 만든 무료 프로젝트는 기본 메일 서비스를 쓰는 동안 양식을 바꿀 수 없다. 직접 연결한 SMTP, Send Email hook, 유료 요금제 중 하나가 필요하다.
+
 ## 회원탈퇴 · 삭제 범위 (이슈 #12, REQ-33)
 
 앱은 `delete-account` 함수를 로그인 토큰과 함께 `POST { "confirm": "delete-my-account" }`로 부른다(`packages/client`의 `deleteAccount(true)`). 지울 대상은 **토큰에서 읽은 사용자**뿐이고, 요청 본문에 적힌 사용자 id는 쓰지 않는다. 되돌릴 수 없다.
@@ -169,6 +186,7 @@ pnpm exec supabase functions deploy generate-board-draft
 | `entitlements` | 본인 이용 권한 기록 전부 | ② `user_id` |
 | `ai_draft_requests` | 본인 AI 초안 요청 기록 전부 | ② `user_id` |
 | `app.applied_changes` | 본인 변경 id 기록 전부 | ② `user_id` |
+| `app.mcp_usage` | 본인 AI 연결 사용 횟수 | ② `user_id` |
 | `profiles` | 본인 프로필(온보딩 답 · 테마) | ② `user_id` |
 | `auth.users` | 로그인 계정(이메일 · 비밀번호 해시 · 이름 · 동의 시각)과 로그인 세션 | ③ 함수가 Auth 관리 API로 삭제 |
 
@@ -177,4 +195,4 @@ pnpm exec supabase functions deploy generate-board-draft
 - **권한.** `account_delete_data` · `account_export_paths`는 `service_role`만 실행할 수 있다. 로그인한 사용자나 방문자가 직접 부르면 거부된다. service role key는 함수 안에서만 쓴다.
 - **새 표를 추가할 때.** `tests/helpers.ts`의 `ALL_TABLES`에 넣으면 `tests/account-deletion.test.ts`가 실패한다. `account_delete_data`에 삭제를 추가하고(새 마이그레이션), 테스트의 예시 데이터에도 행을 넣는다.
 - **하지 않는 것.** 구독 해지(결제 연동 이후), 삭제 전 내보내기(#6), Supabase가 보관하는 백업 · 로그에서의 삭제.
-- **배포(아직 하지 않음).** `shared-types` 빌드 → `pnpm exec supabase db push --linked` → `pnpm exec supabase functions deploy delete-account`. 새 비밀값은 필요 없다. `db push`는 `20261226000000`부터 `20261226000800`까지를 함께 올려야 한다: 습관 표와 변경 id 기록까지 지우는 삭제 함수는 `000700`에 있다.
+- **배포(아직 하지 않음).** `shared-types` 빌드 → `pnpm exec supabase db push --linked` → `pnpm exec supabase functions deploy delete-account`. 새 비밀값은 필요 없다. `db push`는 `20261226000000`부터 `20261226000900`까지를 함께 올려야 한다: 모든 표를 지우는 최신 삭제 함수는 `000900`에 있다.

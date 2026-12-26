@@ -12,6 +12,29 @@ interface Extra {
 
 export const extra: Extra = (Constants.expoConfig?.extra ?? {}) as Extra;
 
+export const SESSION_KEY = 'bp-session';
+
+const changeListeners = new Set<() => void>();
+
+/** Called after something of the plan or the settings was saved, whichever screen did it. */
+export function onDataSaved(listener: () => void) {
+  changeListeners.add(listener);
+  return () => void changeListeners.delete(listener);
+}
+
+/** `goal_last_progress_logs` only reads; answers to reminders are planned for already. */
+const NOT_A_CHANGE = /\/rest\/v1\/(rpc\/(goal_last_progress_logs|create_mcp_token)|reminders)\b/;
+
+async function watchedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const response = await fetch(input, init);
+  const url = typeof input === 'string' ? input : 'url' in input ? input.url : input.href;
+  const read = ['GET', 'HEAD'].includes(init?.method?.toUpperCase() ?? 'GET');
+  if (!read && response.ok && url.includes('/rest/v1/') && !NOT_A_CHANGE.test(url)) {
+    changeListeners.forEach((listener) => listener());
+  }
+  return response;
+}
+
 let client: SupabaseClient | null | undefined;
 
 /**
@@ -24,9 +47,10 @@ export function getSupabase(): SupabaseClient | null {
   const configured = !!url && !!key && !url.includes('your-project-ref');
   client = configured
     ? createClient(url, key, {
+        global: { fetch: watchedFetch },
         auth: {
           storage: secureStorage,
-          storageKey: 'bp-session',
+          storageKey: SESSION_KEY,
           autoRefreshToken: true,
           persistSession: true,
           detectSessionInUrl: false,
