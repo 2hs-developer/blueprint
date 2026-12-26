@@ -56,3 +56,6 @@ next-env.d.ts
 
 # Expo
 expo-env.d.ts
+
+# Agent work folders
+.claude/worktrees/
