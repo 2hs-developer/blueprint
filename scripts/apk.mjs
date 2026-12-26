@@ -36,13 +36,18 @@ const run = (command, cwd = copy) => {
 
 // Only what may be public goes into the app; the copy has no .env.
 const settings = readFileSync(join(repo, '.env'), 'utf8');
+/** Public addresses, for when .env does not name them. */
+const live = {
+  AGENT_SERVER_URL: 'https://blueprint-mcp.vercel.app',
+  WEB_URL: 'https://blueprint-web-sigma.vercel.app',
+};
 for (const name of ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'AGENT_SERVER_URL', 'WEB_URL']) {
   const value = new RegExp(`^${name}=(.*)$`, 'm')
     .exec(settings)?.[1]
     ?.trim()
     .replace(/^["']|["']$/g, '');
-  if (!value) throw new Error(`${name} is missing in .env`);
-  env[name] = value;
+  if (!value && !live[name]) throw new Error(`${name} is missing in .env`);
+  env[name] = value || live[name];
 }
 
 if (!existsSync(copy)) execSync(`git clone --local "${repo}." "${copy}"`, { stdio: 'inherit' });
