@@ -1099,6 +1099,11 @@ body:has(.st-screen.is-white) {
   margin: 4px 0 20px;
 }
 
+/* Under the date when there is nothing to say. */
+.st-no-talk {
+  height: 16px;
+}
+
 .st-talk > * {
   grid-area: 1 / 1;
 }

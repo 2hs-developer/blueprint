@@ -16,7 +16,7 @@ import {
   type TodayEntry,
 } from '@blueprint/client';
 import { isoWeekday, orderTodayItems, type TodayGroup } from '@blueprint/core';
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, type ReactNode, useState } from 'react';
 import { OfflineLine } from '../offline-line';
 import {
   Card,
@@ -83,6 +83,9 @@ export function TodayTab({
   const talkWith = (done: (entry: TodayEntry) => boolean) =>
     talkOf(plans, entries, done, { clock, platform: 'web' }).map(sayPlan);
   const talk = talkWith(isDone);
+  // A line that is there on opening keeps its place and its room. One that a
+  // tick brings comes below the list, so nothing moves under the finger.
+  const [onTop] = useState(talk.length > 0);
   // Nothing is left in any plan: the next thing to do is another one.
   const complete =
     entries.every(isDone) &&
@@ -121,9 +124,13 @@ export function TodayTab({
       >
         {c.date(day, isoWeekday(day))}
       </TitleRow>
-      <TalkLine reserve={talk.length > 1 ? undefined : reserve}>
-        <Lines lines={talk} />
-      </TalkLine>
+      {onTop ? (
+        <TalkLine reserve={talk.length > 1 ? undefined : reserve}>
+          <Lines lines={talk} />
+        </TalkLine>
+      ) : (
+        <div className="st-no-talk" />
+      )}
       <div className="st-status">
         <OfflineLine failed={failed} onRetry={onRetry} />
       </div>
@@ -135,6 +142,15 @@ export function TodayTab({
             </section>
           ))
         : entries.length > 0 && <Card>{entries.map(row)}</Card>}
+      {onTop ? null : (
+        <div role="status">
+          {talk.length > 0 ? (
+            <Text center top={16}>
+              <Lines lines={talk} />
+            </Text>
+          ) : null}
+        </div>
+      )}
       {complete ? (
         <MainButton top={16} onClick={onNew}>
           {PLAN_WORDS.newPlan}
