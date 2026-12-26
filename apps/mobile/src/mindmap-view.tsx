@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, View, useWindowDimensions, type ViewStyle } from
 import { useColors } from './account';
 import { freeSquare } from './board-parts';
 import type { ViewProps } from './boards';
-import { PlusIcon, RightIcon } from './icons';
+import { CheckIcon, PlusIcon, RightIcon } from './icons';
 import { T, layout as box } from './ui';
 
 /** From the core goal down to every area, drawn row by row. */
@@ -153,6 +153,8 @@ export function MindmapView({
   onFocus,
   onGoal,
   onEmpty,
+  habits,
+  pending,
 }: ViewProps<MindmapProjection<GoalNode>>) {
   const c = useColors();
   const open = openArea(layout, openAreaId);
@@ -216,24 +218,40 @@ export function MindmapView({
             : []),
         ]}
         leaves={[
-          ...(open?.actions ?? []).map((item) => ({
-            key: item.goal.id,
-            content: (
-              <Pressable
-                accessibilityRole="button"
-                // Read between the areas, so it says which one it belongs to.
-                accessibilityLabel={`${open?.goal.title}, ${COPY.row.open(item.goal.title)}, ${item.progress_pct}%`}
-                onPress={() => onGoal(item.goal)}
-                style={({ pressed }) => [styles.leaf, pressed ? { opacity: 0.6 } : null]}
-              >
-                <T style={[styles.tight, box.grow]}>{item.goal.title}</T>
-                <T size="caption" tone="muted">
-                  {item.progress_pct}%
-                </T>
-                <RightIcon small color={c.textMuted} />
-              </Pressable>
-            ),
-          })),
+          ...(open?.actions ?? []).map((item) => {
+            const { id, title } = item.goal;
+            const habit = habits.get(id);
+            const done = pending.get(id) ?? (habit ? habit.checked : item.status === 'done');
+            const state = !done
+              ? `${item.progress_pct}%`
+              : habit
+                ? COPY.board.checkedToday
+                : COPY.board.finished;
+            return {
+              key: id,
+              content: (
+                <Pressable
+                  accessibilityRole="button"
+                  // Read between the areas, so it says which one it belongs to.
+                  accessibilityLabel={`${open?.goal.title}, ${COPY.row.open(title)}, ${state}`}
+                  onPress={() => onGoal(item.goal)}
+                  style={({ pressed }) => [styles.leaf, pressed ? { opacity: 0.6 } : null]}
+                >
+                  <T tone={done ? 'muted' : 'text'} style={[styles.tight, box.grow]}>
+                    {title}
+                  </T>
+                  {done ? (
+                    <CheckIcon color={c.accent} />
+                  ) : (
+                    <T size="caption" tone="muted">
+                      {state}
+                    </T>
+                  )}
+                  <RightIcon small color={c.textMuted} />
+                </Pressable>
+              ),
+            };
+          }),
           ...(free
             ? [
                 {

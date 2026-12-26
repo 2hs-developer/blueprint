@@ -1,5 +1,6 @@
-import { COPY, suggestRepeat, type RepeatSuggestion } from '@blueprint/client';
 import type { GoalLevel } from '@blueprint/shared-types';
+import { COPY } from '../copy.js';
+import { suggestRepeat, type RepeatSuggestion } from './repeat.js';
 
 /**
  * What to ask after a goal's title was saved, when it says how often ("매일
