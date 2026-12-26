@@ -50,6 +50,16 @@ export type ProgressSource = z.infer<typeof ProgressSourceSchema>;
 export const RepeatKindSchema = z.enum(['daily', 'weekdays', 'weekly_count']);
 export type RepeatKind = z.infer<typeof RepeatKindSchema>;
 
+/**
+ * An action goal the person is doing, or one that waits in the plan (D-52).
+ * "Done" is not a stage: it is the goal's `status`, and it wins (`itemState`).
+ */
+export const ItemStageSchema = z.enum(['doing', 'later']);
+export type ItemStage = z.infer<typeof ItemStageSchema>;
+
+export const TimeOfDaySchema = z.enum(['morning', 'evening', 'any']);
+export type TimeOfDay = z.infer<typeof TimeOfDaySchema>;
+
 export const ReminderCadenceSchema = z.enum(['weekly', 'monthly', 'contextual']);
 export type ReminderCadence = z.infer<typeof ReminderCadenceSchema>;
 

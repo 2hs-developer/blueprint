@@ -49,6 +49,7 @@ async function fillTables(db: PGlite, userId: string, tag: string): Promise<void
     insert into public.print_exports (user_id, board_id, export_type, preset)
       values ('${userId}', ${board}, 'png', 'poster');
     insert into public.share_tokens (user_id, board_id, token_hash) values ('${userId}', ${board}, 'share-${tag}');
+    insert into public.plan_starts (user_id, line, year) values ('${userId}', '시작 전 글', 2027);
   `);
 }
 

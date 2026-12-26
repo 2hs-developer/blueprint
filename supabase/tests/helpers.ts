@@ -25,6 +25,7 @@ export const ALL_TABLES = [
   'ai_draft_requests',
   'goal_repeat_rules',
   'habit_checks',
+  'plan_starts',
 ] as const;
 
 const read = (...parts: string[]) => readFileSync(join(supabaseDir, ...parts), 'utf8');

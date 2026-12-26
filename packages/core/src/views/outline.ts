@@ -1,6 +1,7 @@
 import type { GoalStatus, MindmapViewConfig, TaskListViewConfig } from '@blueprint/shared-types';
 import type { GoalLike } from '../goal-graph/tree.js';
 import { projectMandalart, type MandalartCell } from '../mandalart/projection.js';
+import type { ComputeProgressOptions } from '../progress/rules.js';
 
 /** One goal as an outline shows it. The goal is referenced, never copied. */
 export interface OutlineItem<T extends GoalLike> {
@@ -56,8 +57,12 @@ function itemOf<T extends GoalLike>(cell: MandalartCell<T>): OutlineItem<T> | nu
  * Projects through the mandalart, so order and numbers are the same in every
  * format, then drops the empty places.
  */
-function outline<T extends GoalLike>(nodes: readonly T[], config: TaskListViewConfig) {
-  const { core, areas, achievement_pct, overflow } = projectMandalart(nodes, config);
+function outline<T extends GoalLike>(
+  nodes: readonly T[],
+  config: TaskListViewConfig,
+  options: ComputeProgressOptions,
+) {
+  const { core, areas, achievement_pct, overflow } = projectMandalart(nodes, config, options);
   return {
     core: itemOf(core),
     areas: areas.flatMap((area): OutlineArea<T>[] => {
@@ -73,8 +78,9 @@ function outline<T extends GoalLike>(nodes: readonly T[], config: TaskListViewCo
 export function projectTaskList<T extends GoalLike>(
   nodes: readonly T[],
   config: TaskListViewConfig = {},
+  options: ComputeProgressOptions = {},
 ): TaskListProjection<T> {
-  const projected = outline(nodes, config);
+  const projected = outline(nodes, config, options);
   const actions = projected.areas.flatMap((area) => area.actions);
   return {
     ...projected,
@@ -87,8 +93,9 @@ export function projectTaskList<T extends GoalLike>(
 export function projectMindmap<T extends GoalLike>(
   nodes: readonly T[],
   config: MindmapViewConfig = {},
+  options: ComputeProgressOptions = {},
 ): MindmapProjection<T> {
-  const { core, areas, achievement_pct, overflow } = outline(nodes, config);
+  const { core, areas, achievement_pct, overflow } = outline(nodes, config, options);
   const openId = (areas.find((area) => area.goal.id === config.open_area_id) ?? areas[0])?.goal.id;
   const branches = areas.map((area) => ({ ...area, open: area.goal.id === openId }));
   return {

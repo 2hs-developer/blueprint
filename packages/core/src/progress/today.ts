@@ -117,16 +117,17 @@
  *    shifted by `utcOffsetMinutes`. Day counts are differences of local
  *    calendar dates, never of 24 hour spans.
  */
-import type {
-  Board,
-  GoalPeriod,
-  GoalRepeatRule,
-  HabitCheck,
-  ProgressLog,
-} from '@blueprint/shared-types';
+import type { GoalPeriod, GoalRepeatRule, HabitCheck, ProgressLog } from '@blueprint/shared-types';
 import { buildGoalTree, type GoalLike } from '../goal-graph/tree.js';
 import { isoWeekday, weekStart } from '../habits/dates.js';
-import { habitDay, habitPeriod, ruleOn, type HabitDay, type HabitRule } from '../habits/rules.js';
+import {
+  habitDay,
+  habitPeriod,
+  ruleOn,
+  type HabitBoard,
+  type HabitDay,
+  type HabitRule,
+} from '../habits/rules.js';
 
 export const TODAY_PICK_LIMIT = 5;
 export const FIRST_STEP_PICKS = 3;
@@ -618,7 +619,7 @@ export function pickTodayGoals<T extends TodayGoalLike>(input: TodayInput<T>): T
 export function summarizeHabits(
   rules: readonly (HabitRule & Pick<GoalRepeatRule, 'goal_node_id'>)[],
   checks: readonly Pick<HabitCheck, 'goal_node_id' | 'check_date'>[],
-  board: Pick<Board, 'year' | 'period_end'>,
+  board: HabitBoard,
   today: string,
 ): Map<string, HabitDay> {
   const rulesByGoal = new Map<string, HabitRule[]>();
@@ -651,7 +652,7 @@ export function summarizeHabits(
 export function rankHabits(
   rules: readonly (HabitRule & Pick<GoalRepeatRule, 'goal_node_id'>)[],
   checks: readonly Pick<HabitCheck, 'goal_node_id' | 'check_date'>[],
-  board: Pick<Board, 'year' | 'period_end'>,
+  board: HabitBoard,
   logs: readonly TodayLog[],
   today: string,
   utcOffsetMinutes: number,

@@ -42,6 +42,9 @@ beforeAll(async () => {
     `insert into public.share_tokens (user_id, board_id, token_hash) values ($1, $2, 'share-a')`,
     [DEMO_USER, board.id],
   );
+  await db.query(`insert into public.plan_starts (user_id, line, year) values ($1, '글', 2027)`, [
+    DEMO_USER,
+  ]);
 });
 
 describe('row level security: users are isolated', () => {

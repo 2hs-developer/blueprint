@@ -16,6 +16,8 @@
 | `migrations/20261226000700_apply_once.sql` | 응답이 사라져 다시 보낸 쓰기를 한 번만 적용한다(이슈 #9): 비공개 표 `app.applied_changes`, `update_progress` · `set_habit_check` · `create_board`에 선택 입력 `p_change_id`, `update_progress`에 `p_expected_pct` |
 | `migrations/20261226000800_board_repeats.sql` | 초안으로 만든 계획의 반복(이슈 #10, D-50): `create_board`에 선택 입력 `p_repeats` · `p_repeats_from`. 보드와 반복 규칙을 한 트랜잭션으로 저장한다 |
 | `migrations/20261226000900_shared_limits.sql` | 공통 한도: 진행 기록 한도를 기록을 쓰는 모든 함수에 적용, AI 초안 전체 횟수를 개인정보 없는 시간별 숫자(`app.ai_draft_totals`)로 집계, MCP · REST 요청과 칸 수정 횟수를 사용자별로 집계(`app.mcp_usage`), 토큰 10개 한도를 한 번에 하나씩 확인 |
+| `migrations/20261226001000_plan_starts.sql` | 시작 전 보관함 `plan_starts`(한 사람에 한 줄, 7일), 동의 기록 `agree_to_terms`, AI로 만들기의 앞뒤 `plan_make_begin` · `plan_make_end`(서버만) |
+| `migrations/20261226001100_start_plan.sql` | 계획 시작 `start_plan`, 할 일 시작 · 그만하기 `update_item`, 하는 중/나중에(`stage`) · 때(`time_of_day`), 시작 전날 체크, 새 계획의 진행률(할 일 평균). 약속은 `docs/design/flows/1-start-build.md` |
 | `functions/generate-board-draft/` | AI 보드 초안 Edge Function. 로직은 `functions/_shared/`(프롬프트 · 응답 검증 · 제공자 어댑터 · 요청 처리)에 있고 `tests/draft.test.ts`가 검증한다 |
 | `tests/` | 내장 PostgreSQL(PGlite)로 마이그레이션·시드·RLS·쓰기 함수를 검증하는 테스트 |
 
@@ -59,6 +61,9 @@ supabase db reset
 | `duplicate_board(p_board_id, p_title, p_year, p_reset_progress)` | 목표·관계·View·칸을 새 보드로 복사. 진행 기록은 복사하지 않는다. 습관은 복사한 날 적용 중인 반복 규칙 하나만 복사하고(시작일은 복사한 날과 새 계획의 첫날 중 늦은 쪽, 서버 UTC 날짜 기준), 체크는 복사하지 않으므로 0%에서 시작한다 |
 | `set_goal_repeat(p_goal_id, p_rule, p_effective_from, p_source)` | 목표를 습관으로 만들거나(반복 규칙) 해제한다. 규칙 시작일부터 계획 끝까지가 5년을 넘으면 거부한다(`habit_span_too_long`) |
 | `set_habit_check(p_goal_id, p_date, p_checked, p_source, p_change_id)` | 습관의 하루를 체크하거나 해제한다. 지구 어디에서도 아직 시작하지 않은 날(UTC+14 기준 오늘보다 뒤)은 체크할 수 없다(`invalid_date`) |
+| `start_plan(p_plan, p_change_id)` | 고른 것까지 계획 전체를 한 번에 만든다. 같은 번호로 다시 부르면 이미 만든 계획을 돌려준다. 시작 전 보관함의 줄을 지운다 |
+| `update_item(p_goal_id, p_fields)` | 실행 목표를 시작(`doing`)하거나 그만한다(`later`). 때(`time_of_day`)도 고친다. 한 날과 반복은 지우지 않는다 |
+| `agree_to_terms(p_version)` | 필수 약관에 동의한 때를 서버 시각으로 남긴다. 프로필이 없으면 기본값으로 만든다 |
 | `goal_last_progress_logs(p_board_id, p_before)` | 읽기 전용. 목표마다 `p_before` 이전의 마지막 변화 기록 한 줄(되돌리기 · 메모만 남긴 기록 · 체크 해제는 제외). 호출한 사람의 권한(RLS)으로 실행된다 |
 
 **한도와 보호 규칙** (`20261226000400`)
@@ -112,6 +117,7 @@ select count(*) from public.boards where title = '동시 확인';
 | `progress_logs` | 본인 목표 | 함수로만 | 불가 | 불가(목표 삭제 시 함께 삭제) | 접근 불가 |
 | `goal_repeat_rules` | 본인 | 함수로만 | 함수로만 | 함수로만 | 접근 불가 |
 | `habit_checks` | 본인 | 함수로만 | 불가 | 함수로만 | 접근 불가 |
+| `plan_starts` | 본인(7일 안) | 서버만 | 본인(`draft` · `picks`만) | 본인 | 접근 불가 |
 | `goal_relations` | 본인 | 본인 | 본인(관계 종류) | 본인 | 접근 불가 |
 | `board_views` | 본인 | 본인 | 본인(제목·기본 여부·설정) | 본인 | 접근 불가 |
 | `profiles` | 본인 | 본인 | 본인 | 불가(계정 삭제 시 함께 삭제) | 접근 불가 |
@@ -185,6 +191,7 @@ Supabase 문서에 따르면 2026-06-03 이후 만든 무료 프로젝트는 기
 | `mcp_tokens` | 본인 AI 연결 토큰 전부(연결한 AI가 즉시 끊김) | ② `user_id` |
 | `entitlements` | 본인 이용 권한 기록 전부 | ② `user_id` |
 | `ai_draft_requests` | 본인 AI 초안 요청 기록 전부 | ② `user_id` |
+| `plan_starts` | 시작하지 않은 계획(적은 글 · 초안 · 고른 것) | ② `user_id` |
 | `app.applied_changes` | 본인 변경 id 기록 전부 | ② `user_id` |
 | `app.mcp_usage` | 본인 AI 연결 사용 횟수 | ② `user_id` |
 | `profiles` | 본인 프로필(온보딩 답 · 테마) | ② `user_id` |

@@ -10,6 +10,7 @@ import {
   GoalPeriodSchema,
   GoalRelationTypeSchema,
   GoalStatusSchema,
+  ItemStageSchema,
   PlanningStyleSchema,
   PrintExportStatusSchema,
   ProfileRoleSchema,
@@ -19,6 +20,7 @@ import {
   RepeatKindSchema,
   ReviewCadenceSchema,
   ThemeModeSchema,
+  TimeOfDaySchema,
   UpdatedBySchema,
   ViewTypeSchema,
 } from './enums.js';
@@ -68,6 +70,16 @@ export const GoalNodeSchema = z.object({
   color: HexColorSchema.nullable(),
   /** Ordering hint among siblings. Not a view coordinate. */
   position_index: z.number().int().min(0),
+  /**
+   * Action goals only. Null or missing: nobody has chosen on this plan, so
+   * today's list keeps the rule it had. Optional, like `time_of_day`, so rows
+   * read or cached before migration 20261226001100 still parse.
+   */
+  stage: ItemStageSchema.nullable().optional(),
+  /** Missing means `any`. */
+  time_of_day: TimeOfDaySchema.optional(),
+  /** The database's own memory of a repeat that was turned off. Not for screens. */
+  past_repeats: z.unknown().optional(),
   created_at: TimestampSchema,
   updated_at: TimestampSchema,
   updated_by: UpdatedBySchema,
@@ -135,6 +147,7 @@ export const BoardSchema = z.object({
   user_id: IdSchema,
   title: TitleSchema,
   year: z.number().int().min(2000).max(2100),
+  /** The start day. Set only on plans made by `start_plan`. */
   period_start: DateOnlySchema.nullable(),
   period_end: DateOnlySchema.nullable(),
   theme_color: HexColorSchema.nullable(),
@@ -223,6 +236,11 @@ export const GoalRepeatRuleSchema = z.object({
   weekdays: z.array(IsoWeekdaySchema).min(1).max(7).nullable(),
   /** Set only for `weekly_count`. */
   times_per_week: TimesPerWeekSchema.nullable(),
+  /**
+   * The last date before the person stopped the item; null while it runs.
+   * Optional so rows read before migration 20261226001100 still parse.
+   */
+  last_date: DateOnlySchema.nullable().optional(),
   created_at: TimestampSchema,
 });
 export type GoalRepeatRule = z.infer<typeof GoalRepeatRuleSchema>;
@@ -288,6 +306,9 @@ export const ProfileSchema = z.object({
   reminder_quiet_end_min: z.number().int().min(0).max(1439).optional(),
   reminder_daily_max: z.number().int().min(1).max(3).optional(),
   onboarded_at: TimestampSchema.nullable(),
+  /** Written by `agree_to_terms` only. Missing before migration 20261226001000. */
+  agreed_at: TimestampSchema.nullable().optional(),
+  agreed_version: z.string().nullable().optional(),
   created_at: TimestampSchema,
   updated_at: TimestampSchema,
 });

@@ -110,6 +110,19 @@ export interface ComputeProgressOptions {
    * A parent with more children than slots divides by its child count.
    */
   slotCount?: number;
+  /**
+   * `slots` (default): a parent averages its child slots. `items`: it averages
+   * all action goals below it, so a plan of three items reaches 100%. Use
+   * `progressOptionsFor(board)`; the database decides the same way.
+   */
+  countBy?: 'slots' | 'items';
+}
+
+/** Plans with a start day count their items; older ones keep eight slots. */
+export function progressOptionsFor(board: {
+  period_start?: string | null;
+}): Pick<ComputeProgressOptions, 'countBy'> {
+  return { countBy: board.period_start ? 'items' : 'slots' };
 }
 
 /**
@@ -127,6 +140,22 @@ export function computeProgress<T extends GoalLike>(
   }
   const result = new Map<string, ComputedProgress>();
 
+  /** Sum and number of the action goals without children below a goal. */
+  const itemsUnder = (node: T): { sum: number; count: number } => {
+    const total = { sum: 0, count: 0 };
+    for (const child of tree.childrenOf(node.id)) {
+      if (tree.childrenOf(child.id).length > 0) {
+        const below = itemsUnder(child);
+        total.sum += below.sum;
+        total.count += below.count;
+      } else if (child.level === 'action') {
+        total.sum += result.get(child.id)!.exact;
+        total.count += 1;
+      }
+    }
+    return total;
+  };
+
   const visit = (node: T): ComputedProgress => {
     const children = tree.childrenOf(node.id);
     let computed: ComputedProgress;
@@ -142,7 +171,11 @@ export function computeProgress<T extends GoalLike>(
     } else {
       let sum = 0;
       for (const child of children) sum += visit(child).exact;
-      const exact = sum / Math.max(slotCount, children.length);
+      let exact = sum / Math.max(slotCount, children.length);
+      if (options.countBy === 'items') {
+        const items = itemsUnder(node);
+        exact = items.count === 0 ? 0 : items.sum / items.count;
+      }
       const progress_pct = clampPct(exact);
       computed = {
         exact,

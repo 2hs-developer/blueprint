@@ -64,6 +64,7 @@ describe('migrations and seed', () => {
       'cells',
       'goal_nodes',
       'goal_relations',
+      'plan_starts',
       'profiles',
       'reminders',
     ]);

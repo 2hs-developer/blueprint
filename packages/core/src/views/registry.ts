@@ -10,6 +10,7 @@ import {
   type ViewType,
 } from '@blueprint/shared-types';
 import type { GoalLike } from '../goal-graph/tree.js';
+import type { ComputeProgressOptions } from '../progress/rules.js';
 import { projectMandalart, type MandalartProjection } from '../mandalart/projection.js';
 import {
   projectMindmap,
@@ -27,7 +28,11 @@ export interface ViewProjector<TConfig, TOutput> {
   readonly viewType: ViewType;
   /** Validates `board_views.config` for this view. */
   parseConfig(config: unknown): TConfig;
-  project<T extends GoalLike>(nodes: readonly T[], config: TConfig): TOutput;
+  project<T extends GoalLike>(
+    nodes: readonly T[],
+    config: TConfig,
+    options?: ComputeProgressOptions,
+  ): TOutput;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -70,24 +75,24 @@ export const mandalartProjector: ViewProjector<
 > = {
   viewType: 'mandalart',
   parseConfig: (config) => MandalartViewConfigSchema.parse(config ?? {}),
-  project: (nodes, config) =>
-    projectMandalart(nodes, config) as unknown as MandalartProjection<GoalLike>,
+  project: (nodes, config, options) =>
+    projectMandalart(nodes, config, options) as unknown as MandalartProjection<GoalLike>,
 };
 
 /** Areas in board order, each with its actions (D-48). */
 export const taskListProjector: ViewProjector<TaskListViewConfig, TaskListProjection<GoalLike>> = {
   viewType: 'task_list',
   parseConfig: (config) => TaskListViewConfigSchema.parse(config ?? {}),
-  project: (nodes, config) =>
-    projectTaskList(nodes, config) as unknown as TaskListProjection<GoalLike>,
+  project: (nodes, config, options) =>
+    projectTaskList(nodes, config, options) as unknown as TaskListProjection<GoalLike>,
 };
 
 /** Core goal, areas and the actions of the open area (D-48). */
 export const mindmapProjector: ViewProjector<MindmapViewConfig, MindmapProjection<GoalLike>> = {
   viewType: 'mindmap',
   parseConfig: (config) => MindmapViewConfigSchema.parse(config ?? {}),
-  project: (nodes, config) =>
-    projectMindmap(nodes, config) as unknown as MindmapProjection<GoalLike>,
+  project: (nodes, config, options) =>
+    projectMindmap(nodes, config, options) as unknown as MindmapProjection<GoalLike>,
 };
 
 /** Registry with the implemented views: the three formats of D-48. */

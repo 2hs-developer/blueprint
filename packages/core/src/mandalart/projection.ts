@@ -7,7 +7,11 @@ import {
   type MandalartViewConfig,
 } from '@blueprint/shared-types';
 import { buildGoalTree, GoalGraphError, type GoalLike, type GoalTree } from '../goal-graph/tree.js';
-import { computeProgress, type ComputedProgress } from '../progress/rules.js';
+import {
+  computeProgress,
+  type ComputedProgress,
+  type ComputeProgressOptions,
+} from '../progress/rules.js';
 import {
   actionCoordinate,
   coreCoordinate,
@@ -96,13 +100,15 @@ function collectDescendants<T extends GoalLike>(tree: GoalTree<T>, goal: T, into
  *
  * Pure: goals are referenced, never copied or changed, so adding or switching
  * a view moves no Goal Graph data. Layout comes only from the view config.
+ * Pass `progressOptionsFor(board)` so the numbers match the database.
  */
 export function projectMandalart<T extends GoalLike>(
   nodes: readonly T[],
   config: MandalartViewConfig = {},
+  options: ComputeProgressOptions = {},
 ): MandalartProjection<T> {
   const tree = buildGoalTree(nodes);
-  const progress = computeProgress(tree);
+  const progress = computeProgress(tree, options);
   const placements = config.placements ?? {};
   const overflow: T[] = [];
 

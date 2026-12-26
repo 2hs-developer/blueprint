@@ -24,18 +24,32 @@ import { addDays, dateOfDayNumber, dayNumber, isoWeekday, weekStart } from './da
 //
 // A rule is a list of versions. Each applies from its `effective_from` until
 // the next one starts, so changing the rule never rewrites earlier weeks.
+//
+// A habit that starts together with its plan may be checked before that day
+// ("오늘 미리 해도 돼요"). Each such date is one more day of the period, planned
+// and done. Dates between it and the start are not planned, so none is missed.
+//
+// A stopped habit has a `last_date` on its newest version. Nothing is due
+// after it. When it is started again a new version follows, and the days in
+// between are not planned. Until then the rest of the plan still counts, so
+// stopping neither raises the percentage nor makes the goal "done".
 
 /** The part of a `goal_repeat_rules` row that the rules need. */
 export type HabitRule = Pick<
   GoalRepeatRule,
-  'effective_from' | 'kind' | 'weekdays' | 'times_per_week'
+  'effective_from' | 'kind' | 'weekdays' | 'times_per_week' | 'last_date'
 >;
 
 /** First and last local date (inclusive) that count for a habit. */
 export interface HabitPeriod {
   start: string;
   end: string;
+  /** The habit starts with its plan: checks before `start` count too. */
+  early?: boolean;
 }
+
+/** The part of a board that a habit's period needs. */
+export type HabitBoard = Pick<Board, 'year' | 'period_end'> & Partial<Pick<Board, 'period_start'>>;
 
 /** What streaks count: days for daily and weekday rules, weeks for N per week. */
 export type HabitUnit = 'day' | 'week';
@@ -65,19 +79,36 @@ function unitOf(rule: HabitRule): HabitUnit {
  * the plan ended runs to the end of the year it started in.
  * Returns null when the goal has no rule.
  */
-export function habitPeriod(
-  rules: readonly HabitRule[],
-  board: Pick<Board, 'year' | 'period_end'>,
-): HabitPeriod | null {
+export function habitPeriod(rules: readonly HabitRule[], board: HabitBoard): HabitPeriod | null {
   const first = sortedRules(rules)[0];
   if (!first) return null;
   const start = first.effective_from;
   const planEnd = board.period_end ?? `${board.year}-12-31`;
   const end = dayNumber(planEnd) >= dayNumber(start) ? planEnd : `${start.slice(0, 4)}-12-31`;
-  return { start, end };
+  return board.period_start === start ? { start, end, early: true } : { start, end };
 }
 
-/** The rule version in force on a date; null before the first one. */
+/** Checked days before the start that count, in order. */
+function earlyDays(period: HabitPeriod, checked: ReadonlySet<number>): number[] {
+  if (!period.early) return [];
+  const start = dayNumber(period.start);
+  return [...checked].filter((day) => day < start).sort((a, b) => a - b);
+}
+
+/**
+ * Whether a habit can be checked on a date before it starts: it starts with
+ * its plan, and the plan was already made (`createdOn`, a local date).
+ */
+export function canCheckEarly(period: HabitPeriod, date: string, createdOn: string): boolean {
+  return period.early === true && date < period.start && date >= createdOn;
+}
+
+/** The date is after the version was stopped. YYYY-MM-DD sorts as text. */
+function isStopped(rule: HabitRule, date: string): boolean {
+  return rule.last_date != null && date > rule.last_date;
+}
+
+/** The rule version in force on a date; null before the first one and while stopped. */
 export function ruleOn(rules: readonly HabitRule[], date: string): HabitRule | null {
   const day = dayNumber(date);
   let found: HabitRule | null = null;
@@ -85,7 +116,7 @@ export function ruleOn(rules: readonly HabitRule[], date: string): HabitRule | n
     if (dayNumber(rule.effective_from) > day) break;
     found = rule;
   }
-  return found;
+  return found && isStopped(found, date) ? null : found;
 }
 
 function inPeriod(period: HabitPeriod, date: string): boolean {
@@ -143,7 +174,15 @@ export function habitSlots(
 
   let index = -1;
   const last = dayNumber(period.end);
-  for (let day = dayNumber(period.start); day <= last; day += 1) {
+  const first = dayNumber(period.start);
+  const early = earlyDays(period, checked);
+  for (
+    let day = early.shift() ?? first;
+    day <= last;
+    day = early.shift() ?? Math.max(day + 1, first)
+  ) {
+    const isEarly = day < first;
+    if (isEarly) index = 0;
     while (index + 1 < versions.length && dayNumber(versions[index + 1]!.effective_from) <= day) {
       index += 1;
     }
@@ -151,6 +190,10 @@ export function habitSlots(
     if (!rule) continue;
     const date = dateOfDayNumber(day);
     const isChecked = checked.has(day);
+    if (index + 1 < versions.length && isStopped(rule, date)) {
+      closeWeek();
+      continue;
+    }
 
     if (rule.kind === 'weekly_count') {
       const key = `${index}:${weekStart(date)}`;
@@ -168,7 +211,7 @@ export function habitSlots(
     }
 
     closeWeek();
-    if (!ruleSchedules(rule, date)) continue;
+    if (!isEarly && !ruleSchedules(rule, date)) continue;
     slots.push({ unit: 'day', start: date, end: date, planned: 1, done: isChecked ? 1 : 0 });
   }
   closeWeek();
@@ -313,11 +356,20 @@ export function habitDay(
     const start = dayNumber(other.effective_from);
     if (start > dayNumber(date) && start <= to) to = start - 1;
   }
+  if (rule.last_date != null) to = Math.min(to, dayNumber(rule.last_date));
   let weekChecks = 0;
   for (let day = from; day <= to; day += 1) {
     if (checks.has(dateOfDayNumber(day))) weekChecks += 1;
   }
-  const week_target = Math.min(rule.times_per_week ?? 1, to - from + 1);
+  let days = to - from + 1;
+  if (from === dayNumber(period.start)) {
+    const early = earlyDays(period, new Set([...checks].map(dayNumber))).filter(
+      (day) => day >= dayNumber(monday),
+    ).length;
+    weekChecks += early;
+    days += early;
+  }
+  const week_target = Math.min(rule.times_per_week ?? 1, days);
   const week_done = Math.min(weekChecks, week_target);
   const wholeWeekTarget = Math.min(rule.times_per_week ?? 1, to - dayNumber(monday) + 1);
   return {

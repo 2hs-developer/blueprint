@@ -96,6 +96,29 @@ const PER_DAY = new RegExp(
   'i',
 );
 
+/**
+ * The title without the words that say `rule`, for screens that show the
+ * repeat under the name: "물 한 잔 매일" is "물 한 잔". Keeps "주말", which says
+ * more than once a week, and never returns an empty name.
+ */
+export function titleWithoutRepeat(title: string, rule: RepeatRuleInput): string {
+  if (/주말/.test(title)) return title;
+  const text = title.replace(/(^|\s)(?:일주일|1주일|한\s?주|1주)(?:에|당)?(?=\s|$)/g, '$1주');
+  const words = {
+    daily: /(?:^|\s)(?:매일|날마다)(?=\s|$)/,
+    weekly_count: new RegExp(`(?:${PER_WEEK.source}|(?:^|\\s)매\\s?주)(?:씩)?(?=\\s|$)`),
+    weekdays: new RegExp(
+      `(?:^|\\s)(?:매\\s?주\\s?)?(?:평일|주중|${DAY_LIST})(?:마다|에)?(?=\\s|$)`,
+    ),
+  }[rule.kind];
+  if (!words.test(text)) return title;
+  const name = text
+    .replace(words, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s,]+|[\s,]+$/g, '');
+  return name || title;
+}
+
 interface DaySet {
   days: number[];
   weekend: boolean;
