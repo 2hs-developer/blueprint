@@ -8,6 +8,7 @@ import type {
   HabitCheck,
   ProgressLog,
 } from '@blueprint/shared-types';
+import { countDoneThisWeek } from '@blueprint/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
 import {
@@ -644,6 +645,18 @@ describe('today api', () => {
       'check_date',
       '2027-03-21',
     ]);
+  });
+
+  it('hands over the logs it read, for the count of this week', async () => {
+    const { api, calls } = served();
+    const home = (await api.openHome(BOARD, CLOCK))!;
+    expect(home.logs.length).toBeGreaterThan(0);
+    expect(calls.filter((call) => call.method === 'rpc')).toHaveLength(1);
+    const { today, utcOffsetMinutes } = CLOCK;
+    const { rules, checks } = home.week;
+    const input = { goals: home.detail.goals, logs: home.logs, rules, checks, today };
+    // Only "운동화 사기" was finished; no habit was checked.
+    expect(countDoneThisWeek({ ...input, utcOffsetMinutes })).toBe(1);
   });
 
   it('returns null for a board that does not exist', async () => {

@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   addDays,
   habitDay,
-  isoWeekday,
   pickTodayGoals,
   rankHabits,
   summarizeActivity,
@@ -79,19 +78,16 @@ const check = (target: GoalNode, check_date: string): Check => ({
 });
 
 describe('order among habits', () => {
-  it('puts fixed weekdays first, then tight weeks, then the longest unchecked', () => {
+  const ranksOf = ({ rules, habits }: Setup, today: string, logs: TodayLog[], checks: Check[]) => {
+    const ranks = rankHabits(rules, checks, BOARD, logs, today, KST);
+    return habits.map((item) => ranks.get(item.id)!);
+  };
+
+  it('puts rare weekdays first, then own days, tight weeks and the longest unchecked', () => {
     // Saturday 6 March: two days left in the week.
     const today = '2027-03-06';
-    const plan = setup([
-      daily,
-      daily,
-      weekly(1),
-      weekly(2),
-      weekly(3),
-      on(6),
-      on(1, 2, 3, 4, 5, 6, 7),
-    ]);
-    const [recent, old, one, two, met, saturday, everyDay] = plan.habits as [
+    const plan = setup([daily, daily, weekly(1), weekly(2), weekly(3), on(1, 2, 3, 4, 6), on(6)]);
+    const [recent, old, one, two, met, workdays, saturday] = plan.habits as [
       GoalNode,
       GoalNode,
       GoalNode,
@@ -103,39 +99,79 @@ describe('order among habits', () => {
     const checks = [
       check(recent, '2027-03-05'),
       check(old, '2027-03-02'),
-      check(everyDay, '2027-03-03'),
+      check(workdays, '2027-03-04'),
       ...['2027-03-01', '2027-03-02', '2027-03-03'].map((date) => check(met, date)),
     ];
-    // Spare days: `two` 0, `one` 1. All seven weekdays is the same as daily.
+    const ranks = ranksOf(plan, today, [], checks);
+    expect(ranks.map((rank) => rank.rare_weekday).indexOf(true)).toBe(6);
+    expect(ranks.map((rank) => rank.spare_days)).toEqual([null, null, 1, 0, 2, null, null]);
+    expect(ranks.map((rank) => rank.days_unchecked)).toEqual([1, 4, 5, 5, 3, 2, 5]);
+    // Nobody's own day is a Saturday: the other days had fewer turns.
+    expect(ranks.some((rank) => rank.own_day)).toBe(false);
     expect(ids(list(plan, today, [], checks, 10))).toEqual([
       saturday.id,
       two.id,
       one.id,
       old.id,
-      everyDay.id,
+      workdays.id,
       recent.id,
     ]);
-    // On Monday nothing is tight: never checked ones in board order.
-    expect(ids(list(plan, MONDAY, [], [], 10))).toEqual(
-      [recent, old, one, two, met, everyDay].map((item) => item.id),
-    );
+    // Tuesday is the own day of the first daily habit, though the others wait longer.
+    const tuesday = ranksOf(plan, '2027-03-02', [], [check(recent, MONDAY)]);
+    expect(tuesday.map((rank) => rank.own_day)).toEqual([
+      true,
+      ...Array.from({ length: 6 }, () => false),
+    ]);
+    expect(ids(list(plan, '2027-03-02', [], [check(recent, MONDAY)], 10))[0]).toBe(recent.id);
   });
 
-  it('reads the last check of an earlier week from the logs', () => {
+  it('counts a habit on three or more weekdays like a daily one', () => {
+    const plan = setup([on(1, 2), on(1, 2, 3), on(1, 2, 3, 4, 5, 6, 7), daily]);
+    const ranks = ranksOf(plan, MONDAY, [], []);
+    expect(ranks.map((rank) => rank.rare_weekday)).toEqual([true, false, false, false]);
+  });
+
+  it('gives each habit one own day a week, spread evenly over the days it is due', () => {
+    const workday = on(1, 2, 3, 4, 5);
+    const plan = setup([...Array.from({ length: 9 }, () => daily), workday, workday, weekly(2)]);
+    const days = Array.from({ length: 7 }, (_, day) =>
+      ranksOf(plan, addDays(MONDAY, day), [], []).map((rank) => rank.own_day),
+    );
+    for (const habit of plan.habits.keys()) {
+      expect(days.filter((day) => day[habit])).toHaveLength(1);
+    }
+    expect(days.slice(5).some((day) => day[9] || day[10])).toBe(false);
+    for (const day of days) {
+      expect([1, 2]).toContain(day.filter(Boolean).length);
+    }
+  });
+
+  it('stops counting at seven days, from the start when never checked, and rotates ties', () => {
+    const plan = setup([daily, daily, daily]);
+    const [first] = plan.habits as [GoalNode];
+    const old = [checkLog(first, '2027-03-02')];
+    const waits = (today: string) =>
+      ranksOf(plan, today, old, []).map((rank) => rank.days_unchecked);
+    expect(waits('2027-03-03')).toEqual([2, 2, 2]);
+    expect(waits('2027-03-09')).toEqual([7, 7, 7]);
+    expect(waits('2027-04-20')).toEqual([7, 7, 7]);
+    const turns = [0, 1, 2].map((day) =>
+      ranksOf(plan, addDays('2027-04-20', day), old, []).map((rank) => rank.turn),
+    );
+    for (const turn of turns) expect([...turn].sort()).toEqual([0, 1, 2]);
+    expect(new Set(turns.map((turn) => turn.indexOf(0))).size).toBe(3);
+  });
+
+  it('reads the last check of an earlier week from the logs, not one taken back this week', () => {
     const plan = setup([daily, daily, daily]);
     const [first, second, third] = plan.habits as [GoalNode, GoalNode, GoalNode];
-    const logs = [checkLog(first, '2027-03-07'), checkLog(second, '2027-03-04')];
-    expect(ids(list(plan, '2027-03-08', logs, []))).toEqual([third.id, second.id, first.id]);
-  });
-
-  it('ignores a check of this week that was taken back', () => {
-    const plan = setup([daily, daily]);
-    const [first, second] = plan.habits as [GoalNode, GoalNode];
-    const logs = [checkLog(first, '2027-03-02')];
-    expect(ids(list(plan, '2027-03-03', logs, [check(second, '2027-03-01')]))).toEqual([
-      first.id,
-      second.id,
-    ]);
+    const logs = [
+      checkLog(first, '2027-03-07'),
+      checkLog(second, '2027-03-04'),
+      checkLog(third, '2027-03-08'),
+    ];
+    const waits = ranksOf(plan, '2027-03-09', logs, []).map((rank) => rank.days_unchecked);
+    expect(waits).toEqual([2, 5, 7]);
   });
 
   it('keeps the order all day, also when an earlier date is checked or unchecked', () => {
@@ -162,6 +198,9 @@ describe('order among habits', () => {
     expect(ids(evening)).toEqual(ids(morning));
     expect(ids(morning).slice(0, 5)).toEqual([c.id, d.id, b.id, e.id, a.id]);
     expect(evening.picks[0]!.done_today).toBe(true);
+    expect(rankHabits(plan.rules, after, BOARD, logs, today, KST)).toEqual(
+      rankHabits(plan.rules, before, BOARD, [], today, KST),
+    );
   });
 
   it('leaves goals with a date where they were', () => {
@@ -197,58 +236,80 @@ describe('order among habits', () => {
   });
 });
 
-describe('two weeks with 14 habits', () => {
-  it('shows every habit, and the Sunday one on Sunday', () => {
-    const plan = setup(
-      [
-        daily,
-        daily,
-        daily,
-        daily,
-        daily,
-        daily,
-        weekly(3),
-        weekly(3),
-        weekly(2),
-        weekly(2),
-        weekly(1),
-        weekly(1),
-        on(2, 4),
-        on(7),
-      ],
-      [{}, {}, { progress_pct: 30 }],
-      8,
-    );
-    const sunday = plan.habits[13]!;
+describe('two weeks on the home (4 rows)', () => {
+  const DAYS = 14;
+  const workdays = on(1, 2, 3, 4, 5);
+  const MIX = [
+    ...Array.from({ length: 6 }, () => daily),
+    ...[3, 3, 2, 2, 1, 1].map(weekly),
+    on(2, 4),
+    on(7),
+  ];
+
+  /** Someone who checks every habit shown, except the ones they ignore. */
+  function simulate(repeats: Repeat[], ignored: number[] = []) {
+    resetIds();
+    const plan = setup(repeats, [{}, {}, { progress_pct: 30 }], 8);
     const logs: TodayLog[] = [];
-    let checks: Check[] = [];
-    const shown = new Map<string, string[]>();
-    for (let day = 0; day < 14; day += 1) {
+    const checks: Check[] = [];
+    const days = Array.from({ length: DAYS }, (_, day) => {
       const today = addDays(MONDAY, day);
-      // What the home reads: this week's checks, today's logs and per goal the latest before.
-      const latest = new Map(logs.map((log) => [log.goal_node_id, log]));
+      // What the home reads: this week's checks and per goal the latest log before today.
+      const latest = [...new Map(logs.map((log) => [log.goal_node_id, log])).values()];
       const week = checks.filter((item) => item.check_date >= weekStart(today));
-      const result = list(plan, today, [...latest.values()], week);
-      expect(result.picks).toHaveLength(4);
-      expect(result.picks.some((pick) => !pick.habit)).toBe(true);
-      const habits = result.picks.filter((pick) => pick.habit).map((pick) => pick.goal);
-      const doneLogs = habits.map((item) => checkLog(item, today));
-      const doneChecks = habits.map((item) => check(item, today));
-      const evening = list(
-        plan,
-        today,
-        [...latest.values(), ...doneLogs],
-        [...week, ...doneChecks],
-      );
-      expect(ids(evening)).toEqual(ids(result));
+      const states = summarizeHabits(plan.rules, week, BOARD, today);
+      const morning = list(plan, today, latest, week);
+      expect(morning.picks).toHaveLength(4);
+      expect(morning.picks.some((pick) => !pick.habit)).toBe(true);
+      const shown = morning.picks.filter((pick) => pick.habit).map((pick) => pick.goal);
+      const done = shown.filter((item) => !ignored.includes(plan.habits.indexOf(item)));
+      const doneLogs = done.map((item) => checkLog(item, today));
+      const doneChecks = done.map((item) => check(item, today));
+      const evening = list(plan, today, [...latest, ...doneLogs], [...week, ...doneChecks]);
+      expect(ids(evening)).toEqual(ids(morning));
       logs.push(...doneLogs);
-      checks = [...checks, ...doneChecks];
-      for (const item of habits) shown.set(item.id, [...(shown.get(item.id) ?? []), today]);
-    }
-    expect(plan.habits.filter((item) => !shown.has(item.id))).toEqual([]);
-    expect(shown.get(sunday.id)).toEqual(['2027-03-07', '2027-03-14']);
-    expect(shown.get(sunday.id)!.map(isoWeekday)).toEqual([7, 7]);
+      checks.push(...doneChecks);
+      return {
+        shown: plan.habits.map((item) => shown.includes(item)),
+        // This week's target is reached: nothing left to show.
+        rests: plan.habits.map(({ id }) => states.get(id)!.scheduled && !states.get(id)!.due),
+      };
+    });
+    /** Per habit: the fewest showings in any 7 days in a row without a rest. */
+    const fewest = plan.habits.map((_, habit) => {
+      const counts = Array.from({ length: DAYS - 6 }, (_, from) => days.slice(from, from + 7))
+        .filter((span) => !span.some((day) => day.rests[habit]))
+        .map((span) => span.filter((day) => day.shown[habit]).length);
+      return Math.min(...counts, DAYS);
+    });
+    return {
+      fewest,
+      shownOn: (habit: number) => days.flatMap((day, n) => (day.shown[habit] ? [n] : [])),
+    };
+  }
+
+  it('shows every habit of a mixed board every week, and the Sunday one on Sunday', () => {
+    const { fewest, shownOn } = simulate(MIX);
+    expect(Math.min(...fewest), fewest.join(',')).toBeGreaterThanOrEqual(1);
+    for (const habit of MIX.keys()) expect(shownOn(habit).length).toBeGreaterThanOrEqual(2);
+    expect(shownOn(13)).toEqual([6, 13]);
   });
+
+  it('shows four Monday to Friday habits and six daily ones every week', () => {
+    const { fewest } = simulate([
+      ...Array.from({ length: 4 }, () => workdays),
+      ...Array.from({ length: 6 }, () => daily),
+    ]);
+    expect(Math.min(...fewest), fewest.join(',')).toBeGreaterThanOrEqual(1);
+  });
+
+  it.each([[[0, 1, 2]], [[3, 6, 10]], [[6, 7, 8]], [[9, 12, 13]]])(
+    'still shows every habit every week when %j are never checked',
+    (ignored) => {
+      const { fewest } = simulate(MIX, ignored);
+      expect(Math.min(...fewest), fewest.join(',')).toBeGreaterThanOrEqual(1);
+    },
+  );
 });
 
 describe('a first week that began late', () => {

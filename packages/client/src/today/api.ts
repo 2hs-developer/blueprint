@@ -40,6 +40,11 @@ export interface OpenedHome {
   model: HomeModel;
   detail: BoardDetail;
   week: HabitWeek;
+  /**
+   * Today's logs plus each goal's latest change before today: with
+   * `detail.goals` and `week`, all that `countDoneThisWeek` needs.
+   */
+  logs: ProgressLog[];
 }
 
 const cannotUndo = () => new AppError('invalid_input', '그 뒤에 다시 바뀌어서 되돌릴 수 없어요.');
@@ -99,8 +104,9 @@ export function createTodayApi(client: SupabaseClient, boards: BoardsApi, habits
       habits.listWeek(boardId, clock.today),
     ]);
     if (!detail) return null;
-    const model = buildHomeModel(detail, [...todayLogs, ...lastLogs], clock, limit, week);
-    return { model, detail, week };
+    const logs = [...todayLogs, ...lastLogs];
+    const model = buildHomeModel(detail, logs, clock, limit, week);
+    return { model, detail, week, logs };
   }
 
   return {

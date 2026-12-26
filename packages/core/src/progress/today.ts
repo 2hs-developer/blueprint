@@ -36,13 +36,21 @@
  * 1o. Order among habits (`habitRanks`, from `rankHabits`). Goals due today
  *    keep their place among the habits by board position; the places of the
  *    habits are filled in this order:
- *      1. fixed weekdays (not all seven): today's chance does not come back;
- *      2. N per week with at most `TIGHT_SPARE_DAYS` days to spare for what is
+ *      1. fixed on one or two weekdays (`RARE_WEEKDAYS`): the chance does not
+ *         come back soon. More weekdays than that compete like a daily habit;
+ *      2. every other habit on its own day: one weekday of those it can be
+ *         done on, given out so that the days are filled evenly. Whatever the
+ *         user ignores, each habit due that day gets this turn every week, as
+ *         long as the places are enough;
+ *      3. N per week with at most `TIGHT_SPARE_DAYS` days to spare for what is
  *         left of this week's target, fewest spare days first;
- *      3. every other habit.
- *    Inside each: longest unchecked first (never checked counts as longest),
- *    then board position. All of it is the state at the start of today: a check
- *    or uncheck made today, for whichever date, does not change the order.
+ *      4. the rest.
+ *    Inside each: longest unchecked first, in days since the last check or
+ *    since the repeat began, but never more than `MAX_DAYS_UNCHECKED`, so an
+ *    ignored habit does not hold a place forever. Ties follow a rotation that
+ *    moves on every day. All of it comes from the date, the rules and the
+ *    checks at the start of today: a check or uncheck made today, for
+ *    whichever date, does not change the order.
  *
  * 2. Reason and order. Each candidate gets the first reason that applies; the
  *    list is ordered by reason, then by the key given, then by board position
@@ -117,7 +125,7 @@ import type {
   ProgressLog,
 } from '@blueprint/shared-types';
 import { buildGoalTree, type GoalLike } from '../goal-graph/tree.js';
-import { weekStart } from '../habits/dates.js';
+import { isoWeekday, weekStart } from '../habits/dates.js';
 import { habitDay, habitPeriod, ruleOn, type HabitDay, type HabitRule } from '../habits/rules.js';
 
 export const TODAY_PICK_LIMIT = 5;
@@ -129,6 +137,10 @@ export const MAX_PICKS_PER_AREA = 2;
 export const DEFAULT_STALE_DAYS = 7;
 /** An N-per-week habit is tight with this many days to spare, or fewer. */
 export const TIGHT_SPARE_DAYS = 1;
+/** A habit fixed on at most this many weekdays goes first on those days. */
+export const RARE_WEEKDAYS = 2;
+/** Waiting longer than this does not move a habit further up. */
+export const MAX_DAYS_UNCHECKED = 7;
 
 const STALE_DAYS_BY_PERIOD: Record<GoalPeriod, number> = {
   day: 2,
@@ -176,15 +188,19 @@ export interface TodayHabit {
 
 /** What orders a habit among the habits due today (rule 1o), as of the start of today. */
 export interface HabitRank {
-  /** Repeats on fixed weekdays, not on all seven. */
-  fixed_weekday: boolean;
+  /** Fixed on at most `RARE_WEEKDAYS` weekdays. */
+  rare_weekday: boolean;
+  /** Today is the weekday of its weekly turn. */
+  own_day: boolean;
   /**
    * N per week: days left this week, today included, minus checks still
    * needed; never below 0. Null for other rules.
    */
   spare_days: number | null;
-  /** Latest checked date before today. Null when none is known. */
-  last_checked: string | null;
+  /** Days since the last check before today, or the start; at most `MAX_DAYS_UNCHECKED`. */
+  days_unchecked: number;
+  /** Place in today's rotation, 0 first; different for every habit of the board. */
+  turn: number;
 }
 
 /** Progress history split around the start of the user's day. */
@@ -340,21 +356,22 @@ function compareHabits<T extends TodayGoalLike>(
   b: Candidate<T>,
   ranks: ReadonlyMap<string, HabitRank>,
 ): number {
-  // [group, spare days]
-  const urgency = (rank: HabitRank | undefined): [number, number] => {
-    if (rank?.fixed_weekday) return [0, 0];
-    const spare = rank?.spare_days ?? null;
-    return spare !== null && spare <= TIGHT_SPARE_DAYS ? [1, spare] : [2, 0];
-  };
   const [rankA, rankB] = [ranks.get(a.goal.id), ranks.get(b.goal.id)];
+  if (!rankA || !rankB) return a.boardIndex - b.boardIndex;
+  // [group, spare days]
+  const urgency = ({ rare_weekday, own_day, spare_days }: HabitRank): [number, number] => {
+    if (rare_weekday) return [0, 0];
+    if (own_day) return [1, 0];
+    return spare_days !== null && spare_days <= TIGHT_SPARE_DAYS ? [2, spare_days] : [3, 0];
+  };
   const [groupA, spareA] = urgency(rankA);
   const [groupB, spareB] = urgency(rankB);
-  if (groupA !== groupB) return groupA - groupB;
-  if (spareA !== spareB) return spareA - spareB;
-  // YYYY-MM-DD sorts as text; never checked ('') comes first.
-  const [lastA, lastB] = [rankA?.last_checked ?? '', rankB?.last_checked ?? ''];
-  if (lastA !== lastB) return lastA < lastB ? -1 : 1;
-  return a.boardIndex - b.boardIndex;
+  return (
+    groupA - groupB ||
+    spareA - spareB ||
+    rankB.days_unchecked - rankA.days_unchecked ||
+    rankA.turn - rankB.turn
+  );
 }
 
 /** All candidates in the order of rule 2, the habits among them in that of rule 1o. */
@@ -668,21 +685,58 @@ export function rankHabits(
   const startChecks = [...datesByGoal].flatMap(([goal_node_id, dates]) =>
     [...dates].map((check_date) => ({ goal_node_id, check_date })),
   );
+  // By id, so every device agrees and moving a goal on the board changes nothing.
+  const goalIds = [...new Set(rules.map((rule) => rule.goal_node_id))].sort();
+  const rulesOf = (goalId: string) => rules.filter((rule) => rule.goal_node_id === goalId);
+  const weekdaysOf = new Map(
+    goalIds.map((goalId) => {
+      const rule = ruleOn(rulesOf(goalId), today);
+      return [goalId, (rule?.kind === 'weekdays' && rule.weekdays) || EVERY_WEEKDAY];
+    }),
+  );
+  const ownDays = weeklyTurns(weekdaysOf);
   const ranks = new Map<string, HabitRank>();
   for (const [goalId, day] of summarizeHabits(rules, startChecks, board, today)) {
-    const rule = ruleOn(
-      rules.filter((item) => item.goal_node_id === goalId),
-      today,
-    );
-    const before = [...datesOf(goalId)].filter((date) => date < today).sort();
+    const starts = rulesOf(goalId).map((rule) => rule.effective_from);
+    const before = [...datesOf(goalId)].filter((date) => date < today);
+    // YYYY-MM-DD sorts as text.
+    const since = before.sort().at(-1) ?? starts.sort()[0]!;
+    const count = goalIds.length;
     ranks.set(goalId, {
-      fixed_weekday: rule?.kind === 'weekdays' && (rule.weekdays ?? []).length < 7,
+      rare_weekday: weekdaysOf.get(goalId)!.length <= RARE_WEEKDAYS,
+      own_day: ownDays.get(goalId) === isoWeekday(today),
       spare_days:
         day.week_target === null || day.week_days_left === null
           ? null
           : Math.max(0, day.week_days_left - (day.week_target - (day.week_done ?? 0))),
-      last_checked: before.at(-1) ?? null,
+      days_unchecked: Math.min(MAX_DAYS_UNCHECKED, Math.max(0, calendarDaysBetween(since, today))),
+      turn: (goalIds.indexOf(goalId) + count - (dayNumber(today) % count)) % count,
     });
   }
   return ranks;
+}
+
+const EVERY_WEEKDAY: readonly number[] = [1, 2, 3, 4, 5, 6, 7];
+
+/**
+ * One weekday (1 Monday - 7 Sunday) for every habit that is not rare, on the
+ * day with the fewest turns so far among those it can be done on. The habits
+ * with the least choice go first; rare ones only fill their own days.
+ */
+function weeklyTurns(weekdaysOf: ReadonlyMap<string, readonly number[]>): Map<string, number> {
+  const load = new Map<number, number>();
+  const add = (weekday: number) => load.set(weekday, (load.get(weekday) ?? 0) + 1);
+  const turns = new Map<string, number>();
+  for (const [goalId, weekdays] of [...weekdaysOf].sort((a, b) => a[1].length - b[1].length)) {
+    if (weekdays.length <= RARE_WEEKDAYS) {
+      weekdays.forEach(add);
+      continue;
+    }
+    const least = weekdays.reduce((best, weekday) =>
+      (load.get(weekday) ?? 0) < (load.get(best) ?? 0) ? weekday : best,
+    );
+    add(least);
+    turns.set(goalId, least);
+  }
+  return turns;
 }
