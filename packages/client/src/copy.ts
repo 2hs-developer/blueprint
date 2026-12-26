@@ -143,6 +143,7 @@ export const COPY = {
   },
   repeat: {
     question: '얼마나 자주 할까요?',
+    suggest: (label: string) => `${label} 반복으로 해 둘까요?`,
     weekdays: '어느 요일에 할까요?',
     times: '일주일에 몇 번 할까요?',
     pickDay: '요일을 하나 이상 골라 주세요.',
