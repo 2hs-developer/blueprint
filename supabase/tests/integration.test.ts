@@ -51,12 +51,16 @@ async function prepared<T>(
   return result as T;
 }
 
-const insertLogs = (tx: Transaction, goalId: string, count: number, age: string) =>
-  tx.query(
+/** History that is already there, whatever the limit says about new rows. */
+async function insertLogs(tx: Transaction, goalId: string, count: number, age: string) {
+  await tx.exec('alter table public.progress_logs disable trigger progress_logs_limit');
+  await tx.query(
     `insert into public.progress_logs (goal_node_id, previous_pct, new_pct, source, logged_at)
      select $1, 0, 10, 'web', now() - $3::interval from generate_series(1, $2::int)`,
     [goalId, count, age],
   );
+  await tx.exec('alter table public.progress_logs enable trigger progress_logs_limit');
+}
 
 const logsOf = (tx: Transaction | PGlite, goalId: string) =>
   rowsOf<ProgressLog>(tx, 'progress_logs', 'goal_node_id = $1', [goalId]);

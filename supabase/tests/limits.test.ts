@@ -197,10 +197,12 @@ describe('AI drafts: daily total across all users', () => {
   it('defaults to 1000 a day and keeps the per-user limit', async () => {
     const seen = await asRole(db, 'service_role', null, async (tx) => {
       await tx.query(`delete from public.ai_draft_requests`);
-      await tx.query(
-        `insert into public.ai_draft_requests (user_id) select $1 from generate_series(1, 999)`,
-        [DEMO_USER],
-      );
+      // The total is a number of its own (20261226000900).
+      await tx.exec(`
+        reset role;
+        insert into app.ai_draft_totals (hour, used) values (date_trunc('hour', now()), 999);
+        set local role service_role;
+      `);
       const claim = async () =>
         (await one<{ ok: boolean }>(tx, `select public.ai_claim_draft($1, 3) as ok`, [OTHER_USER]))
           .ok;

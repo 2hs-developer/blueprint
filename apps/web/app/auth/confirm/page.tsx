@@ -1,8 +1,8 @@
 'use client';
 
-import { isValidPassword, toAppError } from '@blueprint/client';
+import { isValidPassword, toAppError, type RecoveryProof } from '@blueprint/client';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAccount } from '../../../components/account';
 import {
   Brand,
@@ -13,12 +13,15 @@ import {
   SetupNeeded,
   TextField,
 } from '../../../components/ui';
+import { readAuthLink } from './link';
 
 type View = 'checking' | 'new_password' | 'confirmed' | 'expired';
 
 /**
  * Landing page for links in account emails (email confirmation, password reset).
- * The Supabase client signs the user in from the link when it can; when the
+ * A password reset link works in any browser: what it carries is taken out of
+ * the address at once and used when the new password is sent. For other links
+ * the Supabase client signs the user in from the link when it can; when the
  * link was opened in another browser the email is still confirmed, so the user
  * is asked to log in.
  */
@@ -29,8 +32,22 @@ export default function AuthConfirmPage() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** From a reset link, until it is used. */
+  const proof = useRef<RecoveryProof | null>(null);
+  /** This page was opened by a reset link: nothing else decides the view. */
+  const byLink = useRef(false);
 
   useEffect(() => {
+    const link = readAuthLink(window.location.href);
+    if (link.cleanUrl) window.history.replaceState(window.history.state, '', link.cleanUrl);
+    if (!link.recovery) return;
+    proof.current = link.recovery;
+    byLink.current = true;
+    setView('new_password');
+  }, []);
+
+  useEffect(() => {
+    if (byLink.current) return;
     if (status === 'loading' || status === 'unconfigured') return;
     const params = new URLSearchParams(window.location.search);
     const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
@@ -55,10 +72,16 @@ export default function AuthConfirmPage() {
     setBusy(true);
     setError(null);
     try {
+      if (proof.current) {
+        await api.openRecovery(proof.current);
+        proof.current = null;
+      }
       await api.updatePassword(password);
       router.replace('/');
     } catch (cause) {
-      setError(toAppError(cause).message);
+      const failure = toAppError(cause);
+      if (byLink.current && failure.code === 'session_expired') setView('expired');
+      setError(failure.message);
       setBusy(false);
     }
   }
