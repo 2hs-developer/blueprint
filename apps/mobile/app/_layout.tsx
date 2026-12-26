@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AccountProvider, useAccount } from '../src/account';
 import { FONT_FILES } from '../src/lib/fonts';
+import { RemindersProvider } from '../src/reminders/provider';
 
 /** A link into the app opens over the home, so "back" always has a place to go. */
 export const unstable_settings = { anchor: 'index' };
@@ -27,7 +28,9 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AccountProvider>
-        <Screens />
+        <RemindersProvider>
+          <Screens />
+        </RemindersProvider>
       </AccountProvider>
     </SafeAreaProvider>
   );
