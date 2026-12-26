@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blueprint 시안 A — 오늘 중심</title>
+<style>
+/* ---------- Document chrome (always light, see screen-spec UX-04) ---------- */
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:#ECEEF2;color:#14161A;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic","Noto Sans KR","Segoe UI",sans-serif;font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.doc{max-width:1680px;margin:0 auto;padding:28px 28px 80px}
+.doc h1{font-size:28px;margin:0 0 6px;letter-spacing:-.02em}
+.doc > h2,section > h2{font-size:22px;margin:56px 0 8px;letter-spacing:-.01em}
+
+.doc > p{margin:0 0 8px;max-width:820px;color:#3B4150}
+.lead{font-size:16px}
+.toolbar{position:sticky;top:0;z-index:20;display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 0;background:#ECEEF2;border-bottom:1px solid #D9DDE4;margin-bottom:8px}
+.toolbar .lbl{font-size:13px;font-weight:700;color:#3B4150}
+.seg-doc{display:inline-flex;background:#fff;border:1px solid #D9DDE4;border-radius:12px;padding:3px}
+.seg-doc button{font:inherit;font-size:13px;font-weight:700;min-height:38px;padding:0 14px;border:0;border-radius:9px;background:transparent;color:#3B4150;cursor:pointer}
+.seg-doc button[aria-pressed="true"]{background:#14161A;color:#fff}
+.hint{font-size:13px;color:#4A5160}
+.notes{max-width:820px;margin:0 0 14px;padding:14px 18px 14px 34px;background:#fff;border:1px solid #D9DDE4;border-radius:14px;color:#2A2F3A;font-size:14px}
+.notes li{margin:3px 0}
+.frames{display:flex;flex-wrap:wrap;gap:26px 30px;align-items:flex-start;padding:6px 0}
+figure{margin:0}
+figcaption{font-size:13px;font-weight:700;color:#3B4150;margin:0 0 4px 12px}
+table.ux{border-collapse:collapse;background:#fff;border:1px solid #D9DDE4;border-radius:14px;overflow:hidden;max-width:980px;width:100%;font-size:14px}
+table.ux th,table.ux td{padding:10px 14px;text-align:left;border-bottom:1px solid #E3E6EB;vertical-align:top}
+table.ux th{background:#F6F7F9;font-size:13px}
+table.ux tr:last-child td{border-bottom:0}
+.pass{display:inline-block;font-weight:800;color:#116630}
+.doc ul.plain{max-width:900px;padding-left:20px;color:#2A2F3A;font-size:14px}
+.doc ul.plain li{margin:5px 0}
+code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:#E3E6EB;padding:1px 5px;border-radius:5px}
+
+/* ---------- Theme tokens (packages/client/src/theme/tokens.ts) ---------- */
+.t-light{--canvas:#F6F7F9;--surface:#FFFFFF;--surface-alt:#EEF0F4;--border:#E3E6EB;--text:#14161A;--muted:#5B6270;--accent:#2B59FF;--on-accent:#FFFFFF;--accent-soft:#E9EEFF;--danger:#B42318;--danger-soft:#FDECEA;--success:#157F3B;
+  /* proposed additions: control outline (3:1 on surface) and wallpaper for the widget frame */
+  --outline:#808999;--wall:#DDE3EE;--wall2:#F1ECE4;--bezel:#14161A;
+  --a1:#1E8E5A;--a2:#7A4BD6;--a3:#A86200;--a4:#0E7C86;--a5:#C2410C;--a6:#C0347B;--a7:#56751A;--a8:#5B6270}
+.t-dark{--canvas:#0F1115;--surface:#171A21;--surface-alt:#1F232C;--border:#2A303B;--text:#F2F4F8;--muted:#9AA3B2;--accent:#6E8FFF;--on-accent:#0F1115;--accent-soft:#1D2542;--danger:#FF6B5E;--danger-soft:#3A1C1A;--success:#4CC38A;
+  --outline:#737D8F;--wall:#1A1F2B;--wall2:#0C0E13;--bezel:#000000;
+  --a1:#4CC38A;--a2:#A98BFF;--a3:#E0A83C;--a4:#4CC3CE;--a5:#FF8F5E;--a6:#F27DB4;--a7:#A3C552;--a8:#9AA3B2}
+
+/* ---------- Phone frame: exactly 375 x 812 ---------- */
+.phone{width:375px;height:812px;position:relative;overflow:hidden;border-radius:42px;margin:12px;background:var(--canvas);color:var(--text);box-shadow:0 0 0 10px var(--bezel),0 0 0 11px #3A3F4A,0 26px 50px rgba(15,17,21,.2);font-size:15px;line-height:1.35;letter-spacing:-.01em}
+:where(.phone) button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;text-align:left;cursor:pointer;letter-spacing:inherit}
+.phone button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.phone h2,.phone h3,.phone h4,.phone p,.phone ul{margin:0;padding:0}
+.phone ul{list-style:none}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column}
+.sb{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:8px 28px 0;font-size:14px;font-weight:700}
+.sb .ic{display:flex;gap:5px;align-items:center}
+.body{flex:1;min-height:0;padding:0 16px 30px;display:flex;flex-direction:column}
+.body > *{flex:none}
+.homebar{position:absolute;left:50%;bottom:8px;width:134px;height:5px;margin-left:-67px;border-radius:3px;background:var(--text);opacity:.85;z-index:6}
+.muted{color:var(--muted)}
+.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.i.s{width:14px;height:14px}
+
+/* Shared controls. One button spec (UX-04): 44 min height, 16 padding, 14 radius, 13/800 */
+.btn{min-height:44px;padding:0 16px!important;border-radius:14px;font-size:13px!important;font-weight:800;line-height:1.2;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-align:center!important}
+.btn-1{background:var(--accent)!important;color:var(--on-accent)!important}
+.btn-2{background:var(--surface-alt)!important;color:var(--text)!important}
+.btn-block{display:flex;width:100%}
+.icon-btn{width:44px;height:44px;display:inline-flex!important;align-items:center;justify-content:center;border-radius:14px;flex:none}
+.txt-btn{min-height:44px;min-width:44px;padding:0 8px!important;font-size:13px!important;font-weight:800;color:var(--accent)!important;display:inline-flex;align-items:center;gap:2px;flex:none}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:20px}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}
+.bar{height:6px;border-radius:3px;background:var(--surface-alt);overflow:hidden}
+.bar > i{display:block;height:100%;border-radius:3px;background:var(--accent)}
+.pill{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:999px;font-size:11px;font-weight:800;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
+
+/* ---------- Home (S-01, today-first) ---------- */
+.hdr{height:48px;flex:none;display:flex;align-items:center;justify-content:space-between;margin-right:-10px}
+.brand{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:800}
+.logo{width:28px;height:28px;border-radius:8px;background:#fff;border:1px solid var(--border);display:block}
+.hero{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0 14px}
+.hero .date{font-size:13px;font-weight:600;color:var(--muted)}
+.hero h2{font-size:28px;font-weight:800;letter-spacing:-.03em;line-height:1.2;margin-top:2px}
+.hero h2 em{font-style:normal;color:var(--accent)}
+.pips{display:flex;gap:4px;margin-top:10px;align-items:center}
+.pips i{width:22px;height:6px;border-radius:3px;background:var(--border)}
+.pips i.on{background:var(--accent)}
+.pips span{font-size:13px;font-weight:600;color:var(--muted);margin-left:6px}
+.ring-btn{display:flex!important;flex-direction:column;align-items:center;gap:2px;min-width:92px;padding:4px 0!important;text-align:center!important;flex:none}
+.ring{position:relative;display:block}
+.ring svg{display:block;transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:800;letter-spacing:-.02em}
+.ring-btn .cap{font-size:12px;font-weight:600;color:var(--muted)}
+.ring-btn .go{font-size:12px;font-weight:800;color:var(--accent)}
+.today{overflow:hidden}
+.row{display:flex;align-items:center;min-height:64px;padding:0 6px 0 4px;border-top:1px solid var(--border)}
+.row:first-child{border-top:0}
+.chk{width:44px;height:44px;display:flex!important;align-items:center;justify-content:center;flex:none;border-radius:50%}
+.chk i{width:26px;height:26px;border-radius:50%;border:2px solid var(--accent);display:flex;align-items:center;justify-content:center;color:transparent;background:var(--surface)}
+.chk.on i{background:var(--accent);color:var(--on-accent)}
+.chk svg{width:15px;height:15px;stroke-width:2.6}
+.row-main{flex:1;min-width:0;min-height:64px;padding:9px 4px 9px 4px!important;display:flex!important;flex-direction:column;justify-content:center;gap:3px}
+.ttl{font-size:15px;font-weight:700;line-height:1.3;word-break:keep-all;overflow-wrap:anywhere}
+.done .ttl{color:var(--muted);text-decoration:line-through;font-weight:600}
+.meta{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--muted);flex-wrap:wrap}
+.meta .why{display:inline-flex;align-items:center;gap:3px}
+.meta .why.urgent{color:var(--danger)}
+.meta .why.ok{color:var(--success)}
+.bump{width:60px;height:44px;display:flex!important;align-items:center;justify-content:center;flex:none}
+.bump span{height:34px;min-width:54px;padding:0 8px;border-radius:12px;background:var(--surface-alt);color:var(--text);font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.list-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:0 0 0 6px;font-size:12px;color:var(--muted);font-weight:600}
+.sec-h{display:flex;align-items:center;justify-content:space-between;margin-top:8px;min-height:44px}
+.sec-h h3{font-size:13px;font-weight:800;color:var(--muted)}
+.board-row{display:flex!important;align-items:center;gap:12px;width:100%;min-height:58px;padding:8px 10px 8px 12px!important;margin-top:8px}
+.board-row:first-of-type{margin-top:4px}
+.heat{display:grid;grid-template-columns:repeat(3,10px);gap:2px;flex:none}
+.heat i{width:10px;height:10px;border-radius:2.5px;border:1.5px solid var(--outline)}
+.heat i.d{background:var(--accent);border-color:var(--accent)}
+.heat i.p{border-color:var(--accent);background:linear-gradient(to top,var(--accent) 50%,transparent 50%)}
+.heat i.c{background:var(--text);border-color:var(--text)}
+.board-row .bt{flex:1;min-width:0}
+.board-row .bt b{display:block;font-size:14px;font-weight:800}
+.board-row .bt span{font-size:12px;color:var(--muted);font-weight:600}
+.board-row .pc{font-size:16px;font-weight:800}
+.toast{position:absolute;left:16px;right:16px;bottom:26px;z-index:5;min-height:52px;border-radius:16px;background:var(--text);color:var(--canvas);display:flex;align-items:center;gap:8px;padding:4px 6px 4px 16px;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.toast span{flex:1;min-width:0;word-break:keep-all}
+.toast button{min-height:44px;padding:0 12px;font-size:13px;font-weight:800;color:var(--canvas);text-decoration:underline;flex:none}
+.center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;padding:0 12px 60px}
+.center h2{font-size:22px;font-weight:800;letter-spacing:-.02em}
+.center p{font-size:14px;color:var(--muted);font-weight:500;max-width:270px;word-break:keep-all}
+.center .btn{margin-top:14px;min-width:220px}
+.badge-ic{width:64px;height:64px;border-radius:20px;background:var(--surface-alt);display:flex;align-items:center;justify-content:center;color:var(--muted);margin-bottom:6px}
+.badge-ic .i{width:28px;height:28px}
+
+/* ---------- New plan (S-02) ---------- */
+.nav{height:48px;flex:none;display:flex;align-items:center;justify-content:space-between;margin:0 -10px}
+.nav .step{font-size:12px;font-weight:700;color:var(--muted);padding-right:12px}
+.q h2{font-size:24px;font-weight:800;letter-spacing:-.03em;line-height:1.3;word-break:keep-all}
+.q p{font-size:14px;color:var(--muted);margin-top:6px;font-weight:500;word-break:keep-all}
+.ta{margin-top:18px;min-height:132px;padding:14px;border-radius:14px;background:var(--surface);border:2px solid var(--accent);font-size:16px;line-height:1.5;font-weight:500;word-break:keep-all}
+.caret{display:inline-block;width:2px;height:19px;background:var(--accent);vertical-align:-3px;margin-left:1px}
+.under{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:600;color:var(--muted);min-height:44px}
+.fold{display:flex!important;align-items:center;justify-content:space-between;width:100%;min-height:48px;padding:0 4px!important;border-top:1px solid var(--border);font-size:14px;font-weight:700}
+.fold span.v{color:var(--muted);font-weight:600;font-size:13px;display:inline-flex;align-items:center;gap:4px}
+.say{display:flex;align-items:flex-end;gap:10px;margin-top:auto;padding-bottom:6px}
+.say p{background:var(--surface);border:1px solid var(--border);border-radius:14px 14px 14px 4px;padding:10px 12px;font-size:13px;font-weight:600;color:var(--text);word-break:keep-all;margin-bottom:22px}
+.rec{padding:14px}
+.rec .k{font-size:12px;font-weight:800;color:var(--accent)}
+.rec h3{font-size:17px;font-weight:800;margin-top:2px}
+.rec .why1{font-size:13px;color:var(--muted);font-weight:600;margin-top:2px}
+.pv{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:12px}
+.pv div{height:46px;border-radius:10px;background:var(--surface-alt);display:flex;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:700}
+.pv div.core{background:var(--accent-soft);color:var(--accent);font-size:12px;font-weight:800;text-align:center;line-height:1.2;border:1.5px solid var(--accent)}
+.first{padding:12px 14px 6px;margin-top:10px}
+.first h4{font-size:13px;font-weight:800}
+.first li{display:flex;align-items:center;gap:10px;min-height:40px;font-size:14px;font-weight:600;border-top:1px solid var(--border)}
+.first li:first-child{border-top:0}
+.first li .n{width:22px;height:22px;border-radius:50%;border:2px solid var(--outline);flex:none}
+.first li span.t{flex:1;min-width:0}
+.first li span.a{font-size:12px;color:var(--muted);display:inline-flex;gap:5px;align-items:center}
+
+/* ---------- Board (S-03) ---------- */
+.bhead{display:flex;align-items:center;height:48px;flex:none;margin:0 -10px}
+.bhead .tt{flex:1;min-width:0;padding-left:2px}
+.bhead .tt small{display:block;font-size:12px;font-weight:600;color:var(--muted)}
+.bhead .tt b{display:block;font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prog{padding:8px 0 10px}
+.prog .l1{display:flex;align-items:baseline;justify-content:space-between}
+.prog .l1 span{font-size:13px;font-weight:700;color:var(--muted)}
+.prog .l1 b{font-size:28px;font-weight:800;letter-spacing:-.03em}
+.prog .bar{height:8px;border-radius:4px;margin-top:6px}
+.chiprow{display:flex;align-items:center;justify-content:space-between;min-height:48px}
+.chip{min-height:44px;display:inline-flex!important;align-items:center}
+.chip span{height:34px;padding:0 12px;border-radius:999px;background:var(--surface);border:1px solid var(--border);font-size:13px;font-weight:800;display:inline-flex;align-items:center;gap:4px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.cell{position:relative;aspect-ratio:1/1;border-radius:14px;background:var(--surface);border:1px solid var(--border);padding:10px!important;display:flex!important;flex-direction:column;overflow:hidden}
+.cell .nm{display:flex;align-items:center;gap:5px;font-size:13px;font-weight:800}
+.cell .heat{position:absolute;right:9px;top:10px;grid-template-columns:repeat(3,8px)}
+.cell .heat i{width:8px;height:8px;border-radius:2px}
+.cell .pc{font-size:21px;font-weight:800;letter-spacing:-.03em;margin-top:auto}
+.cell .ft{display:flex;align-items:center;justify-content:space-between;gap:4px;height:20px;margin-top:2px}
+.cell .ft .bar{flex:1;height:5px}
+.cell.core{background:var(--accent-soft);border:2px solid var(--accent)}
+.cell.core .nm{font-size:13px;line-height:1.25;word-break:keep-all;align-items:flex-start}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;font-weight:700;color:var(--muted);padding:12px 2px 0;align-items:center}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend .heat{grid-template-columns:10px}
+.tip{font-size:12px;font-weight:600;color:var(--muted);padding:10px 2px 0}
+.back-today{margin-top:auto}
+/* area 3x3 */
+.acell{position:relative;aspect-ratio:1/1;border-radius:14px;background:var(--surface);border:1px solid var(--border);padding:9px!important;display:flex!important;flex-direction:column;overflow:hidden}
+.acell .t{font-size:12.5px;font-weight:700;line-height:1.3;word-break:keep-all;overflow-wrap:anywhere}
+.acell .ft{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:4px;height:20px;font-size:12px;font-weight:800}
+.acell .st{display:inline-flex;align-items:center;gap:3px}
+.acell.done{background:var(--accent-soft);border-color:var(--accent)}
+.acell.done .st{color:var(--accent)}
+.acell.todo .st{color:var(--muted)}
+.acell .mb{position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--surface-alt)}
+.acell .mb i{display:block;height:100%;background:var(--accent)}
+.acell.sub{background:var(--surface-alt);border:2px solid var(--text);align-items:center;justify-content:center;text-align:center!important;gap:2px}
+.acell.sub small{font-size:11px;font-weight:700;color:var(--muted)}
+.acell.sub b{font-size:16px;font-weight:800}
+.acell.sub strong{font-size:20px;font-weight:800;letter-spacing:-.03em}
+.due-list{margin-top:12px}
+.due-list h4{font-size:13px;font-weight:800;color:var(--muted);padding:0 2px 4px}
+.due-row{display:flex!important;align-items:center;gap:8px;width:100%;min-height:46px;padding:0 12px!important;border-top:1px solid var(--border);font-size:14px;font-weight:700}
+.due-row:first-child{border-top:0}
+.due-row span.t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.due-row span.d{font-size:12px;font-weight:700;color:var(--muted);flex:none}
+
+/* ---------- Goal edit sheet (S-04) ---------- */
+.dim{position:absolute;inset:0;background:rgba(10,12,16,.55);z-index:3}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:4;background:var(--surface);border-radius:24px 24px 0 0;padding:0 16px 34px;box-shadow:0 -8px 30px rgba(0,0,0,.25)}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--outline);margin:8px auto 0}
+.sh-h{display:flex;align-items:center;min-height:48px;margin-right:-10px}
+.sh-h .lv{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:800;flex:1}
+.sh-h .lv .tag{height:22px;padding:0 8px;border-radius:7px;background:var(--surface-alt);font-size:12px;display:inline-flex;align-items:center}
+.sh-h .saved{font-size:12px;font-weight:700;color:var(--success);display:inline-flex;gap:3px;align-items:center;margin-right:2px}
+.inp{min-height:48px;border-radius:14px;background:var(--surface-alt);border:1px solid var(--border);padding:0 14px;display:flex;align-items:center;font-size:16px;font-weight:700}
+.lab{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;font-weight:800;color:var(--muted);margin-top:12px}
+.lab b{font-size:22px;font-weight:800;color:var(--text);letter-spacing:-.03em}
+.slider{position:relative;height:44px;display:flex;align-items:center}
+.slider .trk{width:100%;height:8px;border-radius:4px;background:var(--surface-alt);overflow:hidden}
+.slider .trk i{display:block;height:100%;background:var(--accent)}
+.slider .th{position:absolute;top:8px;width:28px;height:28px;margin-left:-14px;border-radius:50%;background:var(--surface);border:3px solid var(--accent);box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.seg{display:flex;background:var(--surface-alt);border-radius:14px;padding:3px;gap:2px}
+.seg button{flex:1;min-height:44px;border-radius:11px;font-size:13px;font-weight:800;text-align:center;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:4px}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.memo{min-height:62px;border-radius:14px;background:var(--surface-alt);border:1px solid var(--border);padding:10px 14px;font-size:14px;font-weight:500;line-height:1.45;margin-top:6px;word-break:keep-all}
+.two{display:flex;gap:8px;margin-top:6px}
+.fld{flex:1;min-width:0;min-height:44px;border-radius:14px;background:var(--surface-alt);border:1px solid var(--border);padding:0 12px!important;display:flex!important;align-items:center;gap:6px;font-size:14px;font-weight:700}
+.fld small{font-size:12px;font-weight:700;color:var(--muted);flex:none}
+.fld span{flex:1;min-width:0;white-space:nowrap}
+.why-today{display:flex;align-items:center;gap:8px;margin-top:10px;padding:2px 4px 2px 12px;border-radius:14px;background:var(--accent-soft);font-size:13px;font-weight:700;min-height:48px}
+.why-today span{flex:1;min-width:0;word-break:keep-all}
+.folds{margin-top:8px}
+
+/* ---------- Widgets (W-01) ---------- */
+.wall{position:absolute;inset:0;background-color:var(--wall);background-image:linear-gradient(165deg,var(--wall),var(--wall2))}
+.wbody{position:relative;flex:1;padding:14px 16px 0;display:flex;flex-direction:column;gap:18px}
+.wrow{display:flex;gap:15px}
+.widget{background:var(--surface);border:1px solid var(--border);border-radius:24px;padding:16px!important;box-shadow:0 6px 18px rgba(0,0,0,.12)}
+.w-s{width:164px;height:164px;display:flex!important;flex-direction:column}
+.w-s .top{display:flex;justify-content:space-between;align-items:flex-start}
+.w-s .big{font-size:15px;font-weight:800;margin-top:auto}
+.w-s .nm{font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.w-m{width:343px;height:172px;display:flex;flex-direction:column}
+.w-m .wh{display:flex;align-items:center;justify-content:space-between;min-height:24px;font-size:13px;font-weight:800}
+.w-m .wh .r{display:flex;align-items:center;gap:6px;font-size:12px}
+.w-m .wh .r .bar{width:44px;height:5px}
+.w-m .wr{display:flex;align-items:center;min-height:44px;margin-left:-10px}
+.w-m .wr .chk i{width:24px;height:24px}
+.w-m .wr-main{flex:1;min-width:0;min-height:44px;display:flex!important;align-items:center;gap:8px}
+.w-m .wr-main .t{flex:1;min-width:0;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.w-m .wr-main .m{font-size:12px;font-weight:700;color:var(--muted);flex:none}
+.w-m .wr-main .m.urgent{color:var(--danger)}
+.w-m .wf{display:flex;justify-content:space-between;font-size:12px;font-weight:600;color:var(--muted);margin-top:auto}
+.apps{display:grid;grid-template-columns:repeat(2,1fr);gap:14px 15px;width:164px;align-content:space-between}
+.apps4{display:grid;grid-template-columns:repeat(4,1fr);gap:15px}
+.app{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--text)}
+.app i{width:60px;height:60px;border-radius:16px;background:var(--surface);display:block;box-shadow:0 2px 6px rgba(0,0,0,.08)}
+.app i.x1{background:var(--a4)}.app i.x2{background:var(--a3)}.app i.x3{background:var(--a6)}.app i.x4{background:var(--a1)}
+.dock{position:absolute;left:12px;right:12px;bottom:22px;height:86px;border-radius:30px;background:var(--surface-alt);display:grid;grid-template-columns:repeat(4,1fr);align-items:center;justify-items:center}
+.dock i{width:60px;height:60px;border-radius:16px;background:var(--surface);display:block}
+</style>
+</head>
+<body>
+<div class="doc">
+  <h1>시안 A — 오늘 중심</h1>
+  <p class="lead">앱을 열면 계획표가 아니라 <b>오늘 할 것</b>이 먼저 보입니다. 동그라미를 한 번 누르면 완료되고, 전체 달성률은 같은 화면 오른쪽 위에 늘 있습니다. 만다라트 보드는 한 번 더 들어가서 봅니다.</p>
+  <p class="hint">시안 속 오늘은 <b>2027년 3월 9일 화요일</b>로 두었습니다(계획이 두 달쯤 진행된 시점). 모든 달성률은 아래 64개 실행 목표의 진행률에서 PRD §4.4 규칙으로 계산해 그립니다. 홈 화면의 <b>동그라미 · +10% · 되돌리기</b>는 실제로 눌러 볼 수 있고, 누르면 보드와 위젯의 숫자도 함께 바뀝니다. 그 밖의 버튼은 그림입니다.</p>
+
+  <div class="toolbar" role="group" aria-label="테마">
+    <span class="lbl">테마</span>
+    <div class="seg-doc" id="modeSeg">
+      <button type="button" data-mode="both" aria-pressed="true">라이트 · 다크 나란히</button>
+      <button type="button" data-mode="light" aria-pressed="false">라이트</button>
+      <button type="button" data-mode="dark" aria-pressed="false">다크</button>
+    </div>
+    <span class="hint">폰 프레임 375×812 · 캔버스와 설명은 항상 라이트</span>
+  </div>
+
+  <div id="app"></div>
+
+  <h2>UX 수치</h2>
+  <table class="ux">
+    <thead><tr><th style="width:30%">재는 것</th><th style="width:34%">이 시안</th><th>통과 기준(launch-plan §1)</th></tr></thead>
+    <tbody>
+      <tr><td>첫 보드가 채워질 때까지 — 입력</td><td>한두 줄 <b id="uxChars"></b>(시안 예문 기준). 형식 · 선택 항목 없음</td><td><span class="pass">통과</span> · 한두 줄 입력</td></tr>
+      <tr><td>첫 보드가 채워질 때까지 — 누름</td><td><b>3번</b>: <code>＋ 새 계획</code> → <code>초안 만들기</code> → <code>이걸로 시작하기</code><br>가입 직후에는 입력 화면이 바로 열리게 하면 <b>2번</b>(제안)</td><td><span class="pass">통과</span> · 3번 이내</td></tr>
+      <tr><td>첫 보드가 채워질 때까지 — 화면 수</td><td>3장(홈 → 입력 → 초안). 시작하면 보드가 아니라 <b>오늘 할 것이 채워진 홈</b>으로 돌아옴</td><td>—</td></tr>
+      <tr><td>첫 화면에서 "오늘 할 것"이 보이는가</td><td><b>보임</b> · 누름 0번. 5개까지 제목 · 영역 · 고른 이유가 스크롤 없이 보임</td><td><span class="pass">통과</span> · 누르지 않고 보임</td></tr>
+      <tr><td>첫 화면에서 전체 진행률이 보이는가</td><td><b>보임</b> · 누름 0번. 오른쪽 위 고리 + 숫자, 아래 "내 보드" 줄에도 표시</td><td><span class="pass">통과</span></td></tr>
+      <tr><td>실행 목표 하나 완료</td><td><b>1번</b>(홈의 동그라미). 잘못 눌렀으면 <code>되돌리기</code> 1번</td><td><span class="pass">통과</span> · 2번 이내</td></tr>
+      <tr><td>조금만 진행(부분 진행)</td><td><b>1번</b>(진행 중인 줄의 <code>+10%</code>). 정확한 값은 줄을 눌러 시트에서 2번 + 끌기</td><td>—</td></tr>
+      <tr><td>위젯에서 완료</td><td>OS가 위젯 안 버튼을 허용하면 <b>1번</b>, 아니면 위젯 줄 → 앱의 편집 시트 → <code>완료</code> <b>2번</b></td><td>—</td></tr>
+      <tr><td>오늘 목록에 없는 목표를 고치기</td><td><b>3번</b>: 고리(보드) → 영역 → 칸. 이 방향이 치르는 값</td><td>—</td></tr>
+    </tbody>
+  </table>
+
+  <h2>새 서버 기능이 필요한 것</h2>
+  <ul class="plain">
+    <li><b>핵심 화면에는 없음.</b> "오늘 할 것"은 지금 있는 값(상태 · 진행률 · 기한 · 마지막 수정 시각 · 진행 기록)만으로 앱에서 고릅니다. 규칙은 <code>packages/core</code>에 한 번만 두고 MCP의 <code>get_stale_or_focus_goals</code>와 같은 순서(기한 7일 이내 → 진행 중 → 21일 넘게 그대로)를 쓰면 됩니다.</li>
+    <li><b>있으면 좋은 것 1 — 오늘 목록을 기기 사이에 맞추기.</b> <code>새로 고르기</code> · <code>오늘은 빼기</code>와 "하루 동안 목록이 바뀌지 않음"은 지금은 기기 안에만 저장합니다. 폰과 웹에서 같은 목록을 보려면 날짜별 목록을 서버에 저장하는 기능이 새로 필요합니다.</li>
+    <li><b>있으면 좋은 것 2 — 초안이 "먼저 시작할 것"을 표시.</b> 새 보드는 모두 0%에 기한도 없어 고를 근거가 없습니다. 초안을 만드는 함수가 실행 목표 몇 개에 <code>기간(주)</code>이나 기한을 채워 주면 됩니다(표 구조 변경 없음, 초안 지시문 변경).</li>
+    <li><b>위젯 안에서 바로 완료</b>는 위젯이 로그인 상태로 진행률을 쓸 수 있어야 합니다(이슈 #5 범위, <code>W-01</code>에서 아직 미확정). 안 되면 위젯 줄이 앱의 편집 시트를 엽니다.</li>
+    <li><b>매일 반복하는 목표</b>("매일 물 1.5L")는 지금 데이터로는 "오늘 했다"를 따로 기록할 수 없어 <code>+10%</code>로 대신합니다. 제대로 하려면 습관 · 루틴 체크(REQ-17, 이슈 #10)가 필요합니다.</li>
+  </ul>
+
+  <h2>이 방향의 약점 (디자이너가 보는)</h2>
+  <ul class="plain">
+    <li>만다라트가 한 단계 안쪽이라 "전체 그림을 한눈에"라는 대표 화면의 인상이 약합니다. 홈에서는 고리와 작은 9칸 그림으로만 보입니다.</li>
+    <li>오늘 목록의 품질이 고르는 규칙에 달려 있습니다. 엉뚱한 것이 올라오면 홈 전체가 믿음을 잃습니다. 그래서 줄마다 고른 이유를 적고 <code>새로 고르기</code>를 두었습니다.</li>
+    <li>한 번에 끝나지 않는 목표를 동그라미로 완료하면 100%가 되어 버립니다. <code>+10%</code>와 <code>되돌리기</code>로 막았지만 습관형 목표에는 임시방편입니다.</li>
+    <li>홈의 강조 색이 동그라미 여러 개에 나뉘어, "한 화면에 주 버튼 하나"(UX-01)와 "홈에는 보드 목록"이라는 지금의 <code>S-01</code> 명세를 고쳐 써야 합니다.</li>
+  </ul>
+</div>
+
+<script>
+/* ============================================================
+   Data model for the mock: one board, 1 core + 8 sub + 64 action goals.
+   All percentages on screen are computed from here (PRD 4.4).
+   ============================================================ */
+const TODAY = new Date(2027, 2, 9); // mock "today"
+const CORE = '나답게 성장하는 2027';
+const BOARD = '2027 나의 청사진';
+const G = (id, t, p, o) => Object.assign({ id, t, p, idle: 0 }, o || {});
+const AREAS = [
+  { id: 'h', name: '건강', c: 'a1', actions: [
+    G('h1', '주 3회 30분 달리기', 60, { idle: 2 }), G('h2', '매일 물 1.5L 마시기', 30, { idle: 1 }),
+    G('h3', '건강검진 예약하고 받기', 0, { due: '2027-03-12', idle: 40 }), G('h4', '밤 12시 전에 자기', 40, { idle: 5 }),
+    G('h5', '주말 아침 스트레칭 20분', 100), G('h6', '점심 샐러드 주 2회', 50, { idle: 8 }),
+    G('h7', '체지방률 18% 만들기', 20, { idle: 12 }), G('h8', '10km 대회 완주하기', 0, { due: '2027-05-16' }) ] },
+  { id: 'c', name: '커리어', c: 'a2', actions: [
+    G('c1', '포트폴리오 사이트 새로 만들기', 70, { idle: 1, due: '2027-03-31' }), G('c2', '이력서 최신 내용으로 고치기', 100),
+    G('c3', '사이드 프로젝트 1개 출시', 30, { idle: 6 }), G('c4', '기술 블로그 월 2편 쓰기', 25, { idle: 23 }),
+    G('c5', '영어 인터뷰 모의 연습 5회', 20, { idle: 9 }), G('c6', '관심 회사 10곳 정리하기', 100),
+    G('c7', '정보처리기사 실기 합격', 0, { due: '2027-04-24' }), G('c8', '사내 발표 1회 하기', 0) ] },
+  { id: 'm', name: '재테크', c: 'a3', actions: [
+    G('m1', '월급의 30% 자동이체 저축', 100), G('m2', '가계부 매주 일요일 정리', 40, { idle: 3 }),
+    G('m3', '비상금 500만 원 모으기', 55, { idle: 10 }), G('m4', '연말정산 서류 미리 챙기기', 100),
+    G('m5', 'ETF 적립식 투자 시작', 50, { idle: 14 }), G('m6', '구독 서비스 정리하기', 0, { due: '2027-03-14', idle: 30 }),
+    G('m7', '경제 뉴스레터 주 1회 읽기', 20, { idle: 18 }), G('m8', '연간 지출 한도 정하기', 0) ] },
+  { id: 'r', name: '독서', c: 'a4', actions: [
+    G('r1', '한 달에 2권 읽기', 25, { idle: 4 }), G('r2', '읽은 책 한 줄 기록 남기기', 20, { idle: 4 }),
+    G('r3', '출퇴근길 전자책 20분', 60, { idle: 1 }), G('r4', '고전 3권 완독', 0),
+    G('r5', '독서 모임 가입하기', 100), G('r6', '업무 분야 책 4권', 25, { idle: 20 }),
+    G('r7', '서평 블로그 6편', 0), G('r8', '도서관 격주 방문', 40, { idle: 9 }) ] },
+  { id: 'b', name: '습관', c: 'a5', actions: [
+    G('b1', '아침 6시 30분 기상', 35, { idle: 1 }), G('b2', '하루 계획 5분 쓰기', 50, { idle: 1 }),
+    G('b3', '자기 전 휴대폰 30분 멀리하기', 10, { idle: 19 }), G('b4', '주 1회 방 정리', 60, { idle: 6 }),
+    G('b5', '감사 일기 주 3회', 20, { idle: 11 }), G('b6', '커피 하루 1잔으로 줄이기', 40, { idle: 7 }),
+    G('b7', '명상 10분', 0), G('b8', '주간 회고 일요일 저녁', 45, { idle: 2 }) ] },
+  { id: 'f', name: '관계', c: 'a6', actions: [
+    G('f1', '부모님께 주 1회 전화', 70, { idle: 3 }), G('f2', '분기마다 가족 식사', 25, { idle: 18 }),
+    G('f3', '친구 생일 미리 챙기기', 40, { idle: 15 }), G('f4', '고마운 사람에게 편지 4통', 25, { idle: 20 }),
+    G('f5', '동네 러닝 모임 나가기', 100), G('f6', '연락 끊긴 친구 3명에게 안부', 0),
+    G('f7', '동료와 점심 월 2회', 50, { idle: 8 }), G('f8', '결혼기념일 여행 준비', 0, { due: '2027-06-12' }) ] },
+  { id: 'e', name: '경험', c: 'a7', actions: [
+    G('e1', '제주 올레길 3코스 걷기', 0, { due: '2027-05-01' }), G('e2', '새로운 요리 12가지 해 보기', 25, { idle: 9 }),
+    G('e3', '혼자 전시회 4번 가기', 50, { idle: 16 }), G('e4', '일본어 기초 회화 배우기', 15, { idle: 12 }),
+    G('e5', '첫 캠핑 다녀오기', 0), G('e6', '사진 100장 인화해 앨범 만들기', 10, { idle: 17 }),
+    G('e7', '봉사활동 2회', 0), G('e8', '수영 25m 완주', 40, { idle: 5 }) ] },
+  { id: 's', name: '휴식', c: 'a8', actions: [
+    G('s1', '한 달에 하루 아무것도 안 하는 날', 50, { idle: 10 }), G('s2', '주말 반나절 휴대폰 끄기', 25, { idle: 13 }),
+    G('s3', '분기마다 1박 여행', 25, { idle: 20 }), G('s4', '좋아하는 카페 목록 만들기', 100),
+    G('s5', '퇴근 후 산책 주 2회', 60, { idle: 2 }), G('s6', '연차 미리 계획해 다 쓰기', 20, { idle: 20 }),
+    G('s7', '낮잠 죄책감 없이 자기', 100), G('s8', '취미 그림 수업 등록', 0, { due: '2027-03-20' }) ] },
+];
+const BY_ID = {}; const AREA_OF = {};
+AREAS.forEach(ar => ar.actions.forEach(a => { BY_ID[a.id] = a; AREA_OF[a.id] = ar; }));
+
+/* Today's picks: due within 7 days, then in progress, then untouched for 21+ days.
+   c2 was completed earlier today (80 -> 100), so the first screen shows a mixed state. */
+const PICKS = ['h3', 'c1', 'm6', 'c4', 'c2'];
+const baseP = {}; Object.values(BY_ID).forEach(a => baseP[a.id] = a.p);
+let state = { p: Object.assign({}, baseP), log: { c2: { prev: 80, bump: 0, done: true } }, toast: null };
+let mode = 'both';
+const PLAN_TEXT = '올해는 건강 챙기면서 이직 준비를 하고 싶어. 돈도 좀 모으고, 책 읽고 쉬는 것도 잘하고 싶어.';
+
+/* ---------- PRD 4.4: average of 8 children, unrounded; round only for display (0.5 up) ---------- */
+const rnd = x => Math.floor(x + 0.5);
+const areaRaw = (S, ar) => ar.actions.reduce((s, a) => s + S.p[a.id], 0) / 8;
+const overallRaw = S => AREAS.reduce((s, ar) => s + areaRaw(S, ar), 0) / 8;
+const statusOf = p => p >= 100 ? 'done' : p > 0 ? 'prog' : 'todo';
+const counts = S => { const c = { done: 0, prog: 0, todo: 0 }; Object.keys(BY_ID).forEach(id => c[statusOf(S.p[id])]++); return c; };
+const daysTo = iso => { const [y, m, d] = iso.split('-').map(Number); return Math.round((new Date(y, m - 1, d) - TODAY) / 864e5); };
+const WD = ['일', '월', '화', '수', '목', '금', '토'];
+const fmtDue = iso => { const [y, m, d] = iso.split('-').map(Number); return `${m}월 ${d}일 (${WD[new Date(y, m - 1, d).getDay()]})`; };
+const todayLabel = `${TODAY.getMonth() + 1}월 ${TODAY.getDate()}일 ${WD[TODAY.getDay()]}요일`;
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+
+/* ---------- Icons (inline SVG, currentColor) ---------- */
+const ic = (d, cls) => `<svg class="i ${cls || ''}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const I = {
+  gear: c => ic('<circle cx="12" cy="12" r="3"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.5-2-3.4-2.3 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.5 2.6A7.6 7.6 0 0 0 6.9 6.6l-2.3-1-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3l-2 1.5 2 3.4 2.3-1a7.6 7.6 0 0 0 2.6 1.5l.5 2.6h4l.5-2.6a7.6 7.6 0 0 0 2.6-1.5l2.3 1 2-3.4z"/>', c),
+  right: c => ic('<path d="M9 5l7 7-7 7"/>', c), left: c => ic('<path d="M15 5l-7 7 7 7"/>', c), down: c => ic('<path d="M6 9l6 6 6-6"/>', c),
+  check: c => ic('<path d="M5 12.5l4.5 4.5L19 7.5"/>', c),
+  clock: c => ic('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', c),
+  idle: c => ic('<circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/>', c),
+  trend: c => ic('<path d="M4 16l5-5 4 4 7-8"/><path d="M15 7h5v5"/>', c),
+  plus: c => ic('<path d="M12 5v14M5 12h14"/>', c),
+  print: c => ic('<path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M7 14h10v6H7z"/>', c),
+  dots: c => ic('<circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/>', c),
+  close: c => ic('<path d="M6 6l12 12M18 6L6 18"/>', c),
+  cal: c => ic('<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>', c),
+  off: c => ic('<path d="M3 4l18 16"/><path d="M5 12.5a10 10 0 0 1 4-2.6M14.5 9.6a10 10 0 0 1 4.5 2.9M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r=".8" fill="currentColor"/>', c),
+  sun: c => ic('<path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/><circle cx="12" cy="12" r="4"/>', c),
+};
+/* Simplified redraw of docs/assets/blueprint-logo-mark.png */
+const LOGO = `<svg class="logo" viewBox="0 0 32 32" role="img" aria-label="Blueprint 로고"><rect x="4.5" y="12" width="6" height="9" rx="1.6" fill="#14161A"/><rect x="7.5" y="9" width="7" height="15" rx="1.8" fill="#2B59FF"/><path d="M11 5h8.5a6 6 0 0 1 0 12H11z" fill="#14161A"/><path d="M11 15h9.5a6 6 0 0 1 0 12H11z" fill="#2B59FF"/><path d="M15.5 9.5v13M11 16h14" stroke="#2B59FF" stroke-width=".7" opacity=".7"/><path d="M15.5 10.2l1.3 4.5 4.5 1.3-4.5 1.3-1.3 4.5-1.3-4.5L9.7 16l4.5-1.3z" fill="#fff"/></svg>`;
+/* Simplified redraw of docs/assets/blueprint-mascot.png (paper sheet with a cobalt bookmark) */
+const mascot = (w) => `<svg width="${w}" height="${Math.round(w * 1.15)}" viewBox="0 0 120 138" role="img" aria-label="Blueprint 종이 마스코트"><rect x="34" y="12" width="64" height="96" rx="11" fill="#DADFE7"/><ellipse cx="22" cy="88" rx="8" ry="13" fill="#F4F5F8" stroke="#C9CED8" stroke-width="1.5"/><ellipse cx="98" cy="88" rx="8" ry="13" fill="#F4F5F8" stroke="#C9CED8" stroke-width="1.5"/><rect x="38" y="106" width="18" height="24" rx="8" fill="#F4F5F8" stroke="#C9CED8" stroke-width="1.5"/><rect x="64" y="106" width="18" height="24" rx="8" fill="#F4F5F8" stroke="#C9CED8" stroke-width="1.5"/><path d="M90 6l12 9-9 5 2 9-12-9z" fill="#2B59FF"/><path d="M34 18h44l16 16v70a10 10 0 0 1-10 10H34a10 10 0 0 1-10-10V28a10 10 0 0 1 10-10z" fill="#FFFFFF" stroke="#C9CED8" stroke-width="1.5"/><path d="M78 18v10a6 6 0 0 0 6 6h10z" fill="#E6E9EF" stroke="#C9CED8" stroke-width="1.5" stroke-linejoin="round"/><ellipse cx="50" cy="66" rx="3" ry="4" fill="#14161A"/><ellipse cx="68" cy="66" rx="3" ry="4" fill="#14161A"/></svg>`;
+
+const ring = (size, w, pct, fs) => { const r = (size - w) / 2, c = 2 * Math.PI * r;
+  return `<span class="ring" style="width:${size}px;height:${size}px"><svg width="${size}" height="${size}" aria-hidden="true"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--border)" stroke-width="${w}"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--accent)" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${(c * pct / 100).toFixed(1)} ${c.toFixed(1)}"/></svg><b style="font-size:${fs}px">${pct}%</b></span>`; };
+const statusBar = () => `<div class="sb" aria-hidden="true"><span>9:41</span><span class="ic"><svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="currentColor"/><rect x="4.6" y="5" width="3" height="6" rx="1" fill="currentColor"/><rect x="9.2" y="2.5" width="3" height="8.5" rx="1" fill="currentColor"/><rect x="13.8" y="0" width="3" height="11" rx="1" fill="currentColor"/></svg><svg width="25" height="12" viewBox="0 0 25 12"><rect x=".5" y=".5" width="21" height="11" rx="3.2" fill="none" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="16" height="8" rx="1.8" fill="currentColor"/><rect x="23" y="4" width="1.6" height="4" rx=".8" fill="currentColor" opacity=".5"/></svg></span></div>`;
+const heat = (S, ar) => { // 3x3 status miniature: 8 actions around the sub-goal
+  const a = ar.actions.map(x => ({ done: 'd', prog: 'p', todo: '' }[statusOf(S.p[x.id])]));
+  const order = [a[0], a[1], a[2], a[3], 'c', a[4], a[5], a[6], a[7]];
+  return `<span class="heat" aria-hidden="true">${order.map(k => `<i class="${k}"></i>`).join('')}</span>`; };
+const boardHeat = S => `<span class="heat" aria-hidden="true">${[0, 1, 2, 3, -1, 4, 5, 6, 7].map(i => { if (i < 0) return '<i class="c"></i>'; const v = areaRaw(S, AREAS[i]); return `<i class="${v >= 100 ? 'd' : v > 0 ? 'p' : ''}"></i>`; }).join('')}</span>`;
+
+/* Why an action is on today's list. Text + icon, never colour alone. */
+function reason(S, a) {
+  const p = S.p[a.id], lg = S.log[a.id];
+  if (p >= 100) return { cls: 'ok', icon: I.check('s'), text: '오늘 완료' };
+  if (lg && lg.bump) return { cls: 'ok', icon: I.trend('s'), text: `오늘 +${lg.bump}% · 지금 ${p}%` };
+  if (a.due && daysTo(a.due) <= 7) { const d = daysTo(a.due); return { cls: d <= 3 ? 'urgent' : '', icon: I.clock('s'), text: d <= 0 ? '오늘까지' : `기한 ${d}일 남음` }; }
+  if (a.idle >= 21) return { cls: '', icon: I.idle('s'), text: `${a.idle}일째 그대로 · ${p}%` };
+  return { cls: '', icon: I.trend('s'), text: `진행 중 ${p}%` };
+}
+const sortedPicks = S => PICKS.filter(id => S.p[id] < 100).concat(PICKS.filter(id => S.p[id] >= 100));
+
+/* ============================ Screens ============================ */
+function homeHeader() { return `<div class="hdr"><span class="brand">${LOGO}Blueprint</span><button type="button" class="icon-btn" aria-label="설정">${I.gear()}</button></div>`; }
+function boardsSection(S) {
+  return `<div class="sec-h"><h3>내 보드</h3><button type="button" class="btn btn-2">${I.plus('s')}새 계획</button></div>
+  <button type="button" class="card board-row" aria-label="${BOARD}, 전체 달성률 ${rnd(overallRaw(S))}%">${boardHeat(S)}<span class="bt"><b>${BOARD}</b><span>만다라트 · 2027</span></span><span class="pc">${rnd(overallRaw(S))}%</span>${I.right('s')}</button>
+  <button type="button" class="card board-row" aria-label="2026 회고, 전체 달성률 88%"><span class="heat" aria-hidden="true">${'ddpdcdddp'.split('').map(k => `<i class="${k}"></i>`).join('')}</span><span class="bt"><b>2026 회고</b><span>만다라트 · 2026</span></span><span class="pc">88%</span>${I.right('s')}</button>`;
+}
+function scrHome(S, variant, live) {
+  if (variant === 'empty') return `<div class="screen">${statusBar()}<div class="body">${homeHeader()}<div class="center">${mascot(104)}<h2>아직 계획이 없어요</h2><p>한두 줄만 적으면 Blueprint가 계획 초안과 오늘 할 것을 만들어 드려요.</p><button type="button" class="btn btn-1">${I.plus('s')}새 계획</button></div></div><div class="homebar"></div></div>`;
+  if (variant === 'error') return `<div class="screen">${statusBar()}<div class="body">${homeHeader()}<div class="center"><span class="badge-ic">${I.off()}</span><h2>오늘 할 것을 불러오지 못했어요</h2><p>인터넷 연결을 확인하고 다시 시도해 주세요.</p><button type="button" class="btn btn-1">다시 시도</button></div></div><div class="homebar"></div></div>`;
+  const ids = sortedPicks(S), left = ids.filter(id => S.p[id] < 100).length, done = ids.length - left, all = rnd(overallRaw(S));
+  const rows = ids.map(id => { const a = BY_ID[id], ar = AREA_OF[id], p = S.p[id], isDone = p >= 100, rs = reason(S, a);
+    return `<li class="row ${isDone ? 'done' : ''}">
+      <button type="button" class="chk ${isDone ? 'on' : ''}" ${live ? `data-act="check" data-id="${id}"` : ''} aria-pressed="${isDone}" aria-label="${esc(a.t)} ${isDone ? '완료 취소' : '완료로 표시'}"><i>${I.check()}</i></button>
+      <button type="button" class="row-main" aria-label="${esc(a.t)} 자세히 보기"><span class="ttl">${esc(a.t)}</span><span class="meta"><i class="dot" style="background:var(--${ar.c})"></i>${ar.name}<span aria-hidden="true">·</span><span class="why ${rs.cls}">${rs.icon}${rs.text}</span></span></button>
+      ${!isDone && p > 0 ? `<button type="button" class="bump" ${live ? `data-act="bump" data-id="${id}"` : ''} aria-label="${esc(a.t)} 진행률 10% 올리기"><span>+10%</span></button>` : ''}
+    </li>`; }).join('');
+  const head = left ? `<h2>오늘 할 것 <em>${left}개</em></h2>` : `<h2>오늘은 다 했어요</h2>`;
+  const toast = live && S.toast ? `<div class="toast" role="status"><span>${esc(S.toast.text)}</span><button type="button" data-act="undo" data-id="${S.toast.id}">되돌리기</button></div>` : '';
+  return `<div class="screen">${statusBar()}<div class="body">${homeHeader()}
+    <div class="hero"><div><div class="date">${todayLabel}</div>${head}
+      <div class="pips" role="img" aria-label="${ids.length}개 중 ${done}개 완료">${ids.map((_, i) => `<i class="${i < done ? 'on' : ''}"></i>`).join('')}<span>${ids.length}개 중 ${done}개 완료</span></div></div>
+      <button type="button" class="ring-btn" aria-label="전체 달성률 ${all}%, 보드 보기">${ring(72, 8, all, 18)}<span class="cap">전체 달성률</span><span class="go">보드 보기 ›</span></button></div>
+    <ul class="card today">${rows}</ul>
+    <div class="list-foot"><span>${left ? '기한 · 진행 중 · 오래 안 본 순으로 골랐어요' : '내일 할 것은 내일 아침에 새로 골라 드려요'}</span><button type="button" class="txt-btn">${left ? '새로 고르기' : '더 고르기'}</button></div>
+    ${boardsSection(S)}
+  </div>${toast}<div class="homebar"></div></div>`;
+}
+function scrNew1() {
+  return `<div class="screen">${statusBar()}<div class="body"><div class="nav"><button type="button" class="icon-btn" aria-label="뒤로">${I.left()}</button><span class="step">1 / 2</span></div>
+    <div class="q"><h2>어떤 계획을 만들고 싶으세요?</h2><p>형식은 신경 쓰지 말고 한두 줄만 적어 주세요. 말로 해도 돼요.</p></div>
+    <div class="ta" role="textbox" aria-multiline="true" aria-label="계획 입력">${esc(PLAN_TEXT)}<span class="caret"></span></div>
+    <div class="under"><span>${PLAN_TEXT.length}자 · 이 정도면 충분해요</span><button type="button" class="txt-btn">예시 문장 보기</button></div>
+    <button type="button" class="btn btn-1 btn-block">초안 만들기</button>
+    <div style="height:14px"></div>
+    <button type="button" class="fold"><span>세부 설정(선택)</span><span class="v">2027년 · 자동 ${I.right('s')}</span></button>
+    <div class="say" aria-hidden="true">${mascot(56)}<p>한두 줄이면 73칸 초안과 오늘 할 것을 만들어 드려요.</p></div>
+  </div><div class="homebar"></div></div>`;
+}
+function scrNew2() {
+  const names = AREAS.map(a => a);
+  const cells = [0, 1, 2, 3, -1, 4, 5, 6, 7].map(i => i < 0 ? `<div class="core">${CORE.replace(' 2027', '<br>2027')}</div>` : `<div><i class="dot" style="background:var(--${names[i].c})"></i>${names[i].name}</div>`).join('');
+  const first = ['h3', 'm6', 'c6'].map(id => `<li><span class="n" aria-hidden="true"></span><span class="t">${esc(BY_ID[id].t)}</span><span class="a"><i class="dot" style="background:var(--${AREA_OF[id].c})"></i>${AREA_OF[id].name}</span></li>`).join('');
+  return `<div class="screen">${statusBar()}<div class="body"><div class="nav"><button type="button" class="icon-btn" aria-label="뒤로">${I.left()}</button><span class="step">2 / 2</span></div>
+    <div class="q"><h2>초안이 준비됐어요</h2><p>73칸을 모두 채웠어요. 시작한 뒤에 언제든 고칠 수 있어요.</p></div>
+    <div class="card rec" style="margin-top:14px"><div class="k">추천 포맷</div><h3>만다라트 (9×9)</h3><div class="why1">여러 영역을 한눈에 펼치기 좋아요</div><div class="pv" role="img" aria-label="핵심 목표와 세부 목표 8개 미리보기">${cells}</div></div>
+    <div class="card first"><h4>먼저 시작할 것 3개</h4><ul style="margin-top:4px">${first}</ul></div>
+    <p class="tip" style="padding-bottom:10px">시작하면 이 3개가 홈의 ‘오늘 할 것’에 바로 올라와요.</p>
+    <button type="button" class="btn btn-1 btn-block" style="margin-top:auto">이걸로 시작하기</button>
+    <div style="text-align:center"><button type="button" class="txt-btn">다른 포맷 보기</button></div>
+  </div><div class="homebar"></div></div>`;
+}
+function scrBoard(S) {
+  const all = rnd(overallRaw(S)), c = counts(S);
+  const cells = [0, 1, 2, 3, -1, 4, 5, 6, 7].map(i => {
+    if (i < 0) return `<button type="button" class="cell core" aria-label="핵심 목표 ${CORE}, ${all}%"><span class="nm">${CORE}</span><span class="pc">${all}%</span><span class="ft"><span style="font-size:11px;font-weight:800;color:var(--accent)">핵심 목표</span></span></button>`;
+    const ar = AREAS[i], v = rnd(areaRaw(S, ar)), n = PICKS.filter(id => AREA_OF[id] === ar && S.p[id] < 100).length;
+    return `<button type="button" class="cell" aria-label="${ar.name} 영역 ${v}%${n ? `, 오늘 할 것 ${n}개` : ''}"><span class="nm"><i class="dot" style="background:var(--${ar.c})"></i>${ar.name}</span>${heat(S, ar)}<span class="pc">${v}%</span><span class="ft"><span class="bar"><i style="width:${v}%"></i></span>${n ? `<span class="pill">오늘 ${n}</span>` : ''}</span></button>`; }).join('');
+  const left = PICKS.filter(id => S.p[id] < 100).length;
+  return `<div class="screen">${statusBar()}<div class="body">
+    <div class="bhead"><button type="button" class="icon-btn" aria-label="오늘 할 것으로 돌아가기">${I.left()}</button><span class="tt"><b>${BOARD}</b></span><button type="button" class="icon-btn" aria-label="인쇄 · 내보내기">${I.print()}</button><button type="button" class="icon-btn" aria-label="보드 관리">${I.dots()}</button></div>
+    <div class="prog"><div class="l1"><span>전체 달성률</span><b>${all}%</b></div><div class="bar" role="img" aria-label="전체 달성률 ${all}%"><i style="width:${all}%"></i></div></div>
+    <div class="chiprow"><button type="button" class="chip" aria-label="보기 바꾸기, 지금 만다라트"><span>만다라트 ${I.down('s')}</span></button><span class="muted" style="font-size:12px;font-weight:600">영역을 누르면 크게 보여요</span></div>
+    <div class="grid">${cells}</div>
+    <div class="legend"><span><span class="heat"><i class="d"></i></span>완료 ${c.done}</span><span><span class="heat"><i class="p"></i></span>진행 중 ${c.prog}</span><span><span class="heat"><i></i></span>할 일 ${c.todo}</span><span>실행 64칸 기준</span></div>
+    <button type="button" class="btn btn-2 btn-block back-today">${I.sun('s')}${left ? `오늘 할 것 ${left}개 보기` : '오늘 할 것 보기'}</button>
+  </div><div class="homebar"></div></div>`;
+}
+function areaBody(S, ar) {
+  const v = rnd(areaRaw(S, ar));
+  const cells = [0, 1, 2, 3, -1, 4, 5, 6, 7].map(i => {
+    if (i < 0) return `<button type="button" class="acell sub" aria-label="세부 목표 ${ar.name}, ${v}%, 하위 목표 평균으로 계산"><small>세부 목표</small><b>${ar.name}</b><strong>${v}%</strong></button>`;
+    const a = ar.actions[i], p = S.p[a.id], st = statusOf(p), isToday = PICKS.includes(a.id) && p < 100;
+    const stHtml = st === 'done' ? `<span class="st">${I.check('s')}완료</span>` : st === 'prog' ? `<span class="st">${p}%</span>` : `<span class="st">할 일</span>`;
+    return `<button type="button" class="acell ${st}" aria-label="${esc(a.t)}, ${st === 'done' ? '완료' : st === 'prog' ? `진행 중 ${p}%` : '할 일'}${isToday ? ', 오늘 할 것' : ''}"><span class="t">${esc(a.t)}</span><span class="ft">${stHtml}${isToday ? '<span class="pill">오늘</span>' : ''}</span>${st === 'prog' ? `<span class="mb"><i style="width:${p}%"></i></span>` : ''}</button>`; }).join('');
+  const dues = ar.actions.filter(a => a.due && S.p[a.id] < 100).sort((x, y) => daysTo(x.due) - daysTo(y.due)).slice(0, 2)
+    .map(a => `<button type="button" class="due-row">${I.cal('s')}<span class="t">${esc(a.t)}</span><span class="d">${fmtDue(a.due)}</span></button>`).join('');
+  return `<div class="bhead"><button type="button" class="icon-btn" aria-label="전체 보기로 돌아가기">${I.left()}</button><span class="tt"><small>${BOARD}</small><b>${ar.name}</b></span><button type="button" class="icon-btn" aria-label="보드 관리">${I.dots()}</button></div>
+    <div class="prog"><div class="l1"><span><i class="dot" style="background:var(--${ar.c});margin-right:6px"></i>영역 달성률</span><b>${v}%</b></div><div class="bar" role="img" aria-label="영역 달성률 ${v}%"><i style="width:${v}%"></i></div></div>
+    <div class="grid" style="margin-top:6px">${cells}</div>
+    <p class="tip">칸을 누르면 진행률 · 메모 · 기한을 고칠 수 있어요.</p>
+    ${dues ? `<div class="due-list"><h4>이 영역의 기한</h4><div class="card" style="overflow:hidden">${dues}</div></div>` : ''}
+    <button type="button" class="btn btn-2 btn-block" style="margin-top:auto">${I.left('s')}전체 보기</button>`;
+}
+function scrArea(S) { return `<div class="screen">${statusBar()}<div class="body">${areaBody(S, AREAS[1])}</div><div class="homebar"></div></div>`; }
+function scrSheet(S) {
+  const a = BY_ID.c1, ar = AREA_OF.c1, p = S.p.c1, st = statusOf(p);
+  const seg = [['todo', '할 일'], ['prog', '진행 중'], ['done', '완료']].map(([k, l]) => `<button type="button" aria-pressed="${st === k}">${k === 'done' ? I.check('s') : ''}${l}</button>`).join('');
+  return `<div class="screen"><div aria-hidden="true" inert class="under-sheet" style="display:flex;flex-direction:column;flex:1;min-height:0">${statusBar()}<div class="body">${areaBody(S, ar)}</div></div>
+    <div class="dim"></div>
+    <div class="sheet" role="dialog" aria-label="목표 편집">
+      <div class="grab"></div>
+      <div class="sh-h"><span class="lv"><span class="tag">실행</span><i class="dot" style="background:var(--${ar.c})"></i>${ar.name}</span><span class="saved">${I.check('s')}저장됨</span><button type="button" class="icon-btn" aria-label="더보기(삭제)">${I.dots()}</button><button type="button" class="icon-btn" aria-label="닫기">${I.close()}</button></div>
+      <div class="inp" role="textbox" aria-label="목표 제목">${esc(a.t)}</div>
+      <div class="lab"><span>진행률</span><b>${p}%</b></div>
+      <div class="slider" role="slider" aria-label="진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}" tabindex="0"><span class="trk"><i style="width:${p}%"></i></span><span class="th" style="left:calc(14px + (100% - 28px) * ${p / 100})"></span></div>
+      <div class="seg" role="group" aria-label="상태">${seg}</div>
+      <div class="lab"><span>메모</span></div>
+      <div class="memo" role="textbox" aria-multiline="true" aria-label="메모">프로젝트 3개 정리 끝. 남은 것: 소개 글, 모바일 화면 확인. 주말에 배포하기.</div>
+      <div class="two"><button type="button" class="fld" aria-label="기한 ${fmtDue(a.due)}"><small>기한</small><span>${fmtDue(a.due)}</span></button><button type="button" class="fld" style="flex:.62" aria-label="기간 월"><small>기간</small><span>월</span>${I.down('s')}</button></div>
+      <div class="why-today">${I.sun('s')}<span>${p >= 100 ? '오늘 완료했어요' : '진행 중이라 오늘 할 것에 올라와 있어요'}</span><button type="button" class="txt-btn">오늘은 빼기</button></div>
+      <div class="folds"><button type="button" class="fold"><span>기록 (4)</span><span class="v">어제 60% → 70% ${I.right('s')}</span></button><button type="button" class="fold"><span>색상</span><span class="v"><i class="dot" style="background:var(--${ar.c})"></i>영역 색 ${I.right('s')}</span></button></div>
+    </div><div class="homebar"></div></div>`;
+}
+function scrWidgets(S) {
+  const all = rnd(overallRaw(S)), ids = sortedPicks(S).filter(id => S.p[id] < 100), left = ids.length;
+  const rows = ids.slice(0, 2).map(id => { const a = BY_ID[id], rs = reason(S, a);
+    return `<div class="wr"><button type="button" class="chk" aria-label="${esc(a.t)} 완료로 표시"><i>${I.check()}</i></button><button type="button" class="wr-main" aria-label="${esc(a.t)} 열기"><span class="t">${esc(a.t)}</span><span class="m ${rs.cls === 'urgent' ? 'urgent' : ''}">${rs.text.split(' · ')[0]}</span></button></div>`; }).join('');
+  const app = (n, x) => `<span class="app"><i class="${x || ''}"></i>${n}</span>`;
+  return `<div class="screen"><div class="wall"></div>${statusBar().replace('class="sb"', 'class="sb" style="position:relative"')}
+    <div class="wbody">
+      <div class="wrow">
+        <button type="button" class="widget w-s" aria-label="Blueprint 위젯. 전체 달성률 ${all}%, 오늘 할 것 ${left}개 남음"><span class="top">${ring(68, 8, all, 17)}${LOGO.replace('class="logo"', 'class="logo" style="width:22px;height:22px;border-radius:6px"')}</span><span class="big">${left ? `오늘 ${left}개 남음` : '오늘 할 것 완료'}</span><span class="nm">${BOARD}</span></button>
+        <div class="apps" aria-hidden="true">${app('캘린더', 'x1')}${app('메모', 'x2')}${app('사진', 'x3')}${app('지도', 'x4')}</div>
+      </div>
+      <div class="widget w-m" role="group" aria-label="Blueprint 위젯 중형">
+        <div class="wh"><span>오늘 할 것 <span class="muted">${left}개 남음</span></span><span class="r"><span class="muted">전체</span>${all}%<span class="bar"><i style="width:${all}%"></i></span></span></div>
+        ${rows || `<div class="wr" style="margin-left:0;min-height:88px;font-size:14px;font-weight:700">오늘 할 것을 다 했어요</div>`}
+        <div class="wf"><span>${left > 2 ? `외 ${left - 2}개` : BOARD}</span><span>오후 2:10 업데이트</span></div>
+      </div>
+      <div class="apps4" aria-hidden="true">${app('날씨')}${app('음악', 'x3')}${app('시계')}${app('설정')}</div>
+    </div>
+    <div class="dock" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="homebar"></div></div>`;
+}
+
+/* ============================ Page assembly ============================ */
+const allDone = () => { const S = { p: Object.assign({}, state.p), log: Object.assign({}, state.log), toast: null }; PICKS.forEach(id => { S.p[id] = 100; S.log[id] = { prev: 0, bump: 0, done: true }; }); return S; };
+const SECTIONS = [
+  { h: '1. 홈 (S-01) — 오늘 할 것', notes: [
+    '첫 화면의 주인공은 보드 목록이 아니라 <b>오늘 할 것 목록</b>입니다. 제목 숫자는 남은 개수, 그 아래 막대 5칸은 오늘 끝낸 개수입니다.',
+    '<b>동그라미 = 한 번에 완료</b>(진행률 100% · 상태 완료). 누르면 아래로 내려가고 <code>되돌리기</code>가 뜹니다. 진행 중인 목표에는 <code>+10%</code>가 따로 있어 "조금 했다"도 한 번에 남깁니다.',
+    '줄마다 <b>영역 · 고른 이유</b>(기한 3일 남음 / 진행 중 70% / 23일째 그대로)를 글과 아이콘으로 적어, 왜 오늘 올라왔는지 묻지 않아도 알 수 있습니다. 색만으로 구분하지 않습니다.',
+    '<b>전체 달성률</b>은 오른쪽 위 고리에 항상 있고, 누르면 만다라트 보드로 갑니다. 보드는 여기서 한 단계 안쪽입니다.',
+    '<code>＋ 새 계획</code>은 "내 보드" 제목 줄의 보조 버튼으로 낮췄습니다. 이 화면에서 가장 자주 할 일은 체크이기 때문입니다.',
+    '목록은 하루 동안 고정합니다(그날 처음 열 때 고름). 줄을 누르면 목표 편집 시트가 바로 열립니다.' ],
+    frames: [['홈 · 오늘 할 것 (눌러 볼 수 있음)', () => scrHome(state, 'live', true)]] },
+  { h: '1-b. 홈의 다른 상태', notes: [
+    '<b>계획 없음</b>: 마스코트가 먼저 인사하고 버튼은 <code>＋ 새 계획</code> 하나입니다.',
+    '<b>다 했을 때</b>: 제목이 "오늘은 다 했어요"로 바뀌고, 더 하고 싶은 사람에게만 <code>더 고르기</code>를 줍니다. 목록을 억지로 다시 채우지 않습니다.',
+    '<b>불러오기 실패 · 오프라인</b>: 무엇이 문제인지와 <code>다시 시도</code>가 함께 있습니다. 오프라인 읽기(이슈 #9)가 들어오면 마지막 목록 + "오프라인" 배지로 바꿉니다.',
+    '불러오는 중에는 목록 자리에 회색 줄 3개(스켈레톤)를 보여 줍니다(그림 생략).' ],
+    frames: [['계획 없음', () => scrHome(state, 'empty')], ['오늘 할 것을 다 했을 때', () => scrHome(allDone(), 'live', false)], ['불러오기 실패 · 오프라인', () => scrHome(state, 'error')]] },
+  { h: '2. 새 계획 (S-02)', notes: [
+    '확정된 스텝형 그대로 <b>질문 하나 → 초안 하나</b>입니다. 입력은 한두 줄, 고를 것은 없습니다(연도는 자동, 바꾸려면 접힌 "세부 설정").',
+    '버튼 이름을 <code>다음</code>이 아니라 <code>초안 만들기</code>로 해서 누르면 무슨 일이 생기는지 말해 줍니다. 버튼은 입력창 바로 아래에 두어 키보드에 가려지지 않습니다.',
+    '초안 화면은 추천 포맷 카드(이유 한 줄 + 미리보기 1개) 아래에 <b>먼저 시작할 것 3개</b>를 보여 줍니다. 이 방향에서 계획의 끝은 "보드 완성"이 아니라 "오늘 할 것이 생김"입니다.',
+    '<code>이걸로 시작하기</code>를 누르면 보드를 만들고 <b>홈(오늘 할 것)</b>으로 돌아옵니다. 보드는 "보드 보기"로 한 번에 갑니다.',
+    '초안을 만드는 동안에는 카드 자리 스켈레톤 + "초안을 만드는 중…", 실패하면 "초안을 만들지 못했어요" + <code>다시 시도</code>(입력 유지).' ],
+    frames: [['새 계획 1/2 · 한두 줄 입력', scrNew1], ['새 계획 2/2 · 초안 확인', scrNew2]] },
+  { h: '3. 만다라트 보드 (S-03)', notes: [
+    '<b>개요</b>: 9개 영역을 3×3으로 보여 줍니다. 영역마다 이름 · 달성률 · 작은 9칸 그림(실행 8칸의 완료/진행 중/할 일)이 있어 어디가 비었는지 한눈에 보입니다.',
+    '오늘 할 것이 들어 있는 영역에는 <b>오늘 N</b> 표시가 붙어, 홈의 목록과 보드가 같은 것을 가리킨다는 걸 알 수 있습니다.',
+    '<b>한 영역 3×3</b>: 가운데가 세부 목표(하위 평균으로 자동 계산), 둘레가 실행 8칸입니다. 완료는 체크 + "완료", 진행 중은 숫자 + 아래 막대, 할 일은 글자로 구분합니다.',
+    '보드에서는 일부러 한 번에 체크하지 않습니다. 칸을 누르면 편집 시트가 열립니다. 빠른 체크는 홈의 몫입니다.',
+    '아래쪽 <code>오늘 할 것 N개 보기</code>로 언제든 홈으로 돌아갑니다. 영역 화면에는 그 영역의 다가오는 기한 2개를 덧붙였습니다.' ],
+    frames: [['보드 · 9개 영역 개요', () => scrBoard(state)], ['보드 · 한 영역 3×3 (커리어)', () => scrArea(state)]] },
+  { h: '4. 목표 편집 (S-04)', notes: [
+    '홈의 줄이나 보드의 칸을 누르면 같은 시트가 열립니다. 위에서부터 자주 고치는 순서: 제목 → 진행률 → 상태 → 메모 → 기한 · 기간.',
+    '상태 3칸의 <code>완료</code>가 곧 완료 버튼입니다(100% · 완료로 맞춤). 따로 "완료" 토글을 두지 않아 같은 일을 하는 버튼이 둘이 되지 않게 했습니다.',
+    '<b>오늘 줄</b>: 왜 오늘 할 것에 올라왔는지 한 줄로 알려 주고 <code>오늘은 빼기</code>를 줍니다(지금은 기기 안에만 저장).',
+    '저장 버튼 없이 자동 저장하고 "저장됨"을 글자와 체크로 보여 줍니다. 기록 · 색상 · 삭제는 접어 두었습니다.' ],
+    frames: [['목표 편집 시트', () => scrSheet(state)]] },
+  { h: '5. 홈 화면 위젯 (W-01)', notes: [
+    '<b>작은 위젯(2×2)</b>: 전체 달성률 고리 + "오늘 N개 남음". 누르면 앱의 오늘 할 것으로 갑니다.',
+    '<b>중간 위젯(4×2)</b>: 오늘 할 것 위 2개 + 전체 달성률. 줄을 누르면 그 목표의 편집 시트가 열리고, 동그라미는 OS가 허용하면 위젯 안에서 바로 완료합니다(미확정, 아래 "새 서버 기능" 참고).',
+    '16px 패딩 · 24px 라운드. 누르는 줄은 44px 높이를 지킵니다. 기한이 3일 이내면 글자로 "기한 3일 남음"을 적고 색은 보조입니다.',
+    '상태: 계획 없음 "계획을 시작해 보세요", 로그인 전 "로그인하고 내 계획 보기", 오래됨 "업데이트 지연 HH:MM".' ],
+    frames: [['위젯 · 작은 것 + 중간 것', () => scrWidgets(state)]] },
+];
+function render() {
+  const themes = mode === 'both' ? ['light', 'dark'] : [mode];
+  document.getElementById('app').innerHTML = SECTIONS.map(sec => `<section><h2>${sec.h}</h2><ul class="notes">${sec.notes.map(n => `<li>${n}</li>`).join('')}</ul><div class="frames">${
+    sec.frames.map(([cap, fn]) => themes.map(t => `<figure><figcaption>${cap} · ${t === 'light' ? '라이트' : '다크'}</figcaption><div class="phone t-${t}">${fn()}</div></figure>`).join('')).join('')}</div></section>`).join('');
+  document.getElementById('uxChars').textContent = PLAN_TEXT.length + '자';
+}
+/* ---------- Interactions: one-tap complete, +10%, undo ---------- */
+function restore(id) { const lg = state.log[id]; if (!lg) return; state.p[id] = lg.prev; delete state.log[id]; }
+document.addEventListener('click', e => {
+  const m = e.target.closest('#modeSeg button');
+  if (m) { mode = m.dataset.mode; document.querySelectorAll('#modeSeg button').forEach(b => b.setAttribute('aria-pressed', b === m)); render(); return; }
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const id = b.dataset.id, a = BY_ID[id], act = b.dataset.act;
+  if (act === 'undo') { restore(id); state.toast = null; }
+  else if (act === 'check') {
+    if (state.p[id] >= 100) { restore(id); state.toast = null; }
+    else { const lg = state.log[id] || { prev: state.p[id], bump: 0 }; lg.done = true; state.log[id] = lg; state.p[id] = 100; state.toast = { id, text: `‘${a.t}’ 완료했어요` }; }
+  } else if (act === 'bump') {
+    const lg = state.log[id] || { prev: state.p[id], bump: 0 }; const np = Math.min(100, state.p[id] + 10); lg.bump += np - state.p[id]; state.p[id] = np; if (np >= 100) lg.done = true; state.log[id] = lg;
+    state.toast = { id, text: np >= 100 ? `‘${a.t}’ 완료했어요` : `‘${a.t}’ ${np}%로 올렸어요` };
+  }
+  render();
+});
+render();
+</script>
+</body>
+</html>

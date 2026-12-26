@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blueprint 시안 C · 말하기 중심</title>
+<style>
+/* ------------------------------------------------------------------
+   Candidate C — conversation-first ("one line in, a confirmable result out").
+   Self-contained: no external fonts, CDNs or image URLs.
+   Colours mirror packages/client/src/theme/tokens.ts.
+   The page chrome (canvas, captions, notes) is always light; only the
+   phone frames switch between light and dark.
+------------------------------------------------------------------- */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { word-break: keep-all; overflow-wrap: break-word; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", "Noto Sans KR", "Segoe UI", sans-serif;
+  background: #ECEEF2; color: #14161A; font-size: 15px; line-height: 1.5;
+}
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; text-align: inherit; }
+svg { display: block; flex: none; }
+
+/* ---------- theme tokens (phone frames only) ---------- */
+.t-light {
+  --canvas: #F6F7F9; --surface: #FFFFFF; --surface-alt: #EEF0F4; --border: #E3E6EB;
+  --text: #14161A; --muted: #5B6270; --accent: #2B59FF; --on-accent: #FFFFFF;
+  --accent-soft: #E9EEFF; --danger: #B42318; --danger-soft: #FDECEA; --success: #157F3B;
+  --overlay: rgba(15, 17, 21, 0.45); --track: #DDE1E8; --heat1: #C3CFFF; --heat2: #7F9BFF;
+  --wall-a: #DCE3F2; --wall-b: #F3EFEA; --shadow: 0 1px 2px rgba(20, 22, 26, 0.06);
+}
+.t-dark {
+  --canvas: #0F1115; --surface: #171A21; --surface-alt: #1F232C; --border: #2A303B;
+  --text: #F2F4F8; --muted: #9AA3B2; --accent: #6E8FFF; --on-accent: #0F1115;
+  --accent-soft: #1D2542; --danger: #FF6B5E; --danger-soft: #3A1C1A; --success: #4CC38A;
+  --overlay: rgba(0, 0, 0, 0.6); --track: #333A47; --heat1: #2C3A6E; --heat2: #4A63B8;
+  --wall-a: #121728; --wall-b: #1B1420; --shadow: none;
+}
+
+/* ---------- page chrome ---------- */
+.page { max-width: 1760px; margin: 0 auto; padding: 32px 28px 80px; }
+.top { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: flex-end; justify-content: space-between; margin-bottom: 8px; }
+.top h1 { font-size: 26px; line-height: 1.25; letter-spacing: -0.02em; }
+.top p { color: #474D59; max-width: 760px; margin-top: 8px; }
+.seg { display: inline-flex; background: #fff; border: 1px solid #D5D9E0; border-radius: 12px; padding: 3px; }
+.seg button { min-height: 44px; padding: 0 16px; border-radius: 9px; font-size: 13px; font-weight: 700; color: #474D59; }
+.seg button[aria-pressed="true"] { background: #14161A; color: #fff; }
+.seg button:focus-visible, .phone button:focus-visible { outline: 3px solid #2B59FF; outline-offset: 2px; }
+.principle { background: #fff; border: 1px solid #D5D9E0; border-radius: 16px; padding: 16px 20px; margin: 20px 0 8px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 28px; }
+.principle b { display: block; font-size: 13px; color: #2B59FF; margin-bottom: 2px; }
+.principle span { font-size: 14px; color: #2A2E36; }
+
+section.screen { margin-top: 44px; }
+section.screen > h2 { font-size: 20px; letter-spacing: -0.01em; }
+section.screen > .sub { color: #474D59; font-size: 14px; margin-top: 2px; }
+.row { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; margin-top: 18px; }
+.frames { display: flex; flex-wrap: wrap; gap: 28px; }
+figure.shot { display: flex; flex-direction: column; gap: 10px; }
+figure.shot figcaption { font-size: 12.5px; font-weight: 700; color: #474D59; }
+figure.shot figcaption i { font-style: normal; font-weight: 500; color: #5B6270; }
+body[data-show="light"] .t-dark-wrap, body[data-show="dark"] .t-light-wrap { display: none; }
+.notes { flex: 1 1 300px; min-width: 280px; max-width: 460px; background: #fff; border: 1px solid #D5D9E0; border-radius: 16px; padding: 18px 20px; }
+.notes h3 { font-size: 14px; margin-bottom: 8px; }
+.notes ul { padding-left: 18px; font-size: 13.5px; color: #2A2E36; }
+.notes li { margin-bottom: 7px; }
+.notes .warn { color: #8A3A0B; }
+.notes .tagline { font-size: 12px; font-weight: 700; color: #2B59FF; margin-bottom: 6px; }
+
+/* ---------- phone frame ---------- */
+.phone {
+  width: 375px; height: 812px; border-radius: 40px; overflow: hidden; position: relative;
+  background: var(--canvas); color: var(--text); display: flex; flex-direction: column;
+  box-shadow: 0 0 0 9px #1B1D22, 0 18px 40px rgba(20, 22, 26, 0.22); margin: 9px;
+  font-size: 15px; line-height: 1.4;
+}
+.sb { height: 44px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 6px 28px 0; font-size: 15px; font-weight: 700; }
+.sb .sys { display: flex; gap: 6px; align-items: center; }
+.hd { height: 52px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 16px; }
+.hd.back { padding-left: 6px; }
+.hd .ttl { flex: 1; min-width: 0; font-size: 16px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hd .pct { font-size: 15px; font-weight: 800; color: var(--accent); }
+.icb { width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; color: var(--text); flex: none; }
+.logo-tile { width: 30px; height: 30px; border-radius: 9px; background: #fff; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; flex: none; }
+.switch { display: flex; align-items: center; gap: 4px; min-height: 44px; flex: 1; min-width: 0; font-size: 16px; font-weight: 800; }
+.switch span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.body { flex: 1; min-height: 0; padding: 4px 16px 0; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+
+/* ---------- shared atoms ---------- */
+.btn { min-height: 44px; padding: 0 16px; border-radius: 14px; font-size: 13px; font-weight: 800; line-height: 1.2; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+.btn-p { background: var(--accent); color: var(--on-accent); }
+.btn-s { background: var(--surface-alt); color: var(--text); }
+.btn-soft { background: var(--accent-soft); color: var(--accent); }
+.btn-line { background: transparent; color: var(--text); box-shadow: inset 0 0 0 1.5px var(--border); }
+.grow { flex: 1; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 14px; box-shadow: var(--shadow); }
+.bar { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; display: flex; }
+.bar i { display: block; height: 100%; background: var(--accent); }
+.bar i.add { opacity: 0.45; }
+.lbl { font-size: 13px; font-weight: 800; color: var(--muted); display: flex; align-items: center; justify-content: space-between; }
+.tag { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 11px; background: var(--surface-alt); color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.tag.hot { background: var(--danger-soft); color: var(--danger); }
+.tag.ai { background: var(--accent-soft); color: var(--accent); }
+.muted { color: var(--muted); }
+.quote { font-size: 13px; color: var(--muted); display: flex; gap: 6px; align-items: flex-start; }
+.quote b { color: var(--text); font-weight: 700; }
+
+/* ---------- the say bar: present on every in-app screen ---------- */
+.saywrap { flex: none; padding: 8px 12px 0; background: var(--canvas); }
+.sayhint { font-size: 12px; color: var(--muted); padding: 0 8px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.say { display: flex; align-items: center; gap: 4px; min-height: 52px; padding: 4px 4px 4px 16px; background: var(--surface); border: 1.5px solid var(--border); border-radius: 26px; }
+.say.on { border-color: var(--accent); }
+.say .field { flex: 1; min-width: 0; font-size: 15px; color: var(--muted); line-height: 1.35; padding: 4px 0; }
+.say.on .field { color: var(--text); }
+.say .caret { display: inline-block; width: 2px; height: 18px; background: var(--accent); vertical-align: -3px; margin-left: 1px; }
+.say .send { width: 44px; height: 44px; border-radius: 22px; background: var(--surface-alt); color: var(--muted); display: flex; align-items: center; justify-content: center; flex: none; }
+.say.on .send { background: var(--accent); color: var(--on-accent); }
+.homeind { height: 28px; flex: none; display: flex; align-items: center; justify-content: center; background: var(--canvas); }
+.homeind i { width: 134px; height: 5px; border-radius: 3px; background: var(--text); opacity: 0.85; }
+
+/* ---------- home ---------- */
+.prog { display: block; width: 100%; }
+.prog .line1 { display: flex; align-items: baseline; gap: 8px; }
+.prog .big { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+.prog .cap { font-size: 13px; color: var(--muted); font-weight: 700; }
+.prog .right { margin-left: auto; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 2px; }
+.prog .bar { height: 8px; border-radius: 4px; margin: 10px 0 12px; }
+.areas8 { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+.areas8 div { min-width: 0; }
+.areas8 em { display: block; font-style: normal; letter-spacing: -0.04em; font-size: 11px; color: var(--muted); font-weight: 700; white-space: nowrap; }
+.areas8 b { display: block; font-size: 12px; font-weight: 800; margin-bottom: 3px; }
+.areas8 .bar { height: 4px; margin: 0; }
+.prog.compact { display: flex; align-items: center; gap: 10px; padding: 10px 14px; min-height: 48px; }
+.prog.compact .big { font-size: 18px; }
+.prog.compact .bar { flex: 1; margin: 0; }
+.todo { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 14px; }
+.todo .txt { flex: 1; min-width: 0; display: block; }
+.todo .t1 { font-size: 16px; font-weight: 800; margin: 5px 0 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.todo .t2 { font-size: 12px; color: var(--muted); font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.todo .t2 .bar { width: 56px; }
+.todo .acts { display: flex; gap: 6px; flex: none; }
+.todo .acts .btn { padding: 0 12px; }
+.result { border-color: var(--accent); border-width: 1.5px; display: flex; flex-direction: column; gap: 10px; }
+.result .path { font-size: 13px; font-weight: 700; color: var(--muted); }
+.result .goal { font-size: 17px; font-weight: 800; }
+.change { display: flex; align-items: center; gap: 8px; }
+.change .nums { flex: 1; font-size: 22px; font-weight: 800; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+.change .nums s { text-decoration: none; color: var(--muted); font-weight: 700; }
+.step { width: 44px; height: 44px; border-radius: 14px; background: var(--surface-alt); display: flex; align-items: center; justify-content: center; flex: none; }
+.effect { font-size: 13px; color: var(--muted); font-weight: 600; }
+.btnrow { display: flex; gap: 8px; }
+
+/* ---------- new plan ---------- */
+.hello { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding-top: 28px; }
+.hello h3 { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; }
+.hello p { font-size: 14px; color: var(--muted); }
+.ex { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.ex button { min-height: 48px; padding: 8px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); font-size: 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ex button span { color: var(--text); }
+.draft { display: flex; flex-direction: column; gap: 12px; }
+.draft .core { font-size: 19px; font-weight: 800; letter-spacing: -0.01em; }
+.mini9 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.mini9 div { height: 56px; border-radius: 12px; background: var(--surface-alt); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; }
+.mini9 div small { font-size: 11px; font-weight: 700; color: var(--muted); }
+.mini9 .c { background: var(--accent-soft); color: var(--accent); font-size: 12px; line-height: 1.25; text-align: center; padding: 0 6px; }
+.peek { background: var(--surface-alt); border-radius: 12px; padding: 10px 12px; font-size: 13px; }
+.peek b { font-weight: 800; }
+.why { font-size: 13px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+
+/* ---------- board ---------- */
+.chips { display: flex; gap: 8px; align-items: center; }
+.chip { min-height: 44px; padding: 0 14px; border-radius: 22px; background: var(--surface); border: 1px solid var(--border); font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; gap: 6px; }
+.chip.on { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+.g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.area { height: 112px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); padding: 10px; display: flex; flex-direction: column; justify-content: space-between; }
+.area .nm { font-size: 14px; font-weight: 800; display: block; }
+.area .bt { display: flex; align-items: flex-end; justify-content: space-between; }
+.area .pc { font-size: 19px; font-weight: 800; letter-spacing: -0.02em; }
+.area.core { border: 2px solid var(--accent); background: var(--accent-soft); }
+.area.core .nm { font-size: 13px; line-height: 1.25; }
+.area.core .pc { color: var(--accent); }
+.heat { display: grid; grid-template-columns: repeat(3, 9px); gap: 3px; }
+.heat i { width: 9px; height: 9px; border-radius: 3px; background: var(--track); }
+.heat i.l1 { background: var(--heat1); }
+.heat i.l2 { background: var(--heat2); }
+.heat i.l3 { background: var(--accent); }
+.heat i.mid { background: transparent; box-shadow: inset 0 0 0 1.5px var(--muted); }
+.legend { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); font-weight: 600; }
+.legend span { display: inline-flex; align-items: center; gap: 4px; }
+.legend .heat { display: inline-grid; grid-template-columns: 9px; }
+.log { padding: 4px 14px; }
+.log .li { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13px; }
+.log .li + .li { border-top: 1px solid var(--border); }
+.log .li .w { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.log .li .w b { font-weight: 800; }
+.log .undo { min-height: 44px; padding: 0 6px; font-size: 13px; font-weight: 800; color: var(--accent); }
+.cell { height: 109px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); padding: 9px; display: flex; flex-direction: column; justify-content: space-between; }
+.cell .nm { font-size: 13px; font-weight: 700; line-height: 1.3; display: block; }
+.cell .ft { display: flex; flex-direction: column; gap: 5px; }
+.cell .pc { font-size: 12px; font-weight: 800; display: flex; align-items: center; gap: 3px; }
+.cell.done { background: var(--surface); }
+.cell.done .pc { color: var(--success); }
+.cell.zero .pc { color: var(--muted); }
+.cell.mid { border: 2px solid var(--accent); background: var(--accent-soft); align-items: center; justify-content: center; text-align: center; gap: 2px; }
+.cell.mid .nm { font-size: 16px; font-weight: 800; }
+.cell.mid .pc { font-size: 15px; color: var(--accent); }
+.cell.swap { border: 2px dashed var(--accent); background: var(--surface); }
+.cell.swap .old { font-size: 11px; color: var(--muted); text-decoration: line-through; display: block; }
+.cell.swap .nm { color: var(--accent); font-weight: 800; }
+.cell.sel { border: 2px solid var(--accent); }
+
+/* ---------- edit sheet ---------- */
+.dim { position: absolute; inset: 0; background: var(--overlay); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-radius: 24px 24px 0 0; display: flex; flex-direction: column; }
+.sheet .grab { height: 18px; display: flex; align-items: center; justify-content: center; flex: none; }
+.sheet .grab i { width: 36px; height: 4px; border-radius: 2px; background: var(--track); }
+.sheet .sh { display: flex; align-items: center; gap: 8px; padding: 0 6px 0 16px; }
+.sheet .sc { padding: 0 16px; display: flex; flex-direction: column; gap: 14px; }
+.sheet .title { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; border-bottom: 1.5px solid var(--border); padding-bottom: 8px; }
+.fl { font-size: 12px; font-weight: 800; color: var(--muted); display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.pr { display: flex; align-items: center; gap: 12px; }
+.pr .val { font-size: 26px; font-weight: 800; width: 62px; letter-spacing: -0.02em; }
+.slider { flex: 1; height: 44px; position: relative; display: flex; align-items: center; }
+.slider .bar { width: 100%; height: 8px; border-radius: 4px; }
+.slider .knob { position: absolute; top: 9px; width: 26px; height: 26px; border-radius: 13px; background: var(--surface); border: 2px solid var(--accent); box-shadow: 0 1px 4px rgba(0,0,0,0.25); margin-left: -13px; }
+.seg3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--surface-alt); border-radius: 14px; padding: 3px; }
+.seg3 button { min-height: 44px; border-radius: 11px; font-size: 13px; font-weight: 800; color: var(--muted); display: flex; align-items: center; justify-content: center; gap: 5px; }
+.seg3 button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.14), inset 0 0 0 1px var(--border); }
+.field2 { min-height: 48px; border-radius: 14px; background: var(--surface-alt); padding: 10px 12px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.field2.chg { box-shadow: inset 0 0 0 1.5px var(--accent); background: var(--accent-soft); }
+.field2 .was { font-size: 12px; color: var(--muted); text-decoration: line-through; margin-left: auto; white-space: nowrap; }
+.field2.memo { align-items: flex-start; min-height: 64px; line-height: 1.4; }
+.pending { border-top: 1px solid var(--border); margin-top: 14px; padding: 12px 16px 0; display: flex; flex-direction: column; gap: 10px; }
+.sheet .saywrap, .sheet .homeind { background: var(--surface); }
+.sheet .say { background: var(--surface-alt); border-color: transparent; }
+.sheet .say .send { background: var(--surface); }
+
+/* ---------- widgets ---------- */
+.wall { flex: 1; background: linear-gradient(160deg, var(--wall-a), var(--wall-b)); padding: 14px 16px 0; display: flex; flex-direction: column; gap: 22px; }
+.wrow { display: flex; gap: 27px; }
+.wg { background: var(--surface); border-radius: 24px; padding: 16px; box-shadow: 0 6px 18px rgba(0,0,0,0.12); }
+.wg.sm { width: 158px; height: 158px; display: flex; flex-direction: column; justify-content: space-between; }
+.wg.md { width: 343px; height: 158px; display: flex; gap: 14px; }
+.wg .wname { font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wg .wbig { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+.wg .wupd { font-size: 11px; color: var(--muted); font-weight: 600; }
+.wg .wbtn { min-height: 44px; border-radius: 14px; font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; white-space: nowrap; }
+.ring { position: relative; width: 52px; height: 52px; flex: none; }
+.ring b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; }
+.wtop { display: flex; align-items: center; gap: 10px; }
+.wleft { width: 108px; flex: none; display: flex; flex-direction: column; justify-content: space-between; }
+.wright { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; border-left: 1px solid var(--border); padding-left: 14px; }
+.wright .wt { font-size: 15px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 4px; }
+.apps { display: grid; grid-template-columns: repeat(2, 60px); gap: 22px 27px; align-content: space-between; height: 158px; padding: 6px 0; }
+.apps.r4 { grid-template-columns: repeat(4, 60px); height: auto; padding: 0 5px; justify-content: space-between; }
+.apps i { width: 60px; height: 60px; border-radius: 15px; background: var(--surface); opacity: 0.55; }
+.dock { margin: auto 0 0; height: 92px; border-radius: 30px; background: var(--surface); opacity: 0.6; }
+.wall .homeind { background: transparent; }
+
+/* ---------- say-bar states (strips, not full phones) ---------- */
+.strip { width: 375px; border-radius: 24px; overflow: hidden; background: var(--canvas); color: var(--text); box-shadow: 0 0 0 1px rgba(20,22,26,0.14); font-size: 15px; line-height: 1.4; display: flex; flex-direction: column; }
+.strip .in { padding: 14px 16px 6px; display: flex; flex-direction: column; gap: 10px; min-height: 196px; justify-content: flex-end; }
+.strip .saywrap { padding-bottom: 12px; }
+.sk { height: 12px; border-radius: 6px; background: var(--track); }
+.pick { display: flex; flex-direction: column; }
+.pick button { min-height: 46px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 700; border-top: 1px solid var(--border); }
+.pick button small { font-size: 12px; color: var(--muted); font-weight: 700; }
+.banner { background: var(--danger-soft); color: var(--danger); border-radius: 14px; padding: 6px 6px 6px 14px; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
+.banner span { flex: 1; }
+.banner .btn { background: var(--surface); color: var(--text); }
+
+/* ---------- closing tables ---------- */
+.end { margin-top: 56px; display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); align-items: start; }
+.panel { background: #fff; border: 1px solid #D5D9E0; border-radius: 16px; padding: 20px 22px; overflow-x: auto; }
+.panel h2 { font-size: 18px; margin-bottom: 12px; }
+.panel table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.panel th, .panel td { text-align: left; vertical-align: top; padding: 9px 10px; border-top: 1px solid #E3E6EB; }
+.panel th { font-size: 12px; color: #474D59; border-top: 0; white-space: nowrap; }
+.panel td b { font-weight: 800; }
+.ok { color: #116B31; font-weight: 800; white-space: nowrap; }
+.no { color: #8A3A0B; font-weight: 800; white-space: nowrap; }
+.panel p, .panel li { font-size: 13.5px; color: #2A2E36; }
+.panel ul, .panel ol { padding-left: 18px; }
+.panel li { margin-bottom: 6px; }
+.pill { display: inline-block; font-size: 11.5px; font-weight: 800; border-radius: 8px; padding: 1px 7px; white-space: nowrap; }
+.pill.new { background: #FFE9D6; color: #7A3306; }
+.pill.have { background: #DDF3E4; color: #0F5C2A; }
+.pill.cli { background: #E9EEFF; color: #1F3FC4; }
+</style>
+</head>
+<body data-show="both">
+<div class="page">
+
+  <div class="top">
+    <div>
+      <h1>시안 C · 말하기 중심</h1>
+      <p>입력창이 모든 화면 아래에 늘 있습니다. 사용자는 한 줄을 말하고, Blueprint는 그 말을 <b>확인 카드 한 장</b>으로 돌려줍니다. 대화 기록(말풍선)은 쌓지 않습니다. 한 줄이 들어가면 결과 한 장이 나오고, 확인하면 사라집니다.</p>
+    </div>
+    <div class="seg" role="group" aria-label="시안 테마">
+      <button type="button" data-show="both" aria-pressed="true">둘 다</button>
+      <button type="button" data-show="light" aria-pressed="false">라이트</button>
+      <button type="button" data-show="dark" aria-pressed="false">다크</button>
+    </div>
+  </div>
+
+  <div class="principle">
+    <div><b>1. 한 줄이 들어가면 카드 한 장이 나온다</b><span>말한 내용은 바로 저장하지 않습니다. "이렇게 알아들었어요" 카드에서 한 번 눌러 확인해야 반영됩니다.</span></div>
+    <div><b>2. 말하지 않아도 되는 건 묻지 않는다</b><span>오늘 확인할 것은 Blueprint가 먼저 꺼내 놓습니다. 사용자는 <b>다 했어요</b>만 누르면 됩니다.</span></div>
+    <div><b>3. 말이 안 통해도 막히지 않는다</b><span>못 알아듣거나 느리거나 끊기면, 같은 자리에서 목표를 직접 고르는 목록으로 바뀝니다.</span></div>
+    <div><b>4. 직접 고치는 길은 그대로 둔다</b><span>보드의 칸과 편집 시트는 손으로도 전부 바꿀 수 있습니다. 말하기는 지름길입니다.</span></div>
+  </div>
+
+  <!-- 1. HOME -->
+  <section class="screen">
+    <h2>1. 홈 (S-01)</h2>
+    <div class="sub">앱을 열면 보는 첫 화면. 누르지 않아도 전체 달성률과 오늘 확인할 것 3개가 보입니다.</div>
+    <div class="row">
+      <div class="frames" data-screen="home"></div>
+      <div class="frames" data-screen="homeResult"></div>
+      <aside class="notes">
+        <div class="tagline">디자이너 메모</div>
+        <h3>홈은 "확인만 하면 되는 카드"의 목록</h3>
+        <ul>
+          <li><b>맨 위 달성률 카드</b>: 전체 38%와 8개 영역의 달성률이 한 번에 보입니다. 카드 전체가 보드로 들어가는 버튼입니다.</li>
+          <li><b>오늘 확인할 것</b>: 진행 중 · 기한이 가까움 · 오래 손대지 않음, 세 가지 규칙으로 실행 목표를 고릅니다. 지금 있는 데이터와 규칙으로 뽑을 수 있어 AI 호출이 필요 없습니다.</li>
+          <li><b>다 했어요</b> 한 번이면 100% · 완료가 됩니다. <b>+10</b>은 조금 한 날에 씁니다. 둘 다 누르면 바로 반영되고 아래에 <b>되돌리기</b> 알림이 5초 뜹니다.</li>
+          <li><b>입력창</b>은 엄지 닿는 맨 아래에 고정입니다. 예시는 칩 여러 개가 아니라 흐린 한 줄로만 보여 줍니다.</li>
+          <li><b>오른쪽 화면</b>은 "오늘 달리기 했어"를 보낸 직후입니다. 알아들은 목표, 바뀔 숫자, 영역에 미치는 영향이 한 장에 나오고 <b>확인</b> 한 번으로 끝납니다. 숫자가 틀리면 −, +로 고칩니다.</li>
+          <li>확인 카드는 한 번에 한 장만 뜹니다. 새로 말하면 앞의 카드를 대신합니다. 지난 변경은 보드의 "최근 바뀐 것"에 남습니다.</li>
+          <li class="warn"><b>기존 명세와 다른 점</b>: S-01은 "홈에 입력창 · AI 추천을 두지 않는다"고 정해 두었습니다. 이 시안은 그 규칙을 일부러 뒤집습니다. 고르려면 S-01을 고쳐야 합니다.</li>
+          <li class="warn"><b>약점</b>: "달리기 했어"가 몇 %인지는 AI의 짐작입니다(+10 기본). 반복 목표는 루틴 체크(#10)가 생겨야 정확해집니다.</li>
+        </ul>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 2. NEW PLAN -->
+  <section class="screen">
+    <h2>2. 새 계획 (S-02)</h2>
+    <div class="sub">보드가 없으면 홈이 곧 새 계획 화면입니다. 한 줄 → 초안 확인 → 보드.</div>
+    <div class="row">
+      <div class="frames" data-screen="newPlan"></div>
+      <div class="frames" data-screen="draft"></div>
+      <aside class="notes">
+        <div class="tagline">디자이너 메모</div>
+        <h3>질문 단계를 없애고, 확인 한 장으로</h3>
+        <ul>
+          <li><b>따로 들어갈 화면이 없습니다.</b> 보드가 0개인 홈에서 같은 입력창에 한 줄을 쓰면 바로 초안이 만들어집니다. 보드가 있는 사용자는 홈 위쪽 보드 이름을 눌러 <b>새 계획</b>을 고르거나 "새 계획 만들자"라고 말합니다.</li>
+          <li><b>마스코트가 먼저 인사</b>하고, 무엇을 쓸지 모를 때를 위해 예시 2개만 둡니다. 예시를 누르면 입력창에 채워질 뿐 바로 보내지지 않습니다.</li>
+          <li><b>초안 확인</b>: 핵심 목표 1 · 세부 목표 8을 3×3으로 한눈에 보여 주고, 실행 목표 64개는 한 영역만 미리 보여 줍니다. 전부 읽게 만들지 않습니다.</li>
+          <li>포맷 추천은 이유 한 줄만 붙입니다(UX-06). 다른 포맷은 보조 링크로 숨깁니다.</li>
+          <li><b>이대로 시작</b>이 이 화면의 유일한 주 버튼입니다. 고칠 곳은 아래 입력창에 말합니다("취미 대신 여행").</li>
+          <li>키보드가 올라오면 입력창은 키보드 바로 위에 붙고, 위쪽 내용은 줄어듭니다(시안에서는 키보드를 그리지 않았습니다).</li>
+          <li class="warn"><b>기존 결정과 다른 점</b>: OD-01은 A 스텝형(질문 → 추천 카드 → 보드)으로 확정돼 있습니다. 이 시안은 단계를 하나 줄인 형태입니다.</li>
+          <li class="warn"><b>새 서버 기능</b>: 초안을 "말로 고치기"는 지금의 초안 생성에 없는 기능입니다. 없으면 <b>다시 만들기</b>와 보드에서 직접 고치기로 대신합니다.</li>
+        </ul>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 3. BOARD -->
+  <section class="screen">
+    <h2>3. 만다라트 보드 (S-03)</h2>
+    <div class="sub">9개 영역 개요와, 한 영역(커리어)의 3×3. 보드에서도 같은 입력창으로 말합니다.</div>
+    <div class="row">
+      <div class="frames" data-screen="board"></div>
+      <div class="frames" data-screen="area"></div>
+      <aside class="notes">
+        <div class="tagline">디자이너 메모</div>
+        <h3>보드는 "확인하는 곳"이자 말한 결과가 보이는 곳</h3>
+        <ul>
+          <li><b>개요</b>: 가운데가 핵심 목표, 둘레 8칸이 세부 목표입니다. 칸마다 달성률 숫자와 실행 8칸의 작은 지도(진할수록 많이 진행)가 있어 81칸을 펼치지 않아도 어디가 비었는지 보입니다. 색만으로 구분하지 않도록 숫자를 함께 둡니다.</li>
+          <li><b>최근 바뀐 것</b>: 말로 바꾼 것이 어디에 반영됐는지 확인하는 자리입니다. 줄마다 <b>되돌리기</b>가 있습니다. 말하기 방식에서 믿음을 만드는 장치입니다.</li>
+          <li><b>3×3</b>: 칸을 누르면 편집 시트가 열립니다(기존과 같음).</li>
+          <li><b>오른쪽 화면</b>은 "이직 준비도 넣어 줘"를 보낸 직후입니다. 커리어 8칸이 이미 찼으므로 AI는 가장 오래 멈춘 칸을 <b>바꿀 자리</b>로 제안하고, 바뀔 칸을 점선으로 미리 보여 줍니다. 무엇이 없어지는지 카드에 그대로 적습니다.</li>
+          <li>제안이 마음에 안 들면 <b>다른 자리 고르기</b>를 누르고 칸을 직접 누릅니다.</li>
+          <li class="warn"><b>약점</b>: 사용자가 만든 목표를 AI 제안으로 지우는 흐름입니다. 그래서 자동 반영은 절대 하지 않고, 확인 뒤에도 되돌리기를 남깁니다.</li>
+          <li class="warn"><b>새 서버 기능</b>: 말한 내용을 기존 목표와 맞춰 보고 넣을 자리를 제안하는 기능이 필요합니다.</li>
+        </ul>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 4. GOAL EDIT -->
+  <section class="screen">
+    <h2>4. 목표 편집 (S-04)</h2>
+    <div class="sub">진행률 · 상태 · 기한 · 메모. 손으로 고치면 자동 저장, 말로 고치면 바뀐 곳을 보여 주고 확인을 받습니다.</div>
+    <div class="row">
+      <div class="frames" data-screen="edit"></div>
+      <aside class="notes">
+        <div class="tagline">디자이너 메모</div>
+        <h3>여러 칸을 한 줄로 고치기</h3>
+        <ul>
+          <li>시트 구성은 기존 S-04 그대로입니다: 단계 배지 · 제목 · 진행률 슬라이더 · 상태 3종 · 기한 · 메모. 손으로 바꾸면 지금처럼 자동 저장됩니다.</li>
+          <li><b>말로 고치기</b>: "기한 3월 말로 미루고 메모에 한강 코스 적어 줘" 한 줄로 두 곳이 바뀝니다. 바뀐 칸은 테두리와 <b>바뀜</b> 표시, 이전 값(취소선)으로 보여 줍니다.</li>
+          <li>말로 바꾼 것은 <b>확인</b>을 눌러야 저장됩니다. 잘못 알아들었을 때 사용자의 데이터가 조용히 바뀌는 일을 막습니다.</li>
+          <li>진행률 아래 <b>완료</b> 버튼은 100% · 완료를 한 번에 맞춥니다(PRD §4.4의 상태 일관성 규칙).</li>
+          <li>기간 · 색상 · 기록 · 삭제는 시트를 위로 올리면 나오는 접힌 줄에 있습니다(이 시안에서는 화면 아래로 가려짐).</li>
+          <li class="warn"><b>약점</b>: 한 칸만 고칠 때는 말보다 손이 빠릅니다. 이 화면에서 말하기는 "두 곳 이상을 한 번에"일 때만 이득입니다.</li>
+        </ul>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 5. WIDGETS -->
+  <section class="screen">
+    <h2>5. 홈 화면 위젯 (W-01)</h2>
+    <div class="sub">작은 것 2×2 · 중간 것 4×2. 앱을 열지 않고 확인하고, 한 번 눌러 말하러 들어갑니다.</div>
+    <div class="row">
+      <div class="frames" data-screen="widgets"></div>
+      <aside class="notes">
+        <div class="tagline">디자이너 메모</div>
+        <h3>위젯은 "보기 + 말하러 가기"</h3>
+        <ul>
+          <li><b>작은 위젯</b>: 진행 링 · 전체 달성률 · 보드 이름. 아래 <b>말하기</b>를 누르면 앱이 입력창에 커서가 놓인 채로 열립니다. 나머지 영역을 누르면 보드로 갑니다.</li>
+          <li><b>중간 위젯</b>: 왼쪽은 달성률, 오른쪽은 오늘 확인할 것 1개와 <b>했어요</b>입니다.</li>
+          <li><b>했어요</b>를 위젯에서 바로 처리하는 것은 OS가 지원하는 범위에서만 가능합니다(W-01의 미확정 항목). 안 되면 누를 때 앱의 해당 목표로 이동해 한 번 더 누릅니다.</li>
+          <li>글자는 가장 작은 것도 11px로 잡았습니다. 기존 W-01 표의 8px는 읽기 어려워 올렸습니다. 16px 패딩 · 24px 라운드는 그대로입니다.</li>
+          <li>상태: 보드 없음 "계획을 시작해 보세요", 로그인 전 "로그인하고 내 계획 보기", 오래됨 "업데이트 지연 09:12"는 기존 명세를 따릅니다.</li>
+          <li class="warn"><b>약점</b>: 위젯 안에서는 글자를 입력할 수 없습니다. 이 방향의 핵심인 "말하기"가 위젯에서는 앱을 여는 버튼일 뿐입니다.</li>
+        </ul>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 6. SAY-BAR STATES -->
+  <section class="screen">
+    <h2>덧붙임. 입력창이 막히는 순간 4가지</h2>
+    <div class="sub">말하기 중심은 AI가 느리거나 틀릴 때 가장 약합니다. 그때마다 화면에 남는 다음 행동을 정했습니다.</div>
+    <div class="row">
+      <div class="frames" data-screen="states"></div>
+      <aside class="notes">
+        <div class="tagline">디자이너 메모</div>
+        <h3>다음 행동이 항상 화면에 있다</h3>
+        <ul>
+          <li><b>정리 중</b>: 보낸 말을 그대로 보여 주고 <b>취소</b>를 둡니다. 5초가 넘으면 <b>직접 고르기</b>가 나타납니다.</li>
+          <li><b>못 알아들음</b>: 되묻는 대화를 하지 않습니다. 가까운 목표 2개를 보여 주고 누르면 끝납니다.</li>
+          <li><b>오프라인</b>: 쓴 글은 지우지 않고 <b>다시 시도</b>를 둡니다(Phase 1은 연결이 필요).</li>
+          <li><b>AI를 쓸 수 없음</b>(무료 등급 한도 등): 입력창이 목표 검색으로 바뀝니다. 제목 일부를 쓰면 기기에서 바로 찾아 줍니다.</li>
+        </ul>
+      </aside>
+    </div>
+  </section>
+
+  <!-- CLOSING TABLES -->
+  <div class="end">
+    <div class="panel">
+      <h2>UX 수치</h2>
+      <table>
+        <thead><tr><th>재는 것</th><th>이 시안</th><th>통과 기준</th><th>판정</th></tr></thead>
+        <tbody>
+          <tr><td>첫 보드가 채워질 때까지</td><td><b>한 줄 입력 1번(예시 30자) + 누름 2번</b> (보내기 → 이대로 시작). 화면 2장(홈 빈 상태 → 초안 확인), 그다음이 보드. 예시 문장을 쓰면 입력 0자 + 누름 3번</td><td>한두 줄 + 3번 이내</td><td class="ok">통과</td></tr>
+          <tr><td>첫 화면에서 오늘 할 것이 보이나</td><td><b>보인다, 누름 0번.</b> 오늘 확인할 것 3개가 카드로 나온다</td><td>누르지 않고 보인다</td><td class="ok">통과</td></tr>
+          <tr><td>첫 화면에서 진행률이 보이나</td><td><b>보인다, 누름 0번.</b> 전체 달성률 38% + 8개 영역 달성률</td><td>누르지 않고 보인다</td><td class="ok">통과</td></tr>
+          <tr><td>실행 목표 하나 완료 (오늘 카드에 있을 때)</td><td><b>누름 1번</b> (다 했어요). 되돌리기 알림 5초</td><td>2번 이내</td><td class="ok">통과</td></tr>
+          <tr><td>실행 목표 하나 완료 (카드에 없을 때, 말로)</td><td><b>한 줄 입력 + 누름 2번</b> (보내기 → 확인). AI가 2초 안팎 걸린다</td><td>2번 이내</td><td class="ok">통과 (입력 필요)</td></tr>
+          <tr><td>실행 목표 하나 완료 (카드에 없을 때, 손으로)</td><td><b>누름 4번</b> (달성률 카드 → 영역 → 칸 → 완료)</td><td>2번 이내</td><td class="no">미달</td></tr>
+          <tr><td>진행률 일부 올리기 (말로)</td><td>한 줄 입력 + 누름 2번. 숫자를 고치면 +1번</td><td>—</td><td>참고</td></tr>
+          <tr><td>목표 하나 추가 (말로)</td><td>한 줄 입력 + 누름 2번 (보내기 → 이 자리에 넣기)</td><td>—</td><td>참고</td></tr>
+        </tbody>
+      </table>
+      <p style="margin-top:12px">달성률 숫자는 PRD §4.4대로 계산했습니다. 영역은 실행 8칸의 평균, 전체는 8개 영역의 반올림하지 않은 평균입니다. 이 파일의 숫자는 아래 스크립트가 같은 규칙으로 계산해 넣습니다.</p>
+    </div>
+
+    <div class="panel">
+      <h2>이 시안에 필요한 기능</h2>
+      <table>
+        <thead><tr><th>기능</th><th>상태</th><th>설명</th></tr></thead>
+        <tbody>
+          <tr><td>한두 줄로 보드 초안 만들기</td><td><span class="pill have">있음</span></td><td>지금의 앱 내 AI. 새 계획 화면은 이것만으로 동작한다</td></tr>
+          <tr><td>오늘 확인할 것 고르기</td><td><span class="pill have">있음</span></td><td>진행 중 · 기한 임박 · 오래 멈춤 규칙. AI 호출 없음</td></tr>
+          <tr><td>다 했어요 · +10 · 되돌리기</td><td><span class="pill have">있음</span></td><td>기존 진행률 저장 함수와 진행 기록을 쓴다</td></tr>
+          <tr><td><b>말 한 줄 해석하기</b></td><td><span class="pill new">새 서버 기능</span></td><td>한 줄 + 내 보드의 목표 목록을 받아 "어느 목표를 · 어떻게 바꿀지" 한 가지 제안으로 돌려주는 Edge Function. 진행률 올리기 · 완료 · 추가 · 기한/메모 수정 · 새 계획을 구분한다. <b>이 시안의 핵심이며 없으면 방향 자체가 성립하지 않는다</b></td></tr>
+          <tr><td><b>넣을 자리 제안하기</b></td><td><span class="pill new">새 서버 기능</span></td><td>새 목표가 어느 영역에 맞는지, 칸이 꽉 찼으면 어느 칸을 바꿀지 제안한다. 위 기능의 한 갈래</td></tr>
+          <tr><td><b>초안을 말로 고치기</b></td><td><span class="pill new">새 서버 기능</span></td><td>만들어진 초안 + 수정 한 줄 → 고친 초안. 없으면 "다시 만들기"로 대신한다</td></tr>
+          <tr><td><b>목표 여러 칸을 한 줄로 고치기</b></td><td><span class="pill new">새 서버 기능</span></td><td>편집 시트의 말로 고치기. "말 한 줄 해석하기"가 목표 하나를 대상으로 동작하는 경우</td></tr>
+          <tr><td>바꿔 넣기를 한 번에 저장</td><td><span class="pill new">새 서버 기능</span></td><td>기존 칸을 지우고 새 목표를 넣는 일을 한 트랜잭션으로 처리하고 되돌릴 수 있게 한다(DB 함수)</td></tr>
+          <tr><td>AI 사용량 한도 관리</td><td><span class="pill new">새 서버 기능</span></td><td>말할 때마다 AI를 부르므로 무료 등급 한도에 빨리 닿는다. 사용자별 횟수 제한과 "AI를 쓸 수 없음" 응답이 필요하다</td></tr>
+          <tr><td>기기에서 목표 제목 찾기</td><td><span class="pill cli">앱 기능</span></td><td>AI가 안 될 때의 대안. 서버 없이 제목 일부로 찾는다</td></tr>
+          <tr><td>위젯 "말하기" 딥링크</td><td><span class="pill cli">앱 기능</span></td><td>앱을 입력창에 커서가 놓인 채로 연다</td></tr>
+          <tr><td>위젯에서 바로 "했어요"</td><td><span class="pill cli">앱 기능 · 선택</span></td><td>W-01의 미확정 항목. 백그라운드에서 서버에 쓰려면 위젯용 인증 처리가 필요하다</td></tr>
+          <tr><td>음성으로 말하기</td><td><span class="pill cli">추가 없음</span></td><td>따로 만들지 않는다. 키보드의 받아쓰기(마이크)를 그대로 쓴다</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel">
+      <h2>이 방향의 약점 (디자이너 자기 평가)</h2>
+      <ol>
+        <li><b>가장 큰 위험은 AI의 정확도와 속도</b>입니다. 한 줄을 잘못 알아듣는 일이 열 번에 한두 번만 나와도 "그냥 누르는 게 빠르다"가 됩니다. 그래서 모든 결과를 확인 카드로 받고, 실패하면 목록에서 고르게 했습니다.</li>
+        <li><b>글자를 치는 것 자체가 귀찮음</b>입니다. 완료 처리는 버튼 한 번이 더 빠르므로 홈 카드에 버튼을 남겼습니다. 솔직히 말해 매일 쓰는 완료 처리에서는 "오늘 중심" 시안보다 나을 것이 없습니다. 이 방향이 이기는 곳은 계획을 짜고 고칠 때입니다.</li>
+        <li><b>새 서버 기능이 세 방향 중 가장 많습니다.</b> 무료 등급 AI를 말할 때마다 부르므로 한도와 지연이 출시 일정의 변수입니다.</li>
+        <li><b>기존 결정 두 가지와 부딪힙니다</b>: S-01 "홈에 입력창을 두지 않는다", OD-01 "새 계획은 A 스텝형". 말풍선 대화 UI(UX-03에서 제외)는 쓰지 않았지만, 사용자가 "AI 챗봇 같다"고 느낄 여지는 남습니다.</li>
+        <li><b>한 화면 한 행동(UX-01)</b>: 홈에 입력창과 카드 버튼이 함께 있습니다. 강조색 버튼은 입력창의 보내기 하나뿐이고 카드 버튼은 옅은 색으로 낮췄지만, 기존 홈보다 요소가 많습니다.</li>
+        <li><b>반복 목표</b>("주 3회 달리기")는 "했어" 한 번이 몇 %인지 정할 근거가 없습니다. 루틴 체크(#10)가 생기기 전까지는 +10% 짐작입니다.</li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ------------------------------------------------------------------
+   Mock data: one core goal, 8 areas, 64 actions (title, progress 0..100).
+   Rates follow PRD 4.4: area = mean of its 8 actions; overall = mean of the
+   unrounded area values; round only for display (0.5 rounds up).
+------------------------------------------------------------------- */
+var BOARD = '2027 나의 청사진';
+var CORE = '나답게 성장하는 2027';
+var AREAS = [
+  { name: '건강', items: [['주 3회 5km 달리기', 50], ['건강검진 받기', 100], ['물 하루 2L', 60], ['12시 전 취침', 30], ['헬스 PT 10회', 40], ['체지방 18%', 20], ['아침 스트레칭', 70], ['10km 대회 완주', 0]] },
+  { name: '커리어', items: [['포트폴리오 개편', 60], ['이력서 업데이트', 100], ['사내 발표 1회', 0], ['사이드 프로젝트 출시', 30], ['기술 블로그 12편', 25], ['정보처리기사 취득', 0], ['멘토 1명 찾기', 50], ['연봉 협상 준비', 0]] },
+  { name: '돈', items: [['가계부 매주 쓰기', 75], ['비상금 500만 원', 60], ['월 100만 원 저축', 50], ['구독 정리', 100], ['연금저축 가입', 100], ['투자 책 3권', 33], ['보험 점검', 0], ['부수입 월 30만 원', 10]] },
+  { name: '배움', items: [['영어 회화 주 2회', 40], ['책 24권 읽기', 25], ['온라인 강의 2개 수료', 50], ['일본어 기초', 0], ['글쓰기 모임', 30], ['독서 노트 쓰기', 60], ['강연 주 1편 보기', 20], ['배운 것 발표', 0]] },
+  { name: '관계', items: [['부모님 월 1회 방문', 50], ['친구 분기 모임', 25], ['옛 친구 5명 연락', 40], ['가족 여행', 0], ['감사 편지 3통', 33], ['동호회 가입', 100], ['경조사 챙기기', 50], ['주 1회 안부 전화', 60]] },
+  { name: '취미', items: [['기타 3곡 완주', 33], ['사진 출사 월 1회', 25], ['수영 배우기', 0], ['요리 레시피 12개', 50], ['전시 6회 보기', 17], ['캠핑 2회', 50], ['그림 일기', 10], ['보드게임 모임', 0]] },
+  { name: '마음', items: [['아침 일기', 60], ['명상 주 3회', 30], ['일요일 폰 덜 보기', 20], ['분기 회고', 25], ['매일 20분 산책', 50], ['상담 1회 받기', 0], ['감사 3줄', 70], ['휴가 온전히 쉬기', 0]] },
+  { name: '생활', items: [['방 정리 주 1회', 60], ['옷장 비우기', 100], ['집밥 주 4회', 50], ['이사 준비', 20], ['운전 연수', 0], ['식물 키우기', 80], ['냉장고 정리', 50], ['가전 교체', 0]] }
+];
+function round(v) { return Math.floor(v + 0.5); }
+function rawArea(a, patch) {
+  var s = 0;
+  a.items.forEach(function (it, i) { s += (patch && patch[i] != null) ? patch[i] : it[1]; });
+  return s / 8;
+}
+function areaPct(i, patch) { return round(rawArea(AREAS[i], patch)); }
+function overallPct(patchArea, patch) {
+  var s = 0;
+  AREAS.forEach(function (a, i) { s += rawArea(a, i === patchArea ? patch : null); });
+  return round(s / 8);
+}
+var OVERALL = overallPct();
+var DONE = 0;
+AREAS.forEach(function (a) { a.items.forEach(function (it) { if (it[1] === 100) DONE++; }); });
+
+/* ---------- tiny inline icons (stroke follows currentColor) ---------- */
+function ic(n, s) {
+  s = s || 20;
+  var p = {
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>',
+    back: '<path d="M15 5l-7 7 7 7"/>',
+    down: '<path d="M6 9l6 6 6-6"/>',
+    right: '<path d="M9 5l7 7-7 7"/>',
+    send: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    minus: '<path d="M5 12h14"/>',
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    pause: '<path d="M9 6v12M15 6v12"/>',
+    play: '<path d="M8 5.5v13l10-6.5z"/>',
+    spark: '<path d="M12 3l1.9 5.6L19.5 10.5 13.9 12.4 12 18l-1.9-5.6L4.5 10.5l5.6-1.9z"/>',
+    close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    print: '<path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-2M7 14h10v6H7z"/>',
+    cal: '<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
+    quote: '<path d="M5 17c2-1 3-3 3-6H5V7h5v4c0 3-1.5 5-4 6zM14 17c2-1 3-3 3-6h-3V7h5v4c0 3-1.5 5-4 6z"/>',
+    grid: '<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16"/>',
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+    wifi: '<path d="M4 9.5a12 12 0 0 1 16 0M7 13a7.5 7.5 0 0 1 10 0M10 16.5a3 3 0 0 1 4 0M4 4l16 16"/>',
+    pen: '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>'
+  };
+  return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p[n] + '</svg>';
+}
+/* Simplified redraw of the logo mark: stacked "B" with a four-point star. */
+var LOGO = '<svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 3h11a7 7 0 0 1 0 14H7z" fill="#14161A"/><path d="M7 15h12a7 7 0 0 1 0 14H7z" fill="#2B59FF"/><path d="M15 9l1.7 5.3L22 16l-5.3 1.7L15 23l-1.7-5.3L8 16l5.3-1.7z" fill="#fff"/></svg>';
+/* Simplified redraw of the paper mascot (sheet of paper, bookmark, two eyes). */
+var MASCOT = '<svg width="96" height="112" viewBox="0 0 96 112" role="img" aria-label="Blueprint 종이 마스코트"><ellipse cx="48" cy="106" rx="26" ry="4" fill="#000" opacity="0.10"/><path d="M33 92v8a4 4 0 0 0 8 0v-8zM55 92v8a4 4 0 0 0 8 0v-8z" fill="#EEF0F4" stroke="#C9CED8" stroke-width="1.5"/><path d="M17 50c-6 4-8 14-6 20M79 50c6 4 8 14 6 20" fill="none" stroke="#C9CED8" stroke-width="7" stroke-linecap="round"/><path d="M17 50c-6 4-8 14-6 20M79 50c6 4 8 14 6 20" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/><path d="M68 6l12-4 2 9-3 5-8 3z" fill="#2B59FF"/><path d="M24 10h40l14 14v62a8 8 0 0 1-8 8H24a8 8 0 0 1-8-8V18a8 8 0 0 1 8-8z" fill="#FFFFFF" stroke="#C9CED8" stroke-width="1.5"/><path d="M64 10v8a6 6 0 0 0 6 6h8z" fill="#EEF0F4" stroke="#C9CED8" stroke-width="1.5" stroke-linejoin="round"/><ellipse cx="38" cy="50" rx="2.8" ry="3.6" fill="#14161A"/><ellipse cx="56" cy="50" rx="2.8" ry="3.6" fill="#14161A"/></svg>';
+
+/* ---------- shared pieces ---------- */
+function statusBar() {
+  return '<div class="sb" aria-hidden="true"><span>9:41</span><span class="sys">' +
+    '<svg width="18" height="12" viewBox="0 0 18 12"><path d="M1 9h2.5v3H1zM5.5 6.5H8V12H5.5zM10 4h2.5v8H10zM14.5 1H17v11h-2.5z" fill="currentColor"/></svg>' +
+    '<svg width="26" height="12" viewBox="0 0 26 12"><rect x="0.75" y="0.75" width="21.5" height="10.5" rx="3" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.5"/><rect x="2.5" y="2.5" width="16" height="7" rx="1.5" fill="currentColor"/><path d="M24 4v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity="0.5"/></svg>' +
+    '</span></div>';
+}
+function bar(p, add) {
+  return '<span class="bar" aria-hidden="true"><i style="width:' + p + '%"></i>' + (add ? '<i class="add" style="width:' + add + '%"></i>' : '') + '</span>';
+}
+function sayBar(o) {
+  o = o || {};
+  var on = !!o.text;
+  return '<div class="saywrap">' +
+    (o.hint ? '<div class="sayhint">' + o.hint + '</div>' : '') +
+    '<div class="say' + (on ? ' on' : '') + '" role="group" aria-label="말하기 입력창">' +
+      '<div class="field">' + (on ? o.text + '<span class="caret"></span>' : (o.placeholder || '한 줄로 말해 주세요')) + '</div>' +
+      '<button type="button" class="send" aria-label="' + (o.sendLabel || '보내기') + '">' + ic(o.icon || 'send', 22) + '</button>' +
+    '</div></div>';
+}
+function homeInd() { return '<div class="homeind" aria-hidden="true"><i></i></div>'; }
+function homeHeader() {
+  return '<div class="hd"><span class="logo-tile">' + LOGO + '</span>' +
+    '<button type="button" class="switch" aria-label="보드 바꾸기 · 새 계획"><span>' + BOARD + '</span>' + ic('down', 18) + '</button>' +
+    '<button type="button" class="icb" aria-label="설정">' + ic('gear', 22) + '</button></div>';
+}
+function backHeader(title, pct, extra) {
+  return '<div class="hd back"><button type="button" class="icb" aria-label="뒤로">' + ic('back', 24) + '</button>' +
+    '<div class="ttl">' + title + '</div>' + (pct != null ? '<span class="pct" aria-label="달성률 ' + pct + '%">' + pct + '%</span>' : '') + (extra || '<span style="width:10px"></span>') + '</div>';
+}
+function todoCard(tagHtml, title, area, pct) {
+  return '<div class="card todo">' +
+    '<button type="button" class="txt" aria-label="' + title + ' 열기">' + tagHtml +
+      '<span class="t1">' + title + '</span>' +
+      '<span class="t2">' + area + ' · ' + pct + '% ' + bar(pct) + '</span></button>' +
+    '<div class="acts"><button type="button" class="btn btn-s" aria-label="' + title + ' 10% 올리기">+10</button>' +
+    '<button type="button" class="btn btn-soft" aria-label="' + title + ' 완료로 표시">' + ic('check', 16) + '다 했어요</button></div></div>';
+}
+var TAG_PROG = '<span class="tag">' + ic('play', 12) + '진행 중 · 그제 기록</span>';
+var TAG_DUE = '<span class="tag hot">' + ic('clock', 12) + '기한 3일 남음</span>';
+var TAG_STALE = '<span class="tag">' + ic('pause', 12) + '21일째 그대로</span>';
+
+/* ---------- 1a. home ---------- */
+function home() {
+  var cols = AREAS.map(function (a, i) {
+    var p = areaPct(i);
+    return '<div><em>' + a.name + '</em><b>' + p + '%</b>' + bar(p) + '</div>';
+  }).join('');
+  return statusBar() + homeHeader() +
+    '<div class="body">' +
+      '<button type="button" class="card prog" aria-label="전체 달성률 ' + OVERALL + '%, 보드 열기">' +
+        '<span class="line1"><span class="big">' + OVERALL + '%</span><span class="cap">전체 달성률</span>' +
+        '<span class="right">실행 64개 중 ' + DONE + '개 완료' + ic('right', 14) + '</span></span>' +
+        bar(OVERALL) + '<span class="areas8">' + cols + '</span></button>' +
+      '<div class="lbl"><span>오늘 확인할 것 3</span><span style="font-weight:600">3월 14일 토요일</span></div>' +
+      todoCard(TAG_PROG, '주 3회 5km 달리기', '건강', 50) +
+      todoCard(TAG_DUE, '보험 점검', '돈', 0) +
+      todoCard(TAG_STALE, '책 24권 읽기', '배움', 25) +
+    '</div>' +
+    sayBar({ hint: '예: “오늘 달리기 했어” · “이직 준비도 넣어 줘”' }) + homeInd();
+}
+
+/* ---------- 1b. home right after one line ---------- */
+function homeResult() {
+  var before = areaPct(0), after = areaPct(0, { 0: 60 });
+  var o2 = overallPct(0, { 0: 60 });
+  return statusBar() + homeHeader() +
+    '<div class="body">' +
+      '<div class="card result" role="group" aria-label="알아들은 내용 확인">' +
+        '<div class="quote"><span class="tag ai">' + ic('spark', 12) + '이렇게 알아들었어요</span></div>' +
+        '<div class="quote">' + ic('quote', 16) + '<span>“오늘 달리기 했어”</span></div>' +
+        '<div><div class="path">건강 › 실행 목표</div><div class="goal">주 3회 5km 달리기</div></div>' +
+        '<div class="change"><div class="nums"><s>50%</s>' + ic('right', 18) + '<span>60%</span></div>' +
+          '<button type="button" class="step" aria-label="10% 내리기">' + ic('minus', 20) + '</button>' +
+          '<button type="button" class="step" aria-label="10% 올리기">' + ic('plus', 20) + '</button></div>' +
+        bar(50, 10) +
+        '<div class="effect">건강 달성률 ' + before + '% → ' + after + '% · 전체 ' + (o2 === OVERALL ? OVERALL + '% 그대로' : OVERALL + '% → ' + o2 + '%') + '</div>' +
+        '<div class="btnrow"><button type="button" class="btn btn-p grow">' + ic('check', 16) + '확인</button>' +
+          '<button type="button" class="btn btn-s">다른 목표예요</button></div>' +
+      '</div>' +
+      '<button type="button" class="card prog compact" aria-label="전체 달성률 ' + OVERALL + '%, 보드 열기">' +
+        '<span class="big">' + OVERALL + '%</span><span class="cap" style="font-size:12px;color:var(--muted);font-weight:700">전체 달성률</span>' + bar(OVERALL) + ic('right', 16) + '</button>' +
+      '<div class="lbl"><span>오늘 확인할 것 2</span><span style="font-weight:600">3월 14일 토요일</span></div>' +
+      todoCard(TAG_DUE, '보험 점검', '돈', 0) +
+      todoCard(TAG_STALE, '책 24권 읽기', '배움', 25) +
+    '</div>' +
+    sayBar({ hint: '확인하면 반영돼요. 다시 말하면 이 카드를 바꿔요' }) + homeInd();
+}
+
+/* ---------- 2a. new plan = home with no boards ---------- */
+function newPlan() {
+  return statusBar() +
+    '<div class="hd"><span class="logo-tile">' + LOGO + '</span><div class="ttl">Blueprint</div>' +
+    '<button type="button" class="icb" aria-label="설정">' + ic('gear', 22) + '</button></div>' +
+    '<div class="body">' +
+      '<div class="hello">' + MASCOT +
+        '<h3>어떤 한 해를<br>만들고 싶으세요?</h3>' +
+        '<p>형식은 신경 쓰지 말고 한두 줄만 말해 주세요.<br>목표 73칸은 Blueprint가 채워 둘게요.</p></div>' +
+      '<div class="ex"><div class="lbl"><span>뭐라고 쓸지 모르겠다면</span></div>' +
+        '<button type="button"><span>“운동이랑 영어를 꾸준히 하고 싶어”</span>' + ic('pen', 16) + '</button>' +
+        '<button type="button"><span>“올해는 이직하고 독립까지 하고 싶어”</span>' + ic('pen', 16) + '</button></div>' +
+    '</div>' +
+    sayBar({ text: '올해는 건강 챙기고 돈도 모으면서 나답게 성장하고 싶어', sendLabel: '초안 만들기' }) + homeInd();
+}
+
+/* ---------- 2b. draft confirmation ---------- */
+function draft() {
+  var order = [0, 1, 2, 3, -1, 4, 5, 6, 7];
+  var cells = order.map(function (i) {
+    return i < 0 ? '<div class="c">' + CORE + '</div>' : '<div>' + AREAS[i].name + '<small>실행 8개</small></div>';
+  }).join('');
+  return statusBar() + backHeader('초안 확인') +
+    '<div class="body">' +
+      '<div class="quote" style="padding:0 2px">' + ic('quote', 16) + '<span>“올해는 건강 챙기고 돈도 모으면서 나답게 성장하고 싶어”</span></div>' +
+      '<div class="card draft">' +
+        '<div><span class="tag ai">' + ic('spark', 12) + '이렇게 정리했어요</span></div>' +
+        '<div class="core">' + CORE + '</div>' +
+        '<div class="mini9" role="img" aria-label="핵심 목표와 세부 목표 8개 미리보기">' + cells + '</div>' +
+        '<div class="peek"><b>건강</b> <span class="muted">예시 ·</span> 주 3회 5km 달리기 · 건강검진 받기 · 물 하루 2L <span class="muted">외 5개</span></div>' +
+        '<div class="why">' + ic('grid', 16) + '<span>여러 영역을 한눈에 펼치기 좋아 만다라트로 정리했어요</span></div>' +
+        '<button type="button" class="btn btn-p" style="width:100%">이대로 시작</button>' +
+        '<div class="btnrow"><button type="button" class="btn btn-line grow">다시 만들기</button><button type="button" class="btn btn-line grow">다른 포맷 보기</button></div>' +
+      '</div>' +
+    '</div>' +
+    sayBar({ placeholder: '고칠 곳을 말해 주세요', hint: '예: “취미 대신 여행으로 바꿔 줘”' }) + homeInd();
+}
+
+/* ---------- 3a. board overview ---------- */
+function heat(a) {
+  var order = [0, 1, 2, 3, -1, 4, 5, 6, 7];
+  return '<span class="heat" aria-hidden="true">' + order.map(function (i) {
+    if (i < 0) return '<i class="mid"></i>';
+    var p = a.items[i][1];
+    return '<i class="' + (p === 100 ? 'l3' : p >= 50 ? 'l2' : p > 0 ? 'l1' : '') + '"></i>';
+  }).join('') + '</span>';
+}
+function board() {
+  var order = [0, 1, 2, 3, -1, 4, 5, 6, 7];
+  var cells = order.map(function (i) {
+    if (i < 0) return '<button type="button" class="area core" aria-label="핵심 목표 ' + CORE + ', 달성률 ' + OVERALL + '%"><span class="nm">' + CORE + '</span><span class="bt"><span class="pc">' + OVERALL + '%</span><span class="tag ai" style="height:20px">핵심</span></span></button>';
+    var a = AREAS[i], p = areaPct(i);
+    return '<button type="button" class="area" aria-label="' + a.name + ' 영역, 달성률 ' + p + '%"><span class="nm">' + a.name + '</span><span class="bt"><span class="pc">' + p + '%</span>' + heat(a) + '</span></button>';
+  }).join('');
+  return statusBar() +
+    backHeader(BOARD, OVERALL, '<button type="button" class="icb" aria-label="인쇄 · 내보내기">' + ic('print', 22) + '</button>') +
+    '<div class="body">' +
+      '<div class="chips"><button type="button" class="chip on" aria-label="포맷: 만다라트">' + ic('grid', 16) + '만다라트' + ic('down', 14) + '</button>' +
+        '<span class="legend" style="margin-left:auto"><span><span class="heat"><i></i></span>0</span><span><span class="heat"><i class="l1"></i></span>~49</span><span><span class="heat"><i class="l2"></i></span>50~</span><span><span class="heat"><i class="l3"></i></span>완료</span></span></div>' +
+      '<div class="g3">' + cells + '</div>' +
+      '<div class="lbl"><span>최근 바뀐 것</span><span style="font-weight:600">전체 보기</span></div>' +
+      '<div class="card log">' +
+        '<div class="li"><span class="tag ai">' + ic('spark', 12) + '말하기</span><span class="w"><b>물 하루 2L</b> 50 → 60%</span><button type="button" class="undo">되돌리기</button></div>' +
+        '<div class="li"><span class="tag">' + ic('check', 12) + '직접</span><span class="w"><b>가계부 매주 쓰기</b> 70 → 75%</span><button type="button" class="undo">되돌리기</button></div>' +
+      '</div>' +
+    '</div>' +
+    sayBar({ hint: '예: “돈 영역에 청약 넣어 줘” · “캠핑 한 번 다녀왔어”' }) + homeInd();
+}
+
+/* ---------- 3b. one area (3x3) with a pending "add" proposal ---------- */
+function cellHtml(it, cls) {
+  var p = it[1];
+  var state = p === 100 ? 'done' : p === 0 ? 'zero' : '';
+  return '<button type="button" class="cell ' + state + ' ' + (cls || '') + '" aria-label="' + it[0] + ', 진행률 ' + p + '%' + (p === 100 ? ', 완료' : '') + '">' +
+    '<span class="nm">' + it[0] + '</span><span class="ft"><span class="pc">' + (p === 100 ? ic('check', 13) + '완료' : p + '%') + '</span>' + bar(p) + '</span></button>';
+}
+function areaGrid(ai, swapIdx, selIdx) {
+  var a = AREAS[ai], order = [0, 1, 2, 3, -1, 4, 5, 6, 7];
+  return '<div class="g3">' + order.map(function (i) {
+    if (i < 0) return '<div class="cell mid"><span class="nm">' + a.name + '</span><span class="pc">' + areaPct(ai) + '%</span></div>';
+    if (i === swapIdx) return '<button type="button" class="cell swap" aria-label="바꿀 자리 제안: ' + a.items[i][0] + ' 대신 이직 면접 준비"><span><span class="old">' + a.items[i][0] + '</span><span class="nm">이직 면접 준비</span></span><span class="ft"><span class="tag ai" style="align-self:flex-start">바꿀 자리</span></span></button>';
+    return cellHtml(a.items[i], i === selIdx ? 'sel' : '');
+  }).join('') + '</div>';
+}
+function area() {
+  return statusBar() + backHeader('커리어', areaPct(1)) +
+    '<div class="body">' + areaGrid(1, 2) +
+      '<div class="card result" role="group" aria-label="알아들은 내용 확인">' +
+        '<div class="quote"><span class="tag ai">' + ic('spark', 12) + '이렇게 알아들었어요</span><span style="margin-left:4px">“이직 준비도 넣어 줘”</span></div>' +
+        '<div style="font-size:14px;line-height:1.45">커리어 8칸이 꽉 찼어요. 40일째 0%인 <b>사내 발표 1회</b> 자리에 <b>이직 면접 준비</b>를 넣을까요? <span class="muted">이력서 · 포트폴리오는 이미 있어요.</span></div>' +
+        '<div class="btnrow"><button type="button" class="btn btn-p grow">이 자리에 넣기</button><button type="button" class="btn btn-s">다른 자리 고르기</button></div>' +
+      '</div>' +
+    '</div>' +
+    sayBar({ hint: '넣으면 ‘사내 발표 1회’는 지워져요. 되돌릴 수 있어요' }) + homeInd();
+}
+
+/* ---------- 4. goal edit sheet with a spoken, pending change ---------- */
+function edit() {
+  return statusBar() + backHeader('건강', areaPct(0)) +
+    '<div class="body" aria-hidden="true">' + areaGrid(0, -9, 0) + '</div>' +
+    '<div class="dim"></div>' +
+    '<div class="sheet" role="dialog" aria-label="목표 편집">' +
+      '<div class="grab"><i></i></div>' +
+      '<div class="sh"><span class="tag">실행 · 건강</span><span class="grow"></span><button type="button" class="icb" aria-label="닫기">' + ic('close', 22) + '</button></div>' +
+      '<div class="sc">' +
+        '<div class="title">주 3회 5km 달리기</div>' +
+        '<div><div class="fl">진행률</div>' +
+          '<div class="pr"><span class="val">60%</span><span class="slider" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="60" aria-label="진행률" tabindex="0">' + bar(60) + '<span class="knob" style="left:60%"></span></span>' +
+          '<button type="button" class="btn btn-soft">' + ic('check', 16) + '완료</button></div></div>' +
+        '<div><div class="fl">상태</div><div class="seg3" role="group" aria-label="상태">' +
+          '<button type="button" aria-pressed="false">할 일</button><button type="button" aria-pressed="true">' + ic('play', 13) + '진행 중</button><button type="button" aria-pressed="false">' + ic('check', 14) + '완료</button></div></div>' +
+        '<div><div class="fl">기한 <span class="tag ai" style="height:20px">바뀜</span></div><button type="button" class="field2 chg" style="width:100%" aria-label="기한 2027년 3월 31일, 이전 값 2월 28일">' + ic('cal', 18) + '<span>2027. 3. 31.</span><span class="was">2027. 2. 28.</span></button></div>' +
+        '<div><div class="fl">메모 <span class="tag ai" style="height:20px">바뀜</span></div><div class="field2 memo chg">화 · 목 · 토 아침. 한강 코스 (반포 → 잠수교 왕복)</div></div>' +
+      '</div>' +
+      '<div class="pending">' +
+        '<div class="quote">' + ic('quote', 16) + '<span>“기한 3월 말로 미루고 메모에 한강 코스 적어 줘” · <b>2곳을 바꿨어요</b></span></div>' +
+        '<div class="btnrow"><button type="button" class="btn btn-p grow">' + ic('check', 16) + '확인</button><button type="button" class="btn btn-s">취소</button></div>' +
+      '</div>' +
+      sayBar({ placeholder: '말로 고치기' }) + homeInd() +
+    '</div>';
+}
+
+/* ---------- 5. home-screen widgets ---------- */
+function ring(p) {
+  var c = 2 * Math.PI * 22;
+  return '<span class="ring"><svg width="52" height="52" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="22" fill="none" stroke="var(--track)" stroke-width="6"/><circle cx="26" cy="26" r="22" fill="none" stroke="var(--accent)" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + (c * p / 100).toFixed(1) + ' ' + c.toFixed(1) + '" transform="rotate(-90 26 26)"/></svg><b>' + p + '%</b></span>';
+}
+function widgets() {
+  return statusBar() +
+    '<div class="wall">' +
+      '<div class="wrow">' +
+        '<div class="wg sm" role="group" aria-label="Blueprint 작은 위젯">' +
+          '<div class="wtop">' + ring(OVERALL) + '<div class="wupd">전체<br>달성률</div></div>' +
+          '<div class="wname" style="color:var(--text);font-weight:800">' + BOARD + '</div>' +
+          '<button type="button" class="wbtn btn-p" style="width:100%">' + ic('pen', 16) + '말하기</button>' +
+        '</div>' +
+        '<div class="apps" aria-hidden="true"><i></i><i></i><i></i><i></i></div>' +
+      '</div>' +
+      '<div class="wg md" role="group" aria-label="Blueprint 중간 위젯">' +
+        '<div class="wleft"><div><div class="wname">' + BOARD + '</div><div class="wbig">' + OVERALL + '%</div></div>' +
+          '<div>' + bar(OVERALL) + '<div class="wupd" style="margin-top:8px">오전 9:12 업데이트</div></div></div>' +
+        '<div class="wright"><div><span class="tag hot">' + ic('clock', 12) + '기한 3일 남음</span><div class="wt">보험 점검</div><div class="wupd">돈 · 0%</div></div>' +
+          '<div class="btnrow"><button type="button" class="wbtn btn-soft grow">' + ic('check', 16) + '했어요</button><button type="button" class="wbtn btn-p" aria-label="말하기" style="width:44px;padding:0">' + ic('pen', 18) + '</button></div></div>' +
+      '</div>' +
+      '<div class="apps r4" aria-hidden="true"><i></i><i></i><i></i><i></i></div>' +
+      '<div class="apps r4" aria-hidden="true"><i></i><i></i><i></i><i></i></div>' +
+      '<div class="dock" aria-hidden="true"></div>' +
+      homeInd() +
+    '</div>';
+}
+
+/* ---------- say-bar states ---------- */
+function states() {
+  var a = '<div class="strip"><div class="in">' +
+      '<div class="lbl"><span>정리 중 (느린 응답)</span></div>' +
+      '<div class="card" style="display:flex;flex-direction:column;gap:10px">' +
+        '<div class="quote">' + ic('quote', 16) + '<span>“캠핑 한 번 다녀왔어”</span></div>' +
+        '<div class="sk" style="width:70%"></div><div class="sk" style="width:45%"></div>' +
+        '<div class="btnrow"><span class="muted grow" style="font-size:13px;align-self:center">정리하고 있어요…</span><button type="button" class="btn btn-s">취소</button><button type="button" class="btn btn-soft">직접 고르기</button></div></div>' +
+    '</div>' + sayBar({ placeholder: '정리하는 중이에요' }) + '</div>';
+  var b = '<div class="strip"><div class="in">' +
+      '<div class="lbl"><span>못 알아들음</span></div>' +
+      '<div class="card" style="padding-bottom:4px">' +
+        '<div style="font-size:14px;font-weight:800;margin-bottom:8px">어느 목표인지 못 찾았어요. 이 중에 있나요?</div>' +
+        '<div class="pick"><button type="button"><span>캠핑 2회</span><small>취미 · 50%</small></button><button type="button"><span>가족 여행</span><small>관계 · 0%</small></button><button type="button"><span style="color:var(--accent)">목록에서 직접 찾기</span>' + ic('right', 16) + '</button></div></div>' +
+    '</div>' + sayBar({ text: '놀러 갔다 왔어' }) + '</div>';
+  var c = '<div class="strip"><div class="in">' +
+      '<div class="lbl"><span>오프라인</span></div>' +
+      '<div class="banner" role="alert">' + ic('wifi', 18) + '<span>인터넷 연결이 필요해요. 쓴 내용은 그대로 있어요.</span><button type="button" class="btn">다시 시도</button></div>' +
+    '</div>' + sayBar({ text: '오늘 달리기 했어' }) + '</div>';
+  var d = '<div class="strip"><div class="in">' +
+      '<div class="lbl"><span>AI를 쓸 수 없음</span></div>' +
+      '<div class="card" style="padding-bottom:4px">' +
+        '<div style="font-size:14px;font-weight:800;margin-bottom:8px">지금은 말로 정리할 수 없어요. 목표를 골라 주세요.</div>' +
+        '<div class="pick"><button type="button"><span>주 3회 5km 달리기</span><small>건강 · 50%</small></button><button type="button"><span>10km 대회 완주</span><small>건강 · 0%</small></button></div></div>' +
+    '</div>' + sayBar({ text: '달리기', icon: 'search', sendLabel: '목표 찾기' }) + '</div>';
+  return [a, b, c, d];
+}
+
+/* ---------- mount: every screen once per theme ---------- */
+var SCREENS = {
+  home: ['홈', '앱을 연 직후', home],
+  homeResult: ['홈', '한 줄 말한 직후', homeResult],
+  newPlan: ['새 계획', '보드가 없을 때의 홈', newPlan],
+  draft: ['새 계획', '초안 확인', draft],
+  board: ['보드', '9개 영역 개요', board],
+  area: ['보드', '커리어 3×3 + 추가 제안', area],
+  edit: ['목표 편집', '말로 두 곳을 고친 직후', edit],
+  widgets: ['위젯', '작은 것 · 중간 것', widgets]
+};
+var THEMES = [['light', '라이트'], ['dark', '다크']];
+document.querySelectorAll('.frames').forEach(function (host) {
+  var key = host.getAttribute('data-screen');
+  var html = '';
+  if (key === 'states') {
+    THEMES.forEach(function (t) {
+      html += '<figure class="shot t-' + t[0] + '-wrap"><figcaption>입력창 상태 <i>· ' + t[1] + '</i></figcaption><div class="t-' + t[0] + '" style="display:grid;grid-template-columns:repeat(2,375px);gap:20px">' + states().join('') + '</div></figure>';
+    });
+  } else {
+    var s = SCREENS[key];
+    THEMES.forEach(function (t) {
+      html += '<figure class="shot t-' + t[0] + '-wrap"><figcaption>' + s[0] + ' <i>· ' + s[1] + ' · ' + t[1] + '</i></figcaption><div class="phone t-' + t[0] + '" data-key="' + key + '">' + s[2]() + '</div></figure>';
+    });
+  }
+  host.innerHTML = html;
+});
+document.querySelectorAll('.seg button').forEach(function (b) {
+  b.addEventListener('click', function () {
+    document.body.setAttribute('data-show', b.getAttribute('data-show'));
+    document.querySelectorAll('.seg button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+  });
+});
+</script>
+</body>
+</html>
