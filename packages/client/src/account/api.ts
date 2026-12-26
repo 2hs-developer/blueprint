@@ -1,5 +1,7 @@
 import {
   DEFAULT_PROFILE,
+  DELETE_ACCOUNT_CONFIRMATION,
+  DeleteAccountResultSchema,
   ProfileSchema,
   type Profile,
   type ThemeMode,
@@ -8,6 +10,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ProfileAnswers } from '../flows/onboarding.js';
 import type { Consents } from '../flows/signup.js';
 import { AppError, toAppError } from './errors.js';
+
+export const DELETE_ACCOUNT_FUNCTION = 'delete-account';
 
 export interface AccountUser {
   id: string;
@@ -49,6 +53,24 @@ function toUser(user: {
 }): AccountUser {
   const name = user.user_metadata?.name;
   return { id: user.id, email: user.email ?? '', name: typeof name === 'string' ? name : '' };
+}
+
+/**
+ * Maps a failed Edge Function call to an `AppError`. supabase-js reports the
+ * HTTP status on `context` (the Response), not on the error itself.
+ */
+function toFunctionError(error: unknown): AppError {
+  const { name = '', context } = (error ?? {}) as {
+    name?: string;
+    context?: { status?: number };
+  };
+  if (name === 'FunctionsFetchError') return new AppError('offline');
+  const status = context?.status;
+  if (status === 401) return new AppError('session_expired');
+  if (status === 400) return new AppError('invalid_input');
+  if (status === 429) return new AppError('rate_limited');
+  // 404 (not deployed), 5xx (could not finish) and relay errors: try again later.
+  return name.startsWith('Functions') ? new AppError('unknown') : toAppError(error);
 }
 
 /**
@@ -148,6 +170,41 @@ export function createAccountApi(client: SupabaseClient) {
       // `local` clears this device even when the network is down.
       const { error } = await client.auth.signOut({ scope: 'local' });
       if (error) throw toAppError(error);
+    },
+
+    /**
+     * Deletes the account and all of its data on the server (S-11, REQ-33),
+     * then clears the session on this device. Cannot be undone.
+     *
+     * `confirmed` must be true: pass the state of the confirmation checkbox.
+     * When this throws, nothing is signed out and the same call can be made
+     * again; the server skips whatever an earlier attempt already removed.
+     * The one exception is `session_expired`: the login is no longer valid
+     * (for example a previous attempt did finish), so the device is cleared.
+     */
+    async deleteAccount(confirmed: boolean): Promise<void> {
+      if (confirmed !== true) throw new AppError('invalid_input');
+      await currentUserId();
+      // `local`: the server session is already gone with the account.
+      const clearDevice = () => client.auth.signOut({ scope: 'local' }).catch(() => undefined);
+
+      let response: { data: unknown; error: unknown };
+      try {
+        response = await client.functions.invoke(DELETE_ACCOUNT_FUNCTION, {
+          body: { confirm: DELETE_ACCOUNT_CONFIRMATION },
+        });
+      } catch (cause) {
+        throw toAppError(cause);
+      }
+      if (response.error) {
+        const failure = toFunctionError(response.error);
+        if (failure.code === 'session_expired') await clearDevice();
+        throw failure;
+      }
+      if (!DeleteAccountResultSchema.safeParse(response.data).success) {
+        throw new AppError('unknown');
+      }
+      await clearDevice();
     },
 
     /** Null until the user has finished or skipped onboarding. */

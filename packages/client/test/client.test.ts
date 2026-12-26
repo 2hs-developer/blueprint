@@ -1,8 +1,9 @@
-import { DEFAULT_PROFILE } from '@blueprint/shared-types';
+import { DEFAULT_PROFILE, DELETE_ACCOUNT_CONFIRMATION } from '@blueprint/shared-types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
 import {
   AppError,
+  DELETE_ACCOUNT_FUNCTION,
   ERROR_MESSAGES,
   NO_CONSENTS,
   ONBOARDING_OPTIONS,
@@ -373,5 +374,106 @@ describe('account api', () => {
     await api.revokeToken('t1');
     expect(calls.some((call) => call.method === 'delete')).toBe(true);
     expect(calls.at(-1)).toMatchObject({ method: 'eq', args: ['id', 't1'] });
+  });
+
+  describe('deleting the account', () => {
+    /** A client whose function call answers with `answer`; records the calls. */
+    function deleting(answer: unknown, session: unknown = { user: { id: 'user-1' } }) {
+      const calls: { method: string; args: unknown[] }[] = [];
+      const client = {
+        auth: {
+          getSession: async () => ({ data: { session }, error: null }),
+          signOut: async (options: unknown) => {
+            calls.push({ method: 'signOut', args: [options] });
+            return { error: null };
+          },
+        },
+        functions: {
+          invoke: async (name: string, options: unknown) => {
+            calls.push({ method: 'invoke', args: [name, options] });
+            if (answer instanceof Error) throw answer;
+            return answer;
+          },
+        },
+      };
+      return { api: createAccountApi(client as unknown as SupabaseClient), calls };
+    }
+    const done = { data: { deleted: true, counts: { boards: 1 } }, error: null };
+    const httpError = (status: number) => ({
+      data: null,
+      error: { name: 'FunctionsHttpError', message: 'non-2xx', context: { status } },
+    });
+
+    it('calls the function with the confirmation, then clears this device', async () => {
+      const { api, calls } = deleting(done);
+      await api.deleteAccount(true);
+      expect(calls).toEqual([
+        {
+          method: 'invoke',
+          args: [DELETE_ACCOUNT_FUNCTION, { body: { confirm: DELETE_ACCOUNT_CONFIRMATION } }],
+        },
+        { method: 'signOut', args: [{ scope: 'local' }] },
+      ]);
+    });
+
+    it('does nothing without the confirmation or without a login', async () => {
+      const unconfirmed = deleting(done);
+      await expect(unconfirmed.api.deleteAccount(false)).rejects.toMatchObject({
+        code: 'invalid_input',
+      });
+      await expect(
+        unconfirmed.api.deleteAccount(undefined as unknown as boolean),
+      ).rejects.toMatchObject({ code: 'invalid_input' });
+      expect(unconfirmed.calls).toEqual([]);
+
+      const signedOut = deleting(done, null);
+      await expect(signedOut.api.deleteAccount(true)).rejects.toMatchObject({
+        code: 'session_expired',
+      });
+      expect(signedOut.calls).toEqual([]);
+    });
+
+    it('stays signed in when the server could not finish, so the user can retry', async () => {
+      const cases: [unknown, string][] = [
+        [httpError(500), 'unknown'],
+        [httpError(404), 'unknown'],
+        [httpError(400), 'invalid_input'],
+        [httpError(429), 'rate_limited'],
+        [
+          { data: null, error: { name: 'FunctionsFetchError', message: 'Failed to send' } },
+          'offline',
+        ],
+        [{ data: null, error: { name: 'FunctionsRelayError', message: 'relay' } }, 'unknown'],
+        [new TypeError('Failed to fetch'), 'offline'],
+        [{ data: { deleted: false }, error: null }, 'unknown'],
+        [{ data: null, error: null }, 'unknown'],
+      ];
+      for (const [answer, code] of cases) {
+        const { api, calls } = deleting(answer);
+        await expect(api.deleteAccount(true)).rejects.toMatchObject({ code });
+        expect(calls.map((call) => call.method)).toEqual(['invoke']);
+      }
+    });
+
+    it('clears the device when the login is no longer valid', async () => {
+      const { api, calls } = deleting(httpError(401));
+      await expect(api.deleteAccount(true)).rejects.toMatchObject({ code: 'session_expired' });
+      expect(calls.map((call) => call.method)).toEqual(['invoke', 'signOut']);
+    });
+
+    it('still succeeds when clearing the device fails', async () => {
+      const client = {
+        auth: {
+          getSession: async () => ({ data: { session: { user: { id: 'user-1' } } }, error: null }),
+          signOut: async () => {
+            throw new Error('storage unavailable');
+          },
+        },
+        functions: { invoke: async () => done },
+      };
+      await expect(
+        createAccountApi(client as unknown as SupabaseClient).deleteAccount(true),
+      ).resolves.toBeUndefined();
+    });
   });
 });
