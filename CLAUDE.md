@@ -100,6 +100,7 @@ blueprint/
 - 구현 전 확인: `docs/requirements.md`의 REQ 수용 기준 · `docs/screen-spec.md`의 화면 명세(S-01~S-11·W-01~W-04)
 - 사용자 의도·판단 기준·결정 기록: `docs/owner-intent.md`
 - **디자인 취향 기준: `docs/design/taste.md`** — 화면을 만들거나 시안을 추천하기 전에 읽는다
+- **UX를 다시 만드는 순서: `docs/design/ux-process.md`** — 화면을 설계하거나 고치기 전에 읽는다. `screen-spec.md`의 화면별 명세는 새 설계가 확정된 흐름부터 바뀐다
 - 아이디어 백로그: `docs/ideas-backlog.md`
 - 변경 이력: `CHANGELOG.md`
 - 이슈 목록: `gh issue list`
