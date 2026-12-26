@@ -90,11 +90,10 @@ export function TodayTab({
   const reserve = [sayNone, (entry: TodayEntry) => entry === entries[0], sayAll]
     .map((done) => talk(done)[0] ?? '')
     .reduce((longest, one) => (one.length > longest.length ? one : longest), line);
-  // Without a line there is no room for one. One that was there keeps its room,
-  // so that nothing moves under the finger that ticks.
-  const said = alarm !== null || line !== '';
-  const [hadLine, setHadLine] = useState(said);
-  if (said && !hadLine) setHadLine(true);
+  // A line that is there on opening keeps its place and its room. One that a
+  // tick brings comes below the list, so nothing moves under the finger.
+  const [onTop, setOnTop] = useState(line !== '');
+  if (alarm && !onTop) setOnTop(true);
   // Without anything to do, a plan from before also offers what comes next.
   const only = plans.length === 1 && entries.length === 0 ? plans[0] : undefined;
   const next = only && !only.home.chosen ? homeHeadline(only.home).kind : null;
@@ -133,12 +132,12 @@ export function TodayTab({
         {SAYS.date(day, isoWeekday(day))}
       </TitleRow>
       {notice}
-      {said || hadLine ? (
+      {onTop ? (
         <TalkLine reserve={alarm ? undefined : reserve}>{alarm?.text ?? line}</TalkLine>
       ) : (
         <View style={styles.noLine} />
       )}
-      {alarm
+      {alarm || !onTop
         ? null
         : more.map((text) => (
             <Text key={text} tone="muted">
@@ -163,6 +162,15 @@ export function TodayTab({
         : entries.length > 0
           ? card(entries)
           : null}
+      {onTop ? null : (
+        <View accessibilityLiveRegion="polite">
+          {[line, ...more].filter(Boolean).map((text, index) => (
+            <Text key={text} center top={index === 0 ? spacing.md : 0}>
+              {text}
+            </Text>
+          ))}
+        </View>
+      )}
       {rest.otherDays > 0 ? (
         <Text center tone="muted" top={spacing.md}>
           {SAYS.onOtherDays(rest.otherDays)}

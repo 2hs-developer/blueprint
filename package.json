@@ -6,6 +6,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "phone": "node scripts/phone.mjs",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
