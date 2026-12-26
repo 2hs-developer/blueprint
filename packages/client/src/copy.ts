@@ -47,7 +47,7 @@ export const COPY = {
     placeholder: '적거나 예시를 골라 보세요',
     core: '내 계획',
     submit: '초안 만들기',
-    tooShort: '조금만 더 적어 주세요.',
+    tooShort: '조금만 더 적어 주세요. 예: 살 빼고 싶어',
     offline: '인터넷에 연결한 뒤 다시 눌러 주세요.',
     waiting: '초안을 만들고 있어요',
     waitingHelp: '10초쯤 걸려요.',

@@ -242,7 +242,10 @@ describe('board model', () => {
     expect(defaultPlanYear(new Date(2026, 11, 24))).toBe(2027);
     expect(defaultPlanYear(new Date(2027, 5, 1))).toBe(2027);
     expect(newPlanBlocker('  ')).toBe('한두 줄만 적어 주세요.');
-    expect(newPlanBlocker('건강')).toBe('조금만 더 적어 주세요.');
+    expect(newPlanBlocker('건강')).toBe('조금만 더 적어 주세요. 예: 살 빼고 싶어');
+    expect(newPlanBlocker('살   뺄')).not.toBeNull();
+    expect(newPlanBlocker('살 빼기')).toBeNull();
+    expect(newPlanBlocker('살 빼고 싶어')).toBeNull();
     expect(newPlanBlocker('건강하게 한 해 보내기')).toBeNull();
     const short = planFromInput('  건강하게   한 해 보내기 ', 2027);
     expect(short).toEqual({

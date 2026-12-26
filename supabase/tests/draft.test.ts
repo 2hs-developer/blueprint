@@ -145,7 +145,11 @@ describe('draft request handling', () => {
 
   it('refuses requests without a login or with bad input', async () => {
     expect((await handleDraftRequest(INPUT, deps({ userId: null }))).status).toBe(401);
-    expect((await handleDraftRequest({ prompt: '짧', year: 2027 }, deps())).status).toBe(400);
+    const status = async (prompt: string) =>
+      (await handleDraftRequest({ prompt, year: 2027 }, deps())).status;
+    expect(await status('건강 ')).toBe(400);
+    expect(await status('살 빼기')).toBe(200);
+    expect(await status('살 빼고 싶어')).toBe(200);
     expect((await handleDraftRequest(null, deps())).status).toBe(400);
   });
 
