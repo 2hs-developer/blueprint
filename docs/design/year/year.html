@@ -117,7 +117,7 @@ svg{display:block;flex:none}
 .sheet .row+.row:before{left:0!important;right:0}
 
 /* year end */
-.sum{display:grid;grid-template-columns:128px 56px;row-gap:8px;margin-top:16px}
+.sum{display:grid;grid-template-columns:1fr auto;row-gap:8px;margin-top:16px}
 .sum b{font-weight:500;color:var(--accent);text-align:right}
 
 /* boards */
@@ -168,7 +168,7 @@ const plain=(rows,c='')=>`<div class="card ${c}">${rows.map(([n,s,v])=>`<div cla
 const today=({t,date,wish=WISH,talk,rows,groups,under,link})=>{
  const few=rows&&rows.length<=5, gap=groups?16:few?88:32;
  return os(t)+`<div class="hd"><span class="sub">${wish}</span><span class="tap">${I.gear}</span></div>
- <div class="bd" style="padding-top:${gap}px"><h1>${date}</h1>${talk?`<p style="margin:4px 0 8px">${talk}</p>`:''}
+ <div class="bd" style="padding-top:8px"><h1>${date}</h1>${talk?`<p style="margin:4px 0 8px">${talk}</p>`:''}
  ${rows?`<div style="height:24px"></div>${card(rows,few?'':'s56')}`:groups.map(([h,r])=>`<p class="cap gt">${h}</p>${card(r,'s56')}`).join('')}
  ${under?`<p class="under">${under}</p>`:''}${link?`<div class="link">어제 한 일 적기</div>`:''}</div>`+tabs(0)};
 
