@@ -141,6 +141,8 @@ export function newPlanBlocker(text: string): string | null {
 export interface PlanToCreate extends NewBoardInput {
   /** Saved as the core goal's memo, so nothing the user wrote is lost. */
   memo: string | null;
+  /** Keeps a retry from making a second board (`newChangeId`). */
+  change_id?: string;
 }
 
 /**

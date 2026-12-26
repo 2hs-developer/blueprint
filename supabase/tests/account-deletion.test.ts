@@ -184,7 +184,8 @@ describe('account_delete_data (database function)', () => {
     // is deleted, so nothing here relies on a cascade from auth.users.
     expect(await snapshot(db)).toEqual(others);
     // Every table is reported, with the real number of rows removed.
-    expect(Object.keys(counts).sort()).toEqual([...ALL_TABLES].sort());
+    // `applied_changes` is in the private schema; apply-once.test.ts covers it.
+    expect(Object.keys(counts).sort()).toEqual([...ALL_TABLES, 'applied_changes'].sort());
     for (const table of ALL_TABLES) {
       expect(counts[table], table).toBe(before[table]! - others[table]!.length);
     }
@@ -315,7 +316,7 @@ describe('delete-account request handling', () => {
     expect(second.status).toBe(200);
     expect(retry.removed).toEqual([]);
     expect(Object.values((second.body as { counts: Record<string, number> }).counts)).toEqual(
-      ALL_TABLES.map(() => 0),
+      [...ALL_TABLES, 'applied_changes'].map(() => 0),
     );
     expect(await authUsers(db)).toEqual([OTHER_USER]);
     expect(await snapshot(db)).toEqual(others);
