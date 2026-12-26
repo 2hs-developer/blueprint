@@ -66,16 +66,30 @@ const text = readFileSync(gradle, 'utf8');
 if (!release.test(text)) throw new Error('build.gradle has changed: check the signing');
 writeFileSync(
   gradle,
-  text.replace(release, '$1signingConfig signingConfigs.ours').replace(
-    'signingConfigs {',
-    `signingConfigs {
+  text
+    .replace(release, '$1signingConfig signingConfigs.ours')
+    // Windows refuses paths over 260 characters: short place, short names.
+    .replace(
+      /\nandroid \{/,
+      `
+android {
+    externalNativeBuild { cmake { buildStagingDirectory file('${join(root, 'x').replaceAll('\\', '/')}') } }`,
+    )
+    .replace(
+      'defaultConfig {',
+      `defaultConfig {
+        externalNativeBuild { cmake { arguments '-DCMAKE_OBJECT_PATH_MAX=200' } }`,
+    )
+    .replace(
+      'signingConfigs {',
+      `signingConfigs {
         ours {
             storeFile file(System.getenv('BP_STORE_FILE'))
             storePassword System.getenv('BP_STORE_PASSWORD')
             keyAlias 'blueprint'
             keyPassword System.getenv('BP_STORE_PASSWORD')
         }`,
-  ),
+    ),
 );
 env.BP_STORE_FILE = join(root, 'keys', 'blueprint-android.jks');
 env.BP_STORE_PASSWORD = /^BP_STORE_PASSWORD=(\S+)/m.exec(
