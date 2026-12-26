@@ -4,6 +4,7 @@ import {
   calendarDaysBetween,
   localDateOf,
   pickTodayGoals,
+  placesForGoals,
   staleAfterDays,
   summarizeActivity,
   summarizeHabits,
@@ -592,6 +593,7 @@ describe('today picks: habits and undo', () => {
     goals: readonly GoalNode[],
     habits: [GoalNode, TodayHabit][],
     logs: TodayLog[] = [],
+    limit?: number,
   ) {
     return pickTodayGoals({
       goals,
@@ -599,6 +601,7 @@ describe('today picks: habits and undo', () => {
       today: TODAY,
       utcOffsetMinutes: KST,
       habits: new Map(habits.map(([target, state]) => [target.id, state])),
+      ...(limit === undefined ? {} : { limit }),
     });
   }
 
@@ -645,6 +648,93 @@ describe('today picks: habits and undo', () => {
     expect(result.picks[0]).toMatchObject({ reason: 'habit_due', done_today: true, habit: true });
     expect(result.done_count).toBe(1);
     expect(result.state).toBe('active');
+  });
+
+  /** Eight areas with two habits each, and ordinary goals in the first areas. */
+  function habitBoard(ordinary: Partial<GoalNode>[]) {
+    const core = goal('core', null);
+    const subs = Array.from({ length: 8 }, () => goal('sub', core));
+    const habits = subs.flatMap((sub) => [goal('action', sub), goal('action', sub)]);
+    const others = ordinary.map((values, index) => goal('action', subs[index]!, values));
+    return { all: [core, ...subs, ...habits, ...others], habits, others };
+  }
+  const kinds = (result: TodayPicks<GoalNode>) =>
+    result.picks.map((pick) => (pick.habit ? 'habit' : 'goal'));
+
+  it('keeps places for goals that are not habits: 1 of up to 4, 2 of 5, two fifths beyond', () => {
+    expect([1, 2, 3, 4, 5, 7, 8, 10].map(placesForGoals)).toEqual([1, 1, 1, 1, 2, 2, 3, 4]);
+    const { all, habits } = habitBoard([{}, {}, {}, {}, {}]);
+    const due = habits.map((habit): [GoalNode, TodayHabit] => [habit, DUE]);
+    for (const limit of [3, 4, 5, 8, 10]) {
+      const result = withHabits(all, due, [], limit);
+      expect(result.picks).toHaveLength(limit);
+      expect(kinds(result).filter((kind) => kind === 'goal')).toHaveLength(placesForGoals(limit));
+      expect(kinds(result)[0]).toBe('habit');
+    }
+    // Without a limit nothing is left out: reminders read the list that way.
+    expect(withHabits(all, due, [], Number.POSITIVE_INFINITY).picks).toHaveLength(21);
+  });
+
+  it('leaves no place empty when there are fewer such goals, or fewer habits', () => {
+    const one = habitBoard([{}]);
+    const due = (habits: GoalNode[]) => habits.map((habit): [GoalNode, TodayHabit] => [habit, DUE]);
+    expect(kinds(withHabits(one.all, due(one.habits)))).toEqual([
+      ...Array.from({ length: 4 }, () => 'habit'),
+      'goal',
+    ]);
+    const none = habitBoard([]);
+    expect(kinds(withHabits(none.all, due(none.habits)))).toHaveLength(5);
+    const few = habitBoard([{}, {}, {}, {}, {}]);
+    const [first, ...rest] = few.habits;
+    const states: [GoalNode, TodayHabit][] = [
+      [first!, DUE],
+      ...rest.map((habit): [GoalNode, TodayHabit] => [habit, OFF]),
+    ];
+    expect(kinds(withHabits(few.all, states))).toEqual(['habit', 'goal', 'goal', 'goal', 'goal']);
+  });
+
+  it('gives those places to goals with a near date first, in the usual order', () => {
+    const list = (target_date: string) => {
+      const { all, habits, others } = habitBoard([{}, { progress_pct: 50 }, { target_date }]);
+      const due = habits.map((habit): [GoalNode, TodayHabit] => [habit, DUE]);
+      const result = withHabits(all, due, [], 4);
+      expect(kinds(result).filter((kind) => kind === 'goal')).toHaveLength(1);
+      return ids(result).indexOf(others[2]!.id);
+    };
+    // Overdue ranks before habits, tomorrow after them.
+    expect(list('2027-03-13')).toBe(0);
+    expect(list('2027-03-16')).toBe(3);
+  });
+
+  it('keeps a started goal in the only such place, and a new one next to it when there are two', () => {
+    const { all, habits, others } = habitBoard([{}, { progress_pct: 50 }, { progress_pct: 60 }]);
+    const due = habits.map((habit): [GoalNode, TodayHabit] => [habit, DUE]);
+    const logs = [fresh(others[1]!), fresh(others[2]!)];
+    expect(ids(withHabits(all, due, logs, 4)).at(-1)).toBe(others[2]!.id);
+    expect(ids(withHabits(all, due, logs, 5)).slice(-2)).toEqual([others[2]!.id, others[0]!.id]);
+  });
+
+  it('shows the same list all day, whatever is checked or finished', () => {
+    const { all, habits, others } = habitBoard([{}, {}, {}, {}]);
+    const list = (checked: number, done: boolean) =>
+      withHabits(
+        all.map((item) =>
+          done && item === others[0] ? { ...item, progress_pct: 100, status: 'done' } : item,
+        ),
+        habits.map((habit, index): [GoalNode, TodayHabit] => [
+          habit,
+          index < checked ? CHECKED : DUE,
+        ]),
+        done ? [log(others[0]!, 0, 100, at(TODAY))] : [],
+        4,
+      );
+    const morning = list(0, false);
+    for (const checked of [1, 3, 16]) {
+      expect(ids(list(checked, false))).toEqual(ids(morning));
+      // The checked habits stay to be undone; the goal still open has its place.
+      expect(list(checked, false).picks.at(-1)).toMatchObject({ habit: false, done_today: false });
+    }
+    expect(ids(list(16, true))).toEqual(ids(morning));
   });
 
   it('counts a habit as open only while it is due, and never as a brand-new board', () => {

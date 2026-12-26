@@ -1,9 +1,11 @@
+import { repeatFromTitle } from '@blueprint/core';
 import { GenerateBoardDraftResultSchema, type DraftFallbackReason } from '@blueprint/shared-types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError } from '../account/errors.js';
 import { newChangeId } from '../change-id.js';
-import type { BoardsApi } from './api.js';
+import type { BoardsApi, NewBoardRepeat } from './api.js';
 import { startTimer, stopTimer } from '../timers.js';
+import { deviceClock } from '../today/model.js';
 import { TITLE_LIMITS, planFromInput, type PlanToCreate } from './model.js';
 
 export const DRAFT_FUNCTION = 'generate-board-draft';
@@ -78,16 +80,43 @@ export async function draftPlan(
 }
 
 /**
- * Step 2: creates the board, drafted or blank. Returns its id.
+ * The repeats the action titles of a draft state (D-50). Without them one tap
+ * finishes "매일 스트레칭하기" for good. For a plan that would run longer than a
+ * habit can (5 years) there are none, so they never keep a board from being made.
+ */
+export function repeatsOfPlan(
+  plan: Pick<PlanToCreate, 'year' | 'sub_goals'>,
+  today: string,
+): NewBoardRepeat[] {
+  if (plan.year - Number(today.slice(0, 4)) > 4) return [];
+  return (plan.sub_goals ?? []).flatMap(({ actions }, sub) =>
+    (actions ?? []).flatMap((title, action) => {
+      const rule = repeatFromTitle(title);
+      return rule ? [{ sub, action, rule }] : [];
+    }),
+  );
+}
+
+/**
+ * Step 2: creates the board, drafted or blank. Returns its id. Drafted
+ * actions that say how often they repeat are habits from `today` on (default:
+ * the date on this device); board and repeats are saved together.
  *
  * Throws `plan_text_not_saved` when the board was made but the memo with the
  * person's own words was not saved. Whatever it throws, call it again with
  * the same plan: thanks to `change_id` that finds the board already made
  * instead of making another.
  */
-export async function createPlan(api: BoardsApi, plan: PlanToCreate): Promise<string> {
+export async function createPlan(
+  api: BoardsApi,
+  plan: PlanToCreate,
+  today: string = deviceClock().today,
+): Promise<string> {
   const { memo, change_id, ...input } = plan;
-  const boardId = await api.createBoard(input, { changeId: change_id });
+  const boardId = await api.createBoard(input, {
+    changeId: change_id,
+    repeats: { from: today, list: repeatsOfPlan(plan, today) },
+  });
   if (memo) {
     try {
       const detail = await api.getBoard(boardId);

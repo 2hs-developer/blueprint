@@ -6,8 +6,7 @@ import {
 } from '@blueprint/shared-types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError, toAppError } from '../account/errors.js';
-import { changeIdArg, type ChangeOptions } from '../change-id.js';
-import type { NewBoardInput } from './api.js';
+import { newBoardArgs, type NewBoardInput, type NewBoardOptions } from './api.js';
 
 const UNSUPPORTED = '아직 쓸 수 없는 계획표예요. 다른 계획표를 골라 주세요.';
 const TOO_MANY_VIEWS = '이 보드에는 계획표를 더 추가할 수 없어요. 쓰던 계획표로 계속 볼 수 있어요.';
@@ -42,7 +41,7 @@ export function createPlanFormatsApi(client: SupabaseClient) {
     async createBoard(
       input: NewBoardInput,
       format: PlanFormat = 'mandalart',
-      options: ChangeOptions = {},
+      options: NewBoardOptions = {},
     ): Promise<string> {
       return (await rpc('create_board', {
         p_title: input.title,
@@ -51,7 +50,7 @@ export function createPlanFormatsApi(client: SupabaseClient) {
         p_sub_goals: input.sub_goals ?? [],
         // The server's own default is left out, so this works before it knows formats.
         ...(supported(format) === 'mandalart' ? {} : { p_view_type: format }),
-        ...changeIdArg(options),
+        ...newBoardArgs(options),
       })) as string;
     },
 
