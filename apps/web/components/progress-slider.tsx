@@ -72,6 +72,8 @@ export function ProgressSlider({
     grab: number;
     dragging: boolean;
   } | null>(null);
+  /** What the press that just ended was, for the click that follows it. */
+  const tapped = useRef<'drag' | 'knob' | 'bar' | null>(null);
   const [moving, setMoving] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
   const [entry, setEntry] = useState<string | null>(null);
@@ -256,6 +258,7 @@ export function ProgressSlider({
           const { left, length } = geometry();
           const knob = left + (shown / 100) * length;
           const onKnob = isOnKnob(event.clientX, knob);
+          tapped.current = null;
           press.current = {
             x: event.clientX,
             y: event.clientY,
@@ -279,8 +282,18 @@ export function ProgressSlider({
           press.current = null;
           setDragging(false);
           if (!at) return;
-          if (at.onKnob && !at.dragging) openEntry();
-          else finish(progressAt(event.clientX, at.grab));
+          if (at.dragging) finish(progressAt(event.clientX, at.grab));
+          tapped.current = at.dragging ? 'drag' : at.onKnob ? 'knob' : 'bar';
+        }}
+        onClick={(event) => {
+          // A tap acts here, not on pointer up: the click that follows a touch
+          // would otherwise land on whatever the changed sheet left under it.
+          const tap = tapped.current;
+          tapped.current = null;
+          if (tap === 'drag') return;
+          if (tap === 'bar') finish(progressAt(event.clientX, 0));
+          // The knob, or a click without a pointer (a screen reader's).
+          else openEntry();
         }}
         onPointerCancel={() => {
           // The browser took over to scroll the sheet: nothing was chosen.

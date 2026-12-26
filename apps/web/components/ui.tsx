@@ -226,6 +226,7 @@ export function Sheet({
   // The native close event also fires when we close the dialog ourselves;
   // only a close the user caused (Escape) should be reported.
   const wanted = useRef(open);
+  const pressedOutside = useRef(false);
 
   useEffect(() => {
     wanted.current = open;
@@ -282,8 +283,12 @@ export function Sheet({
         // The browser can still close it by itself (a second Escape).
         if (wanted.current) onClose();
       }}
+      onPointerDown={(event) => {
+        pressedOutside.current = event.target === ref.current;
+      }}
       onClick={(event) => {
-        if (event.target === ref.current) onClose();
+        // Only a press that also began outside: not the end of a drag.
+        if (pressedOutside.current && event.target === ref.current) onClose();
       }}
     >
       {open ? (

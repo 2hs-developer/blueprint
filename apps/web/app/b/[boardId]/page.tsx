@@ -55,22 +55,25 @@ function BoardScreen() {
   const [target, setTarget] = useState<SheetTarget | null>(null);
   const [menu, setMenu] = useState(false);
   const deepLinked = useRef(false);
+  /** The newest load wins when several overlap. */
+  const run = useRef(0);
   /** The area was opened from the overview, so "back" is one step in history. */
   const cameFromOverview = useRef(false);
 
   const load = useCallback(async () => {
     if (!apis || !boardId) return;
+    run.current += 1;
+    const mine = run.current;
     const { today } = deviceClock();
     try {
       const detail = await apis.boards.getBoard(boardId);
-      if (!detail) {
-        setMissing(true);
-        return;
-      }
-      setLoaded({ detail, week: await apis.habits.listWeek(boardId, today), today });
+      const week = detail ? await apis.habits.listWeek(boardId, today) : null;
+      if (mine !== run.current) return;
+      if (detail && week) setLoaded({ detail, week, today });
+      setMissing(!detail);
       setFailed(false);
     } catch {
-      setFailed(true);
+      if (mine === run.current) setFailed(true);
     }
   }, [apis, boardId]);
 

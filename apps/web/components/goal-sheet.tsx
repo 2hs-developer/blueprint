@@ -138,16 +138,18 @@ function useProgressSaver(
       while (wanted.current) {
         last = wanted.current;
         wanted.current = null;
-        if (last.value === saved.current) continue;
-        from = saved.current;
-        await apis.boards.saveProgress(
-          cell.id,
-          last.value === 0 ? { progress_pct: 0, status: 'todo' } : { progress_pct: last.value },
-          { undo: last.undo },
-        );
-        saved.current = last.value;
+        if (last.value !== saved.current) {
+          from = saved.current;
+          await apis.boards.saveProgress(
+            cell.id,
+            last.value === 0 ? { progress_pct: 0, status: 'todo' } : { progress_pct: last.value },
+            { undo: last.undo },
+          );
+          saved.current = last.value;
+        }
+        // A value chosen while the board is read again gets its own round.
+        if (!wanted.current) await onSaved();
       }
-      await onSaved();
       if (last.undo) tell(COPY.toast.undone);
       else if (last.value !== from) {
         tell(last.value === 100 ? COPY.toast.completed : COPY.toast.progress(last.value), {
