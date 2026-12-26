@@ -47,7 +47,7 @@ blueprint/
 
 ## 아키텍처 원칙: Goal Graph ↔ View(Format) 분리
 - **Goal Graph가 단일 정규 데이터(canonical)** 다: 목표·계층·관계·진행률·메모·기간은 `goal_nodes` / `goal_relations`에만 저장한다. View(배치·좌표·그룹핑)는 데이터가 아니다.
-- **View는 렌더링 렌즈**다: `board_views`(`view_type`: `mandalart` | `quarterly_roadmap` | `monthly_roadmap` | `okr` | `eisenhower` | `routine_table` | `mindmap`)가 View별 설정(`config`)만 보관하고, 렌더러는 Goal Graph를 읽어 그린다.
+- **View는 렌더링 렌즈**다: `board_views`(`view_type`: `mandalart` | `task_list` | `quarterly_roadmap` | `monthly_roadmap` | `okr` | `eisenhower` | `routine_table` | `mindmap`)가 View별 설정(`config`)만 보관하고, 렌더러는 Goal Graph를 읽어 그린다.
 - View를 바꾸거나 추가해도 **Goal Graph 데이터를 복제·마이그레이션하지 않는다**. View 전환은 `board_views` 행을 추가·선택하는 것으로 끝난다.
 - 기존 `boards` / `cells`는 **만다라트 View #1의 호환·투영 레이어**로 유지한다: `cells.goal_node_id`가 `goal_nodes.id`를 가리키고, 9×9 매핑은 `packages/core`의 Goal Graph ↔ Mandalart 매퍼가 담당한다(Phase 1 쓰기는 DB 함수(RPC) 하나에서 Goal Graph와 투영을 한 트랜잭션으로 동기화하고, 웹·앱·MCP 서버가 모두 그 함수를 호출한다).
 - 새 View는 `ViewRenderer` 인터페이스(등록 지점)만 구현하면 붙는다. UI·서버에서 Goal Graph를 직접 중복 해석하지 않는다.
