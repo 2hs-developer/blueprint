@@ -278,6 +278,15 @@ export const ProfileSchema = z.object({
   planning_style: PlanningStyleSchema,
   review_cadence: ReviewCadenceSchema,
   theme_mode: ThemeModeSchema,
+  /**
+   * Reminder choices (REQ-16), see `ReminderSettingsSchema`. Optional so that
+   * profiles read before migration 20261226000600 still parse.
+   */
+  reminders_enabled: z.boolean().optional(),
+  /** Quiet hours in minutes after local midnight; the end is not quiet. */
+  reminder_quiet_start_min: z.number().int().min(0).max(1439).optional(),
+  reminder_quiet_end_min: z.number().int().min(0).max(1439).optional(),
+  reminder_daily_max: z.number().int().min(1).max(3).optional(),
   onboarded_at: TimestampSchema.nullable(),
   created_at: TimestampSchema,
   updated_at: TimestampSchema,
