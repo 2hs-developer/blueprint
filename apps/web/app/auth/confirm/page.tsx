@@ -13,6 +13,8 @@ import {
   SetupNeeded,
   TextField,
 } from '../../../components/ui';
+import { ConfirmedPage } from '../../../components/start-flow/pages';
+import { START_FLOW } from '../../../lib/start-flow';
 import { readAuthLink } from './link';
 
 type View = 'checking' | 'new_password' | 'confirmed' | 'expired';
@@ -36,6 +38,13 @@ export default function AuthConfirmPage() {
   const proof = useRef<RecoveryProof | null>(null);
   /** This page was opened by a reset link: nothing else decides the view. */
   const byLink = useRef(false);
+
+  // Read once: the address is cleaned while the page works.
+  const [confirming, setConfirming] = useState(false);
+  useEffect(() => {
+    const { search, hash } = window.location;
+    setConfirming(!/recovery/.test(search + hash));
+  }, []);
 
   useEffect(() => {
     const link = readAuthLink(window.location.href);
@@ -61,6 +70,7 @@ export default function AuthConfirmPage() {
   }, [status, recoveryLink, router]);
 
   if (status === 'unconfigured') return <SetupNeeded />;
+  if (START_FLOW && confirming) return <ConfirmedPage />;
   if (view === 'checking') return <LoadingScreen />;
 
   async function savePassword(event: FormEvent) {

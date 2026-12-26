@@ -1,0 +1,39 @@
+/* What the parts of components/start do not have: only for these screens. */
+.st-address {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  margin-top: 4px;
+}
+.st-address > span {
+  min-width: 0;
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+.st-wait-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  margin-top: 4px;
+}
+.st-note-link {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bp-text-small);
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  text-align: left;
+  cursor: pointer;
+}
+.st-making-wait {
+  min-height: 48px;
+  margin: 8px 0;
+}

@@ -33,6 +33,8 @@ import {
   SetupNeeded,
   TextField,
 } from '../../components/ui';
+import { AccountPage } from '../../components/start-flow/pages';
+import { START_FLOW } from '../../lib/start-flow';
 
 const FIELDS: Record<
   SignupStep,
@@ -74,7 +76,7 @@ const FIELDS: Record<
 const RESEND_SECONDS = 60;
 
 /** S-07S: email -> name -> password -> terms, opened one by one on one screen. */
-export default function SignupPage() {
+function SignupPage() {
   const { api, status } = useAccount();
   const router = useRouter();
   const [flow, setFlow] = useState(() => startFlow(SIGNUP_STEPS));
@@ -357,4 +359,8 @@ export default function SignupPage() {
       </p>
     </main>
   );
+}
+
+export default function Page() {
+  return START_FLOW ? <AccountPage start="join" /> : <SignupPage />;
 }

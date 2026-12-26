@@ -1,0 +1,145 @@
+/* What the plan screens add to the parts in components/start/start.css. */
+.st-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  margin: 12px 0 4px;
+}
+
+/* A plan as a list: one card for each area. */
+.st-area {
+  display: block;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--bp-surface);
+}
+
+.st-area-head,
+.st-area li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.st-area b,
+.st-map b,
+.st-more b {
+  color: var(--bp-accent);
+  font-weight: 500;
+}
+
+.st-area b.is-zero,
+.st-map b.is-zero,
+.st-more b.is-zero {
+  color: var(--bp-text-small);
+  font-weight: 400;
+}
+
+.st-area ul {
+  margin-top: 4px;
+  color: var(--bp-text-muted);
+}
+
+.st-area li {
+  padding: 4px 0;
+}
+
+.st-area li span + span {
+  white-space: nowrap;
+}
+
+.st-area .is-moving {
+  color: var(--bp-accent);
+}
+
+/* A plan as a mind map. */
+.st-map {
+  position: relative;
+  display: grid;
+  grid-auto-rows: 1fr;
+  grid-template-columns: minmax(0, 95fr) minmax(0, 96fr) minmax(0, 95fr);
+  align-items: center;
+  gap: 12px 28px;
+}
+
+.st-map > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.st-map > :not(svg) {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px;
+  border-radius: 22px;
+  background: var(--bp-surface);
+  text-align: center;
+}
+
+.st-map > .is-centre {
+  grid-row: 2 / 4;
+  grid-column: 2;
+  border-radius: 28px;
+  background: var(--bp-accent-soft);
+  white-space: nowrap;
+}
+
+/* Areas that have no place around the centre. */
+.st-more {
+  margin-top: 8px;
+  overflow: clip;
+  border-radius: 16px;
+  background: var(--bp-surface);
+}
+
+.is-large .st-area li {
+  display: block;
+}
+
+.is-large .st-area li span + span {
+  margin-left: 12px;
+}
+
+/* The place of a screen that is still being read: seen only when that is slow. */
+.st-waiting {
+  animation: st-late 0.2s 0.4s both;
+}
+
+.st-waiting .skeleton {
+  border-radius: 16px;
+}
+
+@keyframes st-late {
+  from {
+    opacity: 0;
+  }
+}
+
+.st-status:not(:empty) {
+  margin-bottom: 12px;
+}
+
+@media (hover: hover) {
+  .st-area:hover,
+  button.st-map-node:hover {
+    background: var(--bp-surface-alt);
+  }
+}
+
+@media (forced-colors: active) {
+  .st-box,
+  .st-card,
+  .st-area,
+  .st-map > :not(svg) {
+    border: 1px solid;
+  }
+}

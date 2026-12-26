@@ -1,14 +1,66 @@
 'use client';
 
+import { COPY } from '@blueprint/client';
 import { useRouter } from 'next/navigation';
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useAccount } from '../components/account';
 import { GuestTour } from '../components/guest';
 import { Home } from '../components/home';
-import { ErrorBanner, LoadingScreen, SetupNeeded } from '../components/ui';
+import { Waiting } from '../components/plan/main';
+import { GuestFlow } from '../components/start-flow/guest-flow';
+import { ErrorBanner, LoadingScreen, SetupNeeded, useToast } from '../components/ui';
+import { isOnline } from '../lib/offline';
+import { START_FLOW, wantsPlan } from '../lib/start-flow';
+
+/** `/` with the new flow: a guest writes the first line, a member sees today. */
+function NewRoot() {
+  const { status, user, recovery, deleted } = useAccount();
+  const router = useRouter();
+  const [ready, setReady] = useState(false);
+  const email = user?.email ?? null;
+  const { toast, show } = useToast();
+  useEffect(() => {
+    if (deleted) show(COPY.deleteAccount.done);
+  }, [deleted, show]);
+
+  useEffect(() => {
+    if (recovery) return router.replace('/auth/confirm?mode=recovery');
+    if (status !== 'signed_in') return setReady(false);
+    let gone = false;
+    // Pressed before signing in: the plan is made now, also next to another one.
+    void wantsPlan({ email }).then((wants) => {
+      if (gone) return;
+      if (wants && isOnline()) router.replace('/new');
+      else setReady(true);
+    });
+    return () => {
+      gone = true;
+    };
+  }, [status, email, recovery, router]);
+
+  if (status === 'unconfigured') return <SetupNeeded />;
+  if (status === 'guest') {
+    return (
+      <>
+        <GuestFlow />
+        {toast}
+      </>
+    );
+  }
+  return ready ? <Home /> : <Waiting />;
+}
+
+export default function RootPage() {
+  if (!START_FLOW) return <OldRoot />;
+  return (
+    <Suspense fallback={<Waiting />}>
+      <NewRoot />
+    </Suspense>
+  );
+}
 
 /** `/` — guests see the example board (S-07G); signed-in users see home (S-01). */
-export default function RootPage() {
+function OldRoot() {
   const account = useAccount();
   const router = useRouter();
   const needsOnboarding =

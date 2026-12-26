@@ -15,10 +15,12 @@ import {
   SetupNeeded,
   TextField,
 } from '../../components/ui';
+import { AccountPage } from '../../components/start-flow/pages';
+import { START_FLOW } from '../../lib/start-flow';
 import { safeNextPath } from '../../lib/paths';
 
 /** S-07L: one screen — brand line, email and password, one primary button. */
-export default function LoginPage() {
+function LoginPage() {
   const { api, status } = useAccount();
   const router = useRouter();
   const [email, setEmail] = useState('');
@@ -150,4 +152,8 @@ export default function LoginPage() {
       </p>
     </main>
   );
+}
+
+export default function Page() {
+  return START_FLOW ? <AccountPage start="login" /> : <LoginPage />;
 }

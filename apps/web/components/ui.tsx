@@ -486,7 +486,9 @@ function ToastArea({ children }: { children: ReactNode }) {
     // In a sheet it stands at the top (globals.css).
     if (!children || !element || element.closest('dialog')) return;
     const place = () => {
-      const end = document.querySelector('main .bottom')?.getBoundingClientRect();
+      const end = document
+        .querySelector('main .bottom, main .st-tabs, main .st-buttons')
+        ?.getBoundingClientRect();
       const inView = end && end.height > 0 && end.top < window.innerHeight;
       element.style.bottom = inView ? `${window.innerHeight - end.top + 16}px` : '';
     };

@@ -28,6 +28,7 @@ import {
 import { holdsLogin } from '../lib/offline-rules';
 import { loginPath } from '../lib/paths';
 import { leaveDevice, startSession } from '../lib/session';
+import { START_FLOW, clearStartDraft } from '../lib/start-flow';
 import { getSupabase } from '../lib/supabase';
 import { applyTheme, readStoredTheme, storeTheme } from '../lib/theme';
 
@@ -214,7 +215,11 @@ export function AccountProvider({ children }: { children: ReactNode }) {
           holdsLogin: () => holdsLogin(document.cookie),
           mark: () => markLeaving(true),
           unmark: () => markLeaving(false),
-          wipe: wipeOffline,
+          wipe: async () => {
+            // Also what was typed for a new plan: the next person must not see it.
+            await clearStartDraft().catch(() => undefined);
+            await wipeOffline();
+          },
         });
         showGuest();
       } catch (error) {
@@ -307,7 +312,9 @@ export function useRequireUser(options: { allowWithoutProfile?: boolean } = {}):
   const account = useAccount();
   const router = useRouter();
   const pathname = usePathname();
+  // The new flow asks no questions; it records the agreement by itself.
   const needsOnboarding =
+    !START_FLOW &&
     account.status === 'signed_in' &&
     account.profileLoaded &&
     !account.profile?.onboarded_at &&

@@ -16,6 +16,7 @@ import {
   toAppError,
   withShown,
   type BoardDetail,
+  type Completable,
   type GoalHistoryEntry,
   type GoalShown,
   type HomeHabits,
@@ -26,7 +27,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import type { PlanApis } from '../lib/boards';
 import { memoDrafts } from '../lib/memo-drafts';
 import { isOnline, useOfflineStatus, type GoalChanges } from '../lib/offline';
-import type { Completable } from './completion';
+
 import {
   ColorView,
   DeleteView,

@@ -29,6 +29,10 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_SUPABASE_ANON_KEY:
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? process.env.SUPABASE_ANON_KEY ?? '',
     NEXT_PUBLIC_AGENT_SERVER_URL: process.env.NEXT_PUBLIC_AGENT_SERVER_URL ?? '',
+    // The new first flow; `1` turns it on. Only after make-plan is deployed.
+    NEXT_PUBLIC_START_FLOW: process.env.NEXT_PUBLIC_START_FLOW ?? '',
+    // Simple logins set up in Supabase, such as `kakao,google`. None: e-mail only.
+    NEXT_PUBLIC_LOGIN_PROVIDERS: process.env.NEXT_PUBLIC_LOGIN_PROVIDERS ?? '',
   },
 };
 
