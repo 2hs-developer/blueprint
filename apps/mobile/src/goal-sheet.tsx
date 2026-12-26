@@ -2,6 +2,7 @@ import {
   COPY,
   LEVEL_LABELS,
   TITLE_LIMITS,
+  clockOfPlan,
   currentRule,
   deviceClock,
   formatDay,
@@ -39,6 +40,7 @@ import {
   TitleView,
 } from './goal-views';
 import { RightIcon } from './icons';
+import { repeatFrom } from './plan/days';
 import { ProgressReadOnly, ProgressSlider } from './progress-slider';
 import { Sheet, SheetContent } from './screen';
 import { AppButton, Row, T, TitleField, layout } from './ui';
@@ -134,13 +136,14 @@ function repeatNoticeOf(
   apis: PlanApis,
   goal: Parameters<typeof repeatOffer>[0] & { id: string },
   tell: (message: string) => void,
+  board: BoardDetail['board'],
 ): Notice | undefined {
   const offer = repeatOffer(goal);
   if (!offer) return undefined;
   const run = async () => {
-    const { today } = deviceClock();
+    const from = repeatFrom(board);
     const result = await goalSaves.add(goal.id, () =>
-      apis.habits.setRepeat(goal.id, offer.rule, today),
+      apis.habits.setRepeat(goal.id, offer.rule, from),
     );
     if (result.kind === 'saved') tell(COPY.toast.saved);
     if (result.kind === 'failed') tell(COPY.toast.saveFailed);
@@ -235,7 +238,7 @@ function EditGoal({
     }
   }
 
-  const clock = deviceClock();
+  const clock = clockOfPlan(deviceClock(), detail.board);
   const thisYear = Number(clock.today.slice(0, 4));
   const derived = detail.goals.some((item) => item.parent_goal_id === goal.id);
   const rule = derived ? null : currentRule(week.rules, goal.id, clock.today);
@@ -255,7 +258,12 @@ function EditGoal({
     thisYear,
     busy,
     titleNotice: (title) =>
-      repeatNoticeOf(apis, { ...goal, title, before: read.title, repeats: rule !== null }, tell),
+      repeatNoticeOf(
+        apis,
+        { ...goal, title, before: read.title, repeats: rule !== null },
+        tell,
+        detail.board,
+      ),
     async save(run, done = COPY.toast.saved, shows) {
       setBusy(true);
       const result = await goalSaves.add(goal.id, run, shows ? { shows, replaces: true } : {});
@@ -456,6 +464,7 @@ function AddGoal({
               progress_pct: 0,
             },
             goalSaves.tell,
+            detail.board,
           );
         if (notice) goalSaves.tell(notice.message, notice.action);
         // Closed meanwhile: another sheet may be open by now.

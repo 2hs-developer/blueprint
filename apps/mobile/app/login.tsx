@@ -1,15 +1,24 @@
 import { isValidEmail, spacing, toAppError } from '@blueprint/client';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { View, type TextInput } from 'react-native';
 import { useAccount } from '../src/account';
 import { safeNextPath } from '../src/guard';
-import { webLink } from '../src/lib/supabase';
+import { extra, webLink } from '../src/lib/supabase';
 import { LoadingScreen, OfflineBanner, Screen, SetupNeeded } from '../src/screen';
 import { AppButton, Brand, ErrorBanner, Field, InfoBanner, LinkText, T, layout } from '../src/ui';
 
 /** S-07L: one screen — brand line, email and password, one primary button. */
 export default function LoginScreen() {
+  const params = useLocalSearchParams<{ next?: string; reason?: string }>();
+  return extra.startFlow ? (
+    <Redirect href={{ pathname: '/start', params: { ...params, step: 'mailLogin' } }} />
+  ) : (
+    <OldLogin />
+  );
+}
+
+function OldLogin() {
   const { api, status } = useAccount();
   const router = useRouter();
   const params = useLocalSearchParams<{ next?: string; reason?: string }>();

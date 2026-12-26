@@ -1,5 +1,6 @@
 import {
   COPY,
+  clockOfPlan,
   deviceClock,
   openBoard,
   spacing,
@@ -9,7 +10,6 @@ import {
   type BoardSquare,
   type HabitWeek,
 } from '@blueprint/client';
-import { summarizeHabits } from '@blueprint/core';
 import type { GoalNode } from '@blueprint/shared-types';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
@@ -23,6 +23,7 @@ import { useRequireUser } from '../../src/guard';
 import { DotsIcon } from '../../src/icons';
 import { useBack } from '../../src/lib/use-back';
 import { useLatestLoad } from '../../src/lib/use-latest-load';
+import { habitDaysOf } from '../../src/plan/days';
 import { FormatButton, FormatSheet, useBoardFormat, withDefaultView } from '../../src/plan-formats';
 import { BackButton, LoadNotice, LoadingScreen, Screen, useToast } from '../../src/screen';
 import { AppButton, IconButton, Late, Lead, Message, Skeleton, T } from '../../src/ui';
@@ -58,11 +59,10 @@ export default function BoardScreen() {
   const overviewScroll = useRef<number | null>(null);
 
   const readBoard = useCallback(async () => {
-    const { today } = deviceClock();
     const detail = apis && boardId ? await apis.boards.getBoard(boardId) : null;
-    return detail && apis
-      ? { detail, week: await apis.habits.listWeek(boardId, today), today }
-      : null;
+    if (!detail || !apis) return null;
+    const { today } = clockOfPlan(deviceClock(), detail.board);
+    return { detail, week: await apis.habits.listWeek(boardId, today), today };
   }, [apis, boardId]);
   const load = useLatestLoad(ready && apis ? readBoard : null, {
     loaded(value) {
@@ -100,13 +100,10 @@ export default function BoardScreen() {
     show,
   );
   const habits = useMemo(
-    () =>
-      loaded
-        ? summarizeHabits(loaded.week.rules, loaded.week.checks, loaded.detail.board, loaded.today)
-        : new Map(),
+    () => (loaded ? habitDaysOf(loaded.detail.board, loaded.week, loaded.today) : new Map()),
     [loaded],
   );
-  const { pending, shown, toggle } = useCompletion(apis?.today ?? null, load, show, loaded?.today);
+  const { pending, shown, toggle } = useCompletion(apis?.today ?? null, load, show);
   const open = useMemo(() => {
     if (!loaded) return null;
     const goals = loaded.detail.goals.map((goal) => withShown(goal, shown.get(goal.id)));
@@ -190,6 +187,7 @@ export default function BoardScreen() {
     toggle(
       { kind: habit ? 'habit' : 'goal', goal_id: goalId, cell_id: cellId, progress_pct },
       done,
+      { day: loaded!.today, board },
     );
   }
 

@@ -1,160 +1,109 @@
 import {
   COPY,
   HOME_PICK_LIMIT,
+  START_COPY,
   chooseHomeBoard,
+  createStartApi,
   deviceClock,
-  homeHeadline,
-  pickMeta,
+  goalSaves,
+  radius,
   shownProgress,
   spacing,
+  toAppError,
+  withShown,
   type BoardSummary,
-  type HomePick,
   type OpenedHome,
+  type SavesPage,
 } from '@blueprint/client';
-import { summarizeHabits, type HabitDay } from '@blueprint/core';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from './account';
-import { CheckButton } from './board-parts';
+import { BoardMenu } from './board-menu';
+import { BoardSwitcher } from './board-switcher';
 import { usePlanApis } from './boards';
 import { useCompletion } from './completion';
-import { GoalSheet } from './goal-sheet';
-import { CheckIcon, DownIcon, GearIcon, Mascot, PlusIcon, RightIcon } from './icons';
+import { GoalSheet, type SheetTarget } from './goal-sheet';
+import { DownIcon, GearIcon } from './icons';
 import { isOnline } from './lib/network';
+import { extra } from './lib/supabase';
+import { useBack } from './lib/use-back';
 import { useLatestLoad } from './lib/use-latest-load';
 import { NewPlan } from './new-plan';
-import { LoadNotice, LoadingScreen, Screen, Sheet, useToast } from './screen';
+import { listCheckCounts } from './plan/check-counts';
+import { habitDaysOf, startWordOf, wishOf } from './plan/days';
+import { useBoardFormat, withDefaultView } from './plan-formats';
+import { PlanTab, findArea } from './plan/plan-tab';
+import { ShapeSheet } from './plan/shapes';
 import {
-  AppButton,
-  Brand,
-  IconButton,
-  Late,
-  Lead,
-  Message,
-  ProgressBar,
-  Row,
-  SectionTitle,
-  Skeleton,
-  T,
-  layout,
-} from './ui';
-
-function PickRow({
-  pick,
-  onToggle,
-  onOpen,
-}: {
-  pick: HomePick;
-  onToggle(done: boolean): void;
-  onOpen(): void;
-}) {
-  const meta = pickMeta(pick);
-  return (
-    <View style={styles.pick}>
-      <CheckButton title={pick.title} done={pick.done} inset={spacing.lg} onToggle={onToggle} />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={
-          meta ? `${COPY.row.open(pick.title)}, ${meta.text}` : COPY.row.open(pick.title)
-        }
-        onPress={onOpen}
-        style={({ pressed }) => [styles.pickMain, pressed ? { opacity: 0.6 } : null]}
-      >
-        <T tone={pick.done ? 'muted' : 'text'}>{pick.title}</T>
-        {meta ? (
-          <T size="caption" tone={meta.urgent ? 'danger' : 'muted'}>
-            {meta.text}
-          </T>
-        ) : null}
-      </Pressable>
-    </View>
-  );
-}
-
-/** Every board, the archived ones last, and the way to a new plan. */
-function BoardSwitcher({
-  open,
-  boards,
-  currentId,
-  currentPct,
-  onChoose,
-  onArchived,
-  onNew,
-  onClose,
-}: {
-  open: boolean;
-  boards: readonly BoardSummary[];
-  currentId: string | null;
-  currentPct: number;
-  onChoose(boardId: string): void;
-  onArchived(boardId: string): void;
-  onNew(): void;
-  onClose(): void;
-}) {
-  const c = useColors();
-  const active = boards.filter((item) => !item.board.is_archived);
-  const archived = boards.filter((item) => item.board.is_archived);
-  const years = new Set(boards.map((item) => item.board.year)).size > 1;
-  const row = (item: BoardSummary, onPress: () => void) => {
-    const { board, achievement_pct } = item;
-    const current = board.id === currentId;
-    const pct = `${current ? currentPct : achievement_pct}%`;
-    const detail = years ? `${board.year}년 · ${pct}` : pct;
-    return (
-      <Row
-        key={board.id}
-        minHeight={72}
-        label={`${board.title}, ${detail}${current ? ', 지금 보는 보드' : ''}`}
-        onPress={onPress}
-      >
-        <View style={layout.grow}>
-          <T>{board.title}</T>
-          <T size="caption" tone="muted">
-            {detail}
-          </T>
-        </View>
-        {current ? <CheckIcon color={c.accent} /> : null}
-      </Row>
-    );
-  };
-  return (
-    <Sheet open={open} onClose={onClose} title={COPY.home.boards}>
-      {active.map((item) => row(item, () => onChoose(item.board.id)))}
-      <Row label={COPY.home.newPlan} onPress={onNew}>
-        <PlusIcon />
-        <T style={layout.grow}>{COPY.home.newPlan}</T>
-      </Row>
-      {archived.length > 0 ? (
-        <View style={{ marginTop: spacing.md }}>
-          <SectionTitle>{COPY.home.archived}</SectionTitle>
-          {archived.map((item) => row(item, () => onArchived(item.board.id)))}
-        </View>
-      ) : null}
-    </Sheet>
-  );
-}
+  AreaContent,
+  ItemSheet,
+  WishSheet,
+  announce,
+  type PlanSheet,
+  type Save,
+} from './plan/sheets';
+import { TodayTab } from './plan/today-tab';
+import { useAlarm } from './plan/use-alarm';
+import { LoadNotice, LoadingScreen, OverlayHost, useToast } from './screen';
+import {
+  BottomTabs,
+  IconButton as StartIconButton,
+  MainButton,
+  Screen,
+  Sheet as StartSheet,
+  Text,
+  TitleRow,
+  type StartTab,
+} from './start';
+import { Brand, IconButton, Late, Skeleton, T } from './ui';
 
 interface Loaded {
   /** The board the address asked for when this was read. */
   wanted: string | null;
   boards: BoardSummary[];
-  /** Null when there is no board to show: the home is then the new-plan input. */
-  home: OpenedHome | null;
-  today: string;
+  /** The plans that are on today, each with its own list. */
+  today: OpenedHome[];
+  /** The plan of the second tab. Null when there is none: then the new-plan input. */
+  plan: OpenedHome | null;
+  deviceDay: string;
 }
 
-/** S-01: what to do today on one board, and the way to the whole plan. */
+/** Ticking says it by itself on Today; these messages would only cover the tabs. */
+const TICK_MESSAGES: readonly string[] = [
+  COPY.toast.completed,
+  COPY.toast.habitDone,
+  COPY.toast.uncompleted,
+  COPY.toast.habitUndone,
+];
+
+/** A plan made here is on until its last day; of the older ones the one worked on last. */
+const isOn = ({ board }: BoardSummary, today: string) =>
+  board.period_start != null && (board.period_end == null || board.period_end >= today);
+
+/** The two tabs: what to do today, and the whole plan. */
 export function Home() {
-  const c = useColors();
   const apis = usePlanApis();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const wanted = useLocalSearchParams<{ board?: string }>().board || null;
-  const { toast, show, visible: toastVisible } = useToast();
+  const { toast, show } = useToast();
   const [read, setRead] = useState<Loaded | null>(null);
   const [failure, setFailure] = useState<{ wanted: string | null } | null>(null);
+  const [tab, setTab] = useState<StartTab>('today');
   const [switcher, setSwitcher] = useState(false);
-  const [goalId, setGoalId] = useState<string | null>(null);
+  const [menu, setMenu] = useState(false);
+  const [shapes, setShapes] = useState(false);
+  /** The sheets of the new look, the one in front last. They belong to one plan. */
+  const [sheets, setSheets] = useState<{ boardId: string; open: PlanSheet[] } | null>(null);
+  /** The sheet with everything else about one goal. */
+  const [target, setTarget] = useState<{ boardId: string; sheet: SheetTarget } | null>(null);
+  const [counts, setCounts] = useState<{
+    boardId: string;
+    values: ReadonlyMap<string, number>;
+  } | null>(null);
+  const start = useMemo(() => (apis ? createStartApi(apis.client) : null), [apis]);
 
   const readHome = useCallback(async (): Promise<Loaded> => {
     if (!apis) throw new Error('not configured');
@@ -164,9 +113,25 @@ export function Home() {
       // Only decides which board opens first; not worth failing the home for.
       wanted ? null : apis.today.lastWorkedOnBoard().catch(() => null),
     ]);
-    const chosen = chooseHomeBoard(boards, wanted, last);
-    const home = chosen ? await apis.today.openHome(chosen.board.id, clock, HOME_PICK_LIMIT) : null;
-    return { wanted, boards, home, today: clock.today };
+    const main = chooseHomeBoard(boards, wanted, last)?.board.id ?? null;
+    const active = boards.filter(({ board }) => !board.is_archived);
+    const on = active.filter((item) => isOn(item, clock.today)).map(({ board }) => board.id);
+    const before = active.filter(({ board }) => board.period_start == null);
+    const old = chooseHomeBoard(before, wanted, last)?.board.id;
+    const today = on.length > 0 ? [...on, ...(old ? [old] : [])] : main ? [main] : [];
+    const homes = await Promise.all(
+      [...new Set([...today, ...(main ? [main] : [])])].map((id) =>
+        apis.today.openHome(id, clock, HOME_PICK_LIMIT),
+      ),
+    );
+    const byId = (id: string | null) => homes.find((home) => home?.detail.board.id === id) ?? null;
+    return {
+      wanted,
+      boards,
+      today: today.flatMap((id) => byId(id) ?? []),
+      plan: byId(main),
+      deviceDay: clock.today,
+    };
   }, [apis, wanted]);
   const load = useLatestLoad(apis ? readHome : null, {
     loaded(value) {
@@ -179,54 +144,120 @@ export function Home() {
   // The board before stays until the chosen one is here, but not in its place.
   const loaded = failed && read?.wanted !== wanted ? null : read;
 
-  const { toggle, pending, shown } = useCompletion(apis?.today ?? null, load, show, loaded?.today);
-  const home = loaded?.home ?? null;
-  const today = loaded?.today ?? '';
-  const habitDays = useMemo<ReadonlyMap<string, HabitDay>>(
-    () =>
-      home
-        ? summarizeHabits(home.week.rules, home.week.checks, home.detail.board, today)
-        : new Map(),
-    [home, today],
+  const onToday = tab === 'today';
+  const tell = useCallback<SavesPage['show']>(
+    (message, action) => {
+      if (!onToday || !TICK_MESSAGES.includes(message)) show(message, action);
+    },
+    [onToday, show],
   );
+  const { toggle, pending, shown } = useCompletion(apis?.today ?? null, load, tell);
 
-  if (!apis) return <LoadingScreen />;
+  /** With the changes that are still being saved. */
+  const { today, plan } = useMemo(() => {
+    const now = (home: OpenedHome): OpenedHome => ({
+      ...home,
+      detail: {
+        ...home.detail,
+        goals: home.detail.goals.map((goal) => withShown(goal, shown.get(goal.id))),
+      },
+      model: {
+        ...home.model,
+        picks: home.model.picks.map((pick) => ({
+          ...pick,
+          done: pending.get(pick.goal_id) ?? pick.done,
+          progress_pct: shownProgress(pick.progress_pct, shown.get(pick.goal_id)),
+        })),
+      },
+    });
+    return { today: (loaded?.today ?? []).map(now), plan: loaded?.plan ? now(loaded.plan) : null };
+  }, [loaded, pending, shown]);
+  const deviceDay = loaded?.deviceDay ?? '';
+  const words = today.map((home) => startWordOf(home.model, deviceDay));
+  const newest = words.every((word) => word !== null) ? (today[0] ?? null) : null;
+  const alarm = useAlarm(newest, words[0] ?? null, show);
 
-  const gear = (
-    <IconButton label={COPY.common.settings} end onPress={() => router.push('/settings')}>
-      <GearIcon />
-    </IconButton>
+  const planId = plan?.detail.board.id ?? null;
+  const readPlan = loaded?.plan ?? null;
+  const client = apis?.client;
+  useEffect(() => {
+    if (onToday || !readPlan || !client) return;
+    let current = true;
+    const boardId = readPlan.detail.board.id;
+    // Without the numbers the rows only lack "12일".
+    listCheckCounts(client, boardId).then(
+      (values) => current && setCounts({ boardId, values }),
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, [onToday, readPlan, client]);
+
+  const { format, choose } = useBoardFormat(
+    readPlan?.detail ?? null,
+    apis?.formats ?? null,
+    (id, view) => {
+      setRead((current) =>
+        current?.plan?.detail.board.id === id
+          ? {
+              ...current,
+              plan: {
+                ...current.plan,
+                detail: {
+                  ...current.plan.detail,
+                  views: withDefaultView(current.plan.detail.views, view),
+                },
+              },
+            }
+          : current,
+      );
+      // A read that began before the save still has the old shape: replace it.
+      void load();
+    },
+    show,
   );
+  useBack(!onToday && !!plan, () => setTab('today'));
 
+  if (!apis || !start) return <LoadingScreen />;
+
+  const settings = () => router.push('/settings');
   if (!loaded) {
-    return failed ? (
+    return (
       <Screen
-        nav={
-          <>
-            <Brand />
-            {gear}
-          </>
+        buttons={
+          failed ? (
+            <MainButton onPress={() => void load()}>{START_COPY.common.retry}</MainButton>
+          ) : undefined
         }
-        footer={<AppButton label={COPY.common.retry} onPress={() => void load()} />}
       >
-        <Message title={COPY.common.loadFailed} help={COPY.common.loadFailedHelp} />
-      </Screen>
-    ) : (
-      <Screen nav={<View />}>
-        <Late style={{ flexGrow: 1 }}>
-          <View style={{ paddingTop: spacing.lg, paddingBottom: spacing.md }}>
-            <Skeleton width={240} height={32} />
-          </View>
-          {[200, 168, 216].map((width) => (
-            <View key={width} style={[layout.row, { minHeight: 72 }]}>
-              <Skeleton width={24} height={24} round={12} />
-              <Skeleton width={width} height={24} />
+        {failed ? (
+          <>
+            <TitleRow
+              action={
+                <StartIconButton
+                  icon="settings"
+                  name={START_COPY.plan.settings}
+                  onPress={settings}
+                />
+              }
+            >
+              {START_COPY.common.loadFailed}
+            </TitleRow>
+            <Text tone="muted">{COPY.common.loadFailedHelp}</Text>
+          </>
+        ) : (
+          <Late>
+            <View style={{ paddingTop: spacing.sm, paddingBottom: 48 }}>
+              <Skeleton width={200} height={32} />
             </View>
-          ))}
-          <View style={layout.bottom}>
-            <Skeleton height={96} round={24} />
-          </View>
-        </Late>
+            <View style={{ gap: spacing.sm }}>
+              {[0, 1, 2].map((line) => (
+                <Skeleton key={line} height={112} round={radius.md} />
+              ))}
+            </View>
+          </Late>
+        )}
       </Screen>
     );
   }
@@ -236,22 +267,25 @@ export function Home() {
     setSwitcher(false);
     action();
   };
+  const newPlan = () => router.push(extra.startFlow ? '/start' : '/new');
   const switcherSheet = (
     <BoardSwitcher
       open={switcher}
       boards={loaded.boards}
-      currentId={home?.detail.board.id ?? null}
-      currentPct={home?.model.progress_pct ?? 0}
+      currentId={planId}
+      currentPct={plan?.model.progress_pct ?? 0}
       onChoose={(id) =>
         go(() => (isOnline() ? router.setParams({ board: id }) : show(COPY.common.offline)))
       }
       onArchived={(id) => go(() => router.push(`/b/${id}`))}
-      onNew={() => go(() => router.push('/new'))}
+      onNew={() => go(newPlan)}
       onClose={() => setSwitcher(false)}
     />
   );
 
-  if (!home) {
+  // Without a plan the first flow is the home.
+  if (!plan && extra.startFlow) return <Redirect href="/start" />;
+  if (!plan) {
     return (
       <NewPlan
         apis={apis}
@@ -264,111 +298,228 @@ export function Home() {
             ) : (
               <Brand />
             )}
-            {gear}
+            <IconButton label={COPY.common.settings} end onPress={settings}>
+              <GearIcon />
+            </IconButton>
           </>
         }
         sheet={switcherSheet}
         onCreated={(boardId, drafted) => {
           router.setParams({ board: boardId });
-          if (!drafted) router.push(`/b/${boardId}`);
+          setTab(drafted ? 'today' : 'plan');
         }}
       />
     );
   }
 
-  const { model, detail, week } = home;
-  const picks = model.picks.map((pick) => ({
-    ...pick,
-    done: pending.get(pick.goal_id) ?? pick.done,
-    progress_pct: shownProgress(pick.progress_pct, shown.get(pick.goal_id)),
-  }));
-  const headline = homeHeadline({ ...model, picks });
-  // The last row stays while its undo is on offer; then the message takes over.
-  const listed = headline.kind === 'list' || (picks.length > 0 && toastVisible);
-  const openBoard = () => router.push(`/b/${model.board.id}`);
+  const homeOf = (boardId: string | undefined) =>
+    [plan, ...today].find((home) => home.detail.board.id === boardId) ?? null;
+  /** A plan from before keeps the sheet it had; one made here has the new ones. */
+  const isOld = ({ model, detail }: OpenedHome) => !model.chosen && !detail.board.period_start;
+
+  function push(home: OpenedHome, sheet: PlanSheet) {
+    const boardId = home.detail.board.id;
+    setSheets((now) => ({
+      boardId,
+      open: [...(now?.boardId === boardId ? now.open : []), sheet],
+    }));
+  }
+  const pop = () =>
+    setSheets((now) =>
+      now && now.open.length > 1 ? { ...now, open: now.open.slice(0, -1) } : null,
+    );
+  function openGoal(home: OpenedHome, sheet: SheetTarget) {
+    setTarget({ boardId: home.detail.board.id, sheet });
+  }
+  function openItem(home: OpenedHome, goalId: string) {
+    if (isOld(home)) openGoal(home, { kind: 'goal', goalId });
+    else push(home, { kind: 'item', goalId });
+  }
+
+  const save: Save = async (goalId, run) => {
+    const result = await goalSaves.add(goalId, run);
+    if (result.kind === 'saved') await result.reloaded;
+    if (result.kind === 'failed') {
+      const { code, message } = toAppError(result.error);
+      return code === 'unknown' || code === 'offline' ? COPY.toast.saveFailed : message;
+    }
+    return null;
+  };
+
+  // Behind the old sheet the new one waits: a window would lie over it.
+  const sheetHome = target ? null : homeOf(sheets?.boardId);
+  // What was removed meanwhile has no sheet any more.
+  const there = (id: string) => sheetHome?.detail.goals.some((goal) => goal.id === id);
+  const sheet =
+    sheets?.open
+      .filter((one) =>
+        one.kind === 'wish' ? sheetHome : there(one.kind === 'new' ? one.areaId : one.goalId),
+      )
+      .at(-1) ?? null;
+  const area =
+    sheetHome && sheet?.kind === 'area' ? findArea(sheetHome.detail, sheet.goalId) : null;
+  const newIn =
+    sheetHome && sheet?.kind === 'new' ? findArea(sheetHome.detail, sheet.areaId) : null;
+  const item =
+    sheetHome && sheet?.kind === 'item'
+      ? (sheetHome.detail.goals.find((goal) => goal.id === sheet.goalId) ?? null)
+      : null;
+  const itemSheet =
+    sheetHome && (item || newIn) ? (
+      <ItemSheet
+        key={item?.id ?? 'new'}
+        goal={item}
+        area={newIn}
+        home={sheetHome}
+        detail={sheetHome.detail}
+        before={startWordOf(sheetHome.model, deviceDay)}
+        apis={apis}
+        start={start}
+        save={save}
+        onMore={(goalId) => openGoal(sheetHome, { kind: 'goal', goalId, start: 'more' })}
+        onClose={pop}
+      />
+    ) : null;
+  const hasCell = (home: OpenedHome, goalId: string) =>
+    home.detail.cells.some((cell) => cell.goal_node_id === goalId);
+  const areaAdd = area?.add;
+
+  const targetHome = homeOf(target?.boardId);
+  const tabs = <BottomTabs active={tab} onSelect={setTab} />;
+  const notice = <LoadNotice failed={failed} onRetry={load} />;
 
   return (
-    <Screen
-      nav={
-        <>
-          <BoardButton
-            label={COPY.home.switchBoard(model.board.title)}
-            onPress={() => setSwitcher(true)}
-          >
-            {model.board.title}
-          </BoardButton>
-          {gear}
-        </>
-      }
-      footer={
-        <>
-          {headline.kind === 'empty' ? (
-            <AppButton label={COPY.home.writeGoals} onPress={openBoard} />
-          ) : (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={COPY.home.openBoard(model.progress_pct)}
-              onPress={openBoard}
-              style={({ pressed }) => [
-                styles.door,
-                { backgroundColor: c.surface },
-                pressed ? { opacity: 0.6 } : null,
-              ]}
-            >
-              <View style={[layout.row, { gap: spacing.sm }]}>
-                <T>{COPY.home.overall}</T>
-                <T tone="accent" medium style={layout.grow}>
-                  {model.progress_pct}%
-                </T>
-                <RightIcon color={c.textMuted} />
-              </View>
-              <ProgressBar value={model.progress_pct} label={COPY.home.overall} />
-            </Pressable>
-          )}
-          {headline.kind === 'complete' && !listed ? (
-            <AppButton label={COPY.home.newPlan} onPress={() => router.push('/new')} />
-          ) : null}
-        </>
-      }
+    <OverlayHost
+      footerHeight={64 + Math.max(20, insets.bottom)}
       overlay={
         <>
-          <GoalSheet
-            target={goalId ? { kind: 'goal', goalId } : null}
-            detail={detail}
-            week={week}
-            habitDays={habitDays}
-            apis={apis}
-            say={show}
-            onSaved={load}
-            onToggle={toggle}
-            onClose={() => setGoalId(null)}
-          />
+          {targetHome ? (
+            <GoalSheet
+              target={target?.sheet ?? null}
+              detail={targetHome.detail}
+              week={targetHome.week}
+              habitDays={habitDaysOf(
+                targetHome.detail.board,
+                targetHome.week,
+                targetHome.model.day,
+              )}
+              apis={apis}
+              say={show}
+              onSaved={load}
+              onToggle={(goal, done) =>
+                toggle(goal, done, {
+                  day: targetHome.model.day,
+                  board: targetHome.detail.board,
+                })
+              }
+              onClose={() => setTarget(null)}
+            />
+          ) : null}
           {switcherSheet}
+          {menu ? (
+            <BoardMenu
+              board={plan.detail.board}
+              api={apis.boards}
+              onClose={() => setMenu(false)}
+              onChanged={(message) => {
+                setMenu(false);
+                show(message);
+                void load();
+              }}
+              onDeleted={() => {
+                setMenu(false);
+                router.setParams({ board: undefined });
+                void load();
+              }}
+              onDuplicated={(id) => {
+                setMenu(false);
+                router.setParams({ board: id });
+              }}
+            />
+          ) : null}
           {toast}
         </>
       }
     >
-      <LoadNotice failed={failed} onRetry={load} />
-      {listed ? (
-        <>
-          <Lead title={headline.title} />
-          <View style={{ marginHorizontal: -spacing.lg }}>
-            {picks.map((pick) => (
-              <PickRow
-                key={pick.goal_id}
-                pick={pick}
-                onToggle={(done) => toggle(pick, done)}
-                onOpen={() => setGoalId(pick.goal_id)}
-              />
-            ))}
-          </View>
-        </>
+      {onToday ? (
+        <TodayTab
+          plans={today}
+          words={words}
+          alarm={alarm}
+          notice={notice}
+          tabs={tabs}
+          onToggle={(home, pick) => {
+            toggle(pick, !pick.done, { day: home.model.day, board: home.detail.board });
+            if (pick.done) announce(START_COPY.today.saidUndone(pick.title));
+          }}
+          onOpen={(home, pick) => openItem(home, pick.goal_id)}
+          onWrite={() => setTab('plan')}
+          onNew={newPlan}
+          onSettings={settings}
+        />
       ) : (
-        <Message title={headline.title} help={headline.help}>
-          <Mascot />
-        </Message>
+        <PlanTab
+          home={plan}
+          detail={plan.detail}
+          shape={format}
+          counts={counts?.boardId === planId ? counts.values : null}
+          before={startWordOf(plan.model, deviceDay)}
+          notice={notice}
+          boards={loaded.boards.length}
+          tabs={tabs}
+          onWish={() => {
+            const core = plan.detail.goals.find((goal) => goal.level === 'core');
+            if (isOld(plan) && core) openGoal(plan, { kind: 'goal', goalId: core.id });
+            else push(plan, { kind: 'wish' });
+          }}
+          onShape={() => setShapes(true)}
+          onArea={(goalId) => push(plan, { kind: 'area', goalId })}
+          onAdd={(place) => openGoal(plan, place)}
+          onBoards={() => setSwitcher(true)}
+          onNew={newPlan}
+          onMenu={() => setMenu(true)}
+          onSettings={settings}
+        />
       )}
-    </Screen>
+      <ShapeSheet open={shapes} shape={format} onChoose={choose} onClose={() => setShapes(false)} />
+      {area && sheetHome ? (
+        <StartSheet open title={area.goal.title} onClose={pop}>
+          <AreaContent
+            area={area}
+            home={sheetHome}
+            onItem={(goalId) => openItem(sheetHome, goalId)}
+            onAdd={
+              areaAdd
+                ? () =>
+                    isOld(sheetHome)
+                      ? openGoal(sheetHome, areaAdd)
+                      : push(sheetHome, { kind: 'new', areaId: area.goal.id })
+                : undefined
+            }
+            onMenu={
+              hasCell(sheetHome, area.goal.id)
+                ? () => openGoal(sheetHome, { kind: 'goal', goalId: area.goal.id, start: 'more' })
+                : undefined
+            }
+          />
+        </StartSheet>
+      ) : null}
+      {itemSheet}
+      {sheet?.kind === 'wish' && sheetHome ? (
+        <WishSheet
+          wish={wishOf(sheetHome)}
+          onClose={pop}
+          onSave={async (title) => {
+            const core = sheetHome.detail.goals.find((goal) => goal.level === 'core');
+            const cell = sheetHome.detail.cells.find((one) => one.goal_node_id === core?.id);
+            if (!core || !cell) return COPY.toast.saveFailed;
+            return save(core.id, () =>
+              apis.boards.saveGoal(sheetHome.detail.board.id, cell.id, { title }),
+            );
+          }}
+        />
+      ) : null}
+    </OverlayHost>
   );
 }
 
@@ -399,14 +550,6 @@ function BoardButton({
 }
 
 const styles = StyleSheet.create({
-  pick: { flexDirection: 'row', minHeight: 72 },
-  pickMain: {
-    flex: 1,
-    minWidth: 0,
-    justifyContent: 'center',
-    paddingVertical: spacing.sm,
-    paddingRight: spacing.lg,
-  },
   boardButton: {
     flexShrink: 1,
     flexDirection: 'row',
@@ -414,5 +557,4 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     minHeight: 48,
   },
-  door: { gap: spacing.md, padding: spacing.lg, borderRadius: 24 },
 });

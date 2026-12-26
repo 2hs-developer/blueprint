@@ -60,6 +60,55 @@ function useScreen(): ScreenState {
   return value;
 }
 
+function useScreenState(footerHeight: number): ScreenState {
+  const [sheets, setSheets] = useState(0);
+  const covered = sheets > 0;
+  const cover = useCallback(() => {
+    setSheets((count) => count + 1);
+    return () => setSheets((count) => count - 1);
+  }, []);
+  return useMemo(() => ({ covered, cover, footerHeight }), [covered, cover, footerHeight]);
+}
+
+/**
+ * Lets the sheets and the toast of this file lie over a screen made of the
+ * parts in `src/start`. `footerHeight`: what ends that screen, its tabs.
+ */
+export function OverlayHost({
+  footerHeight,
+  overlay,
+  children,
+}: {
+  footerHeight: number;
+  overlay: ReactNode;
+  children: ReactNode;
+}) {
+  const state = useScreenState(footerHeight);
+  return (
+    <ScreenContext value={state}>
+      <View style={styles.flex}>
+        <View
+          style={styles.flex}
+          accessibilityElementsHidden={state.covered}
+          importantForAccessibility={state.covered ? 'no-hide-descendants' : 'auto'}
+          aria-hidden={state.covered}
+        >
+          {children}
+        </View>
+        <KeyboardAvoidingView
+          behavior="padding"
+          pointerEvents="box-none"
+          style={StyleSheet.absoluteFill}
+        >
+          <View pointerEvents="box-none" style={styles.flex}>
+            {overlay}
+          </View>
+        </KeyboardAvoidingView>
+      </View>
+    </ScreenContext>
+  );
+}
+
 const useBottomSpace = () => Math.max(spacing.xxl, useSafeAreaInsets().bottom);
 
 /**
@@ -93,16 +142,9 @@ export function Screen({
   const insets = useSafeAreaInsets();
   const bottomSpace = useBottomSpace();
   const navigation = useNavigation();
-  const [sheets, setSheets] = useState(0);
   const [measured, setMeasured] = useState(0);
-  const covered = sheets > 0;
-  const footerHeight = footer ? measured : 0;
-
-  const cover = useCallback(() => {
-    setSheets((count) => count + 1);
-    return () => setSheets((count) => count - 1);
-  }, []);
-  const state = useMemo(() => ({ covered, cover, footerHeight }), [covered, cover, footerHeight]);
+  const state = useScreenState(footer ? measured : 0);
+  const { covered } = state;
 
   const canSwipe = swipeBack && !covered;
   useEffect(() => {

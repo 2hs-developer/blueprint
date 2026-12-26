@@ -8,7 +8,6 @@ import {
   TITLE_LIMITS,
   WEEKDAYS,
   countDescendants,
-  deviceClock,
   formatDay,
   formatMoment,
   goalHistory,
@@ -21,6 +20,7 @@ import {
   type GoalHistoryEntry,
 } from '@blueprint/client';
 import type { CellFields, GoalPeriod, ProgressLog } from '@blueprint/shared-types';
+import { repeatFrom } from './plan/days';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useColors } from './account';
@@ -281,7 +281,7 @@ export function RepeatView({ context, onDone }: ViewProps) {
     if (!result.ok) return setError(result.error);
     if (!result.rule && !rule) return onDone();
     // The day of the tap: the sheet may have been open since yesterday.
-    const { today } = deviceClock();
+    const today = repeatFrom(context.detail.board);
     void save(() =>
       result.rule
         ? apis.habits.setRepeat(goal.id, result.rule, today)

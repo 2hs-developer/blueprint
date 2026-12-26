@@ -17,11 +17,11 @@ import {
   type Consents,
   type SignupStep,
 } from '@blueprint/client';
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View, type TextInputProps } from 'react-native';
 import { useAccount } from '../src/account';
-import { webLink } from '../src/lib/supabase';
+import { extra, webLink } from '../src/lib/supabase';
 import { LoadingScreen, OfflineBanner, QuietNav, Screen, SetupNeeded } from '../src/screen';
 import {
   AppButton,
@@ -79,6 +79,14 @@ const RESEND_SECONDS = 60;
 
 /** S-07S: email -> name -> password -> terms, opened one by one on one screen. */
 export default function SignupScreen() {
+  return extra.startFlow ? (
+    <Redirect href={{ pathname: '/start', params: { step: 'mailJoin' } }} />
+  ) : (
+    <OldSignup />
+  );
+}
+
+function OldSignup() {
   const { api, status } = useAccount();
   const router = useRouter();
   const [flow, setFlow] = useState(() => startFlow(SIGNUP_STEPS));

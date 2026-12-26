@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { useAccount } from '../src/account';
+import { extra } from '../src/lib/supabase';
 import { GuestTour } from '../src/guest';
 import { Home } from '../src/home';
 import { LoadingScreen, Screen, SetupNeeded } from '../src/screen';
@@ -13,11 +14,15 @@ export default function RootScreen() {
   const needsOnboarding =
     account.status === 'signed_in' && account.profileLoaded && !account.profile?.onboarded_at;
 
+  const toStart = !!extra.startFlow && (account.status === 'guest' || needsOnboarding);
+
   useEffect(() => {
-    if (needsOnboarding) router.replace('/onboarding/profile');
-  }, [needsOnboarding, router]);
+    if (toStart) router.replace('/start');
+    else if (needsOnboarding) router.replace('/onboarding/profile');
+  }, [toStart, needsOnboarding, router]);
 
   if (account.status === 'unconfigured') return <SetupNeeded />;
+  if (toStart) return <LoadingScreen />;
   if (account.status === 'guest') return <GuestTour />;
   if (account.status === 'loading' || needsOnboarding) return <LoadingScreen />;
   if (!account.profileLoaded && !account.profileError) return <LoadingScreen />;

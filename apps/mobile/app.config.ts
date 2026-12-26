@@ -19,5 +19,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? process.env.SUPABASE_ANON_KEY ?? '',
     agentServerUrl: process.env.AGENT_SERVER_URL ?? '',
     webUrl: process.env.WEB_URL ?? '',
+    // The first flow (docs/design/flows/1-start-build.md). Off until it is opened.
+    startFlow: process.env.EXPO_PUBLIC_START_FLOW === 'on',
   },
 });

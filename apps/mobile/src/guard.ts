@@ -1,6 +1,7 @@
 import { useIsFocused, usePathname, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { useAccount } from './account';
+import { extra } from './lib/supabase';
 
 export { safeNextPath } from './next-path';
 
@@ -33,7 +34,7 @@ export function useRequireUser(options: { allowWithoutProfile?: boolean } = {}):
         });
       }
     } else if (needsOnboarding) {
-      router.replace('/onboarding/profile');
+      router.replace(extra.startFlow ? '/start' : '/onboarding/profile');
     }
   }, [
     focused,

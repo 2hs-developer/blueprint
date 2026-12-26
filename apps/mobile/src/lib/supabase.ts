@@ -8,6 +8,8 @@ interface Extra {
   supabaseAnonKey?: string;
   agentServerUrl?: string;
   webUrl?: string;
+  /** The new way to make a plan; decided when the app is built. */
+  startFlow?: boolean;
 }
 
 export const extra: Extra = (Constants.expoConfig?.extra ?? {}) as Extra;

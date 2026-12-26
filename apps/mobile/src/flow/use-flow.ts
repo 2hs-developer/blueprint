@@ -1,0 +1,1009 @@
+import {
+  COPY,
+  createBoardsApi,
+  createStartApi,
+  laterLine,
+  newChangeId,
+  isValidEmail,
+  isValidPassword,
+  toAppError,
+  START_COPY,
+  type AppError,
+  type BoardSummary,
+  type HandDraft,
+} from '@blueprint/client';
+import {
+  checkPlanText,
+  linesOver,
+  readPlanLines,
+  splitPlanText,
+  startChoice,
+  startPlanInput,
+  type HandItem,
+} from '@blueprint/core';
+import {
+  PLAN_TEXT_MAX_LENGTH,
+  type PlanDraft,
+  type PlanFormat,
+  type PlanStart,
+} from '@blueprint/shared-types';
+import { useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
+import { useAccount } from '../account';
+import { isOnline, onOnlineChange } from '../lib/network';
+import { getSupabase, webLink } from '../lib/supabase';
+import { announce } from '../plan/sheets';
+import { forgetStart, readWay, saveWay, startDrafts, type StartWay } from './drafts';
+import {
+  draftBack,
+  draftFrom,
+  localClock,
+  periodOf,
+  planOfHand,
+  planOfRow,
+  samePicks,
+  withChips,
+  withHand,
+  type OpenPlan,
+} from './model';
+
+export type FlowScreen =
+  'write' | 'mailJoin' | 'mailLogin' | 'mail' | 'making' | 'three' | 'pick' | 'manual';
+
+/** What a person agrees to. packages/client should own it, next to LEGAL. */
+const TERMS_VERSION = '2026-12-26';
+
+const SLOW_MS = 12_000;
+const FAILED_MS = 30_000;
+const POLL_MS = 2_000;
+const FILL_MS = 90;
+const LEAVE_MS = 700;
+const MAIL_CHECK_MS = 20_000;
+const MAIL_CHECKS = 15;
+const RESEND_S = 60;
+const SAVE_MS = 600;
+
+export type MakingPhase = 'making' | 'slow' | 'failed' | 'limited' | 'offline';
+
+export interface Making {
+  phase: MakingPhase;
+  /** It did not work more than once: writing by hand comes first. */
+  twice: boolean;
+  /** The areas that are there already, once the answer is. */
+  areas: readonly { title: string; count: number }[];
+}
+
+export type WriteNote = 'empty' | 'tooShort' | 'tooLong' | 'offline' | 'planLimit' | null;
+
+const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+const { mailJoin: JOIN, mailLogin: LOGIN, mail: MAIL, three: THREE } = START_COPY;
+
+export interface FlowEntry {
+  /** The screen a link asked for, over the first one. */
+  first?: 'mailJoin' | 'mailLogin';
+  /** Where to go after signing in, when nothing is waiting here. */
+  next?: string;
+}
+
+/**
+ * The first flow from one line to a started plan. All of it is one screen of
+ * the router, so nothing typed is lost between its steps; `stack` is the way
+ * back. What was typed is also on the device (`startDrafts`), and a plan the AI
+ * made is on the server until it starts.
+ */
+export function useFlow({ first, next }: FlowEntry = {}) {
+  const account = useAccount();
+  const { status, user, profile, profileLoaded, setProfile, api: accountApi } = account;
+  const router = useRouter();
+  const client = getSupabase();
+  const start = useMemo(() => (client ? createStartApi(client) : null), [client]);
+  const boardsApi = useMemo(() => (client ? createBoardsApi(client, 'app') : null), [client]);
+  const member = status === 'signed_in';
+  const viewer = useMemo(() => (user ? { email: user.email } : null), [user]);
+
+  const [stack, setStack] = useState<readonly FlowScreen[]>(first ? ['write', first] : ['write']);
+  const screen = stack.at(-1) ?? 'write';
+  /** Whose things are shown: a member's are read first. */
+  const [readyFor, setReadyFor] = useState<string | null>(null);
+  const [boards, setBoards] = useState<readonly BoardSummary[]>([]);
+
+  // --- What was written ---------------------------------------------------------
+  const [line, setLineState] = useState('');
+  const [note, setNote] = useState<WriteNote>(null);
+  /** Under the question: the text waited since yesterday, or for tomorrow. */
+  const [kept, setKept] = useState<'limit' | 'nextDay' | null>(null);
+  /** Null: not asked. Else the chips that were chosen. */
+  const [asked, setAsked] = useState<readonly string[] | null>(null);
+  const askedOnce = useRef(false);
+  const [redo, setRedo] = useState<'hint' | 'same' | null>(null);
+  const [care, setCare] = useState(false);
+
+  const [hand, setHandState] = useState<Omit<HandDraft, 'change_id'>>({
+    text: '',
+    items: [],
+    picks: [],
+  });
+  const handId = useRef(newChangeId());
+  const [handMode, setHandMode] = useState<'add' | 'only'>('add');
+
+  // --- The plan -------------------------------------------------------------------
+  /** As it was last read: what a save must match. */
+  const rowNow = useRef<PlanStart | null>(null);
+  const setRow = (next: PlanStart | null) => {
+    rowNow.current = next;
+  };
+  const [aiPlan, setAiPlan] = useState<OpenPlan | null>(null);
+  const [handPlan, setHandPlan] = useState<OpenPlan | null>(null);
+  const plan = handPlan ?? aiPlan;
+  const [clock, setClock] = useState(localClock);
+  const [january, setJanuary] = useState(false);
+  const [shape, setShape] = useState<PlanFormat>('mandalart');
+  const [putBack, setPutBack] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
+
+  // --- Making -----------------------------------------------------------------------
+  const [making, setMaking] = useState<Making>({ phase: 'making', twice: false, areas: [] });
+  /** The newest attempt; an older one has nothing to say any more. */
+  const run = useRef(0);
+
+  // --- Signing in ---------------------------------------------------------------------
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [agreed, setAgreed] = useState({ terms: false, privacy: false });
+  const [errors, setErrors] = useState<{
+    email?: string;
+    password?: string;
+    agree?: string;
+    form?: string;
+  }>({});
+  const [forgot, setForgot] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [resends, setResends] = useState(0);
+  const [resendIn, setResendIn] = useState(0);
+  const [mailNote, setMailNote] = useState<string>(MAIL.notSeen);
+  /** The sheet that asks to agree, with what comes after it. */
+  const [agreeFor, setAgreeFor] = useState<StartWay | null>(null);
+  /** The button was pressed in this visit: go on by itself after signing in. */
+  const intent = useRef<StartWay | null>(null);
+  /** The same, for what the sign-up screens say is kept. */
+  const [way, setWay] = useState<StartWay | null>(null);
+  const press = (what: StartWay) => {
+    intent.current = what;
+    setWay(what);
+    void saveWay(what);
+  };
+  /** Written in this visit, not left here by someone else. */
+  const mine = useRef(false);
+  const owner = useRef<string | null>(null);
+
+  const active = boards.filter(({ board }) => !board.is_archived);
+  const hasPlan = active.length > 0;
+
+  const go = (next: FlowScreen) => setStack((now) => (now.at(-1) === next ? now : [...now, next]));
+  const reset = (...screens: FlowScreen[]) => setStack(screens);
+  const leave = useCallback(
+    (board?: string) => router.dismissTo({ pathname: '/', params: board ? { board } : {} }),
+    [router],
+  );
+
+  // --- Kept on the device while typing ------------------------------------------------
+  const typing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const unsaved = useRef<Parameters<typeof startDrafts.save>[0]>({});
+  const flush = useCallback(async () => {
+    clearTimeout(typing.current);
+    const edit = unsaved.current;
+    unsaved.current = {};
+    return Object.keys(edit).length === 0 || startDrafts.save(edit, viewer);
+  }, [viewer]);
+  const keep = useCallback(
+    (edit: Parameters<typeof startDrafts.save>[0]) => {
+      unsaved.current = { ...unsaved.current, ...edit };
+      clearTimeout(typing.current);
+      typing.current = setTimeout(() => void flush(), SAVE_MS);
+    },
+    [flush],
+  );
+  useEffect(() => {
+    const app = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setClock(localClock());
+      else void flush();
+    });
+    return () => {
+      app.remove();
+      void flush();
+    };
+  }, [flush]);
+
+  function setLine(next: string) {
+    setLineState(next);
+    setNote(null);
+    setKept(null);
+    if (redo === 'same') setRedo('hint');
+    mine.current = true;
+    keep({ line: next.slice(0, 5000), pressed: false });
+  }
+
+  function setHand(next: Omit<HandDraft, 'change_id'>) {
+    setHandState(next);
+    setStartError(null);
+    mine.current = true;
+    keep({ hand: next.text.trim() === '' ? null : next, pressed: false });
+  }
+  const setHandText = (text: string) => {
+    const items = readPlanLines(text, hand.items);
+    const ids = new Set(items.map((item) => item.id));
+    setHand({ text, items, picks: hand.picks.filter((id) => ids.has(id)) });
+  };
+
+  // --- Making the plan --------------------------------------------------------------------
+  const readRow = async () => {
+    const next = await start!.getPlanStart();
+    setRow(next);
+    return next;
+  };
+
+  async function reveal(mine: number, ready: PlanStart) {
+    const opened = planOfRow(ready);
+    if (!opened) return setMaking({ phase: 'failed', twice: ready.fails >= 2, areas: [] });
+    const areas = opened.draft.areas.map(({ title, items }) => ({ title, count: items.length }));
+    for (let shown = 1; shown <= areas.length; shown += 1) {
+      setMaking({ phase: 'making', twice: false, areas: areas.slice(0, shown) });
+      await wait(FILL_MS);
+      if (mine !== run.current) return;
+    }
+    await wait(LEAVE_MS);
+    if (mine !== run.current) return;
+    setAiPlan(opened);
+    setHandPlan(null);
+    setPutBack(false);
+    setStartError(null);
+    setClock(localClock());
+    setRedo(null);
+    reset('write', 'three');
+  }
+
+  /**
+   * `again`: only looks what became of it; the server may still be at work.
+   * `quiet`: tried again without a connection, which is said until it works.
+   */
+  async function make(text: string, again = false, quiet = false) {
+    if (!start) return;
+    run.current += 1;
+    const mine = run.current;
+    const current = () => mine === run.current;
+    const began = Date.now();
+    if (!quiet) setMaking({ phase: 'making', twice: false, areas: [] });
+    setStack((now) => [...now.filter((one) => one === 'write' || one === 'three'), 'making']);
+    const timers = [
+      setTimeout(() => {
+        if (current())
+          setMaking((now) => (now.areas.length > 0 || quiet ? now : { ...now, phase: 'slow' }));
+      }, SLOW_MS),
+      setTimeout(() => {
+        if (!current()) return;
+        run.current += 1;
+        fail(rowNow.current?.fails ?? 0);
+      }, FAILED_MS),
+    ];
+    const over = () => timers.forEach(clearTimeout);
+    const fail = (fails: number) => {
+      over();
+      setMaking({ phase: 'failed', twice: fails >= 2, areas: [] });
+    };
+    try {
+      const now = localClock();
+      const choice = startChoice(now);
+      let result = again
+        ? ('making' as const)
+        : await start.makePlan({
+            line: text,
+            year: Number(choice.end_day.slice(0, 4)),
+            start_day: choice.start_day,
+          });
+      if (!current()) return over();
+      let state: PlanStart | null = null;
+      if (result === 'making') {
+        while (Date.now() - began < FAILED_MS) {
+          state = await readRow();
+          if (!current()) return over();
+          if (state?.making !== 'making') break;
+          await wait(POLL_MS);
+          if (!current()) return over();
+        }
+        if (!state) return fail(0);
+        result = state.making;
+      } else if (result === 'ready' || result === 'failed') state = await readRow();
+      if (!current()) return over();
+      // The server has it now: nothing goes on by itself any more.
+      void startDrafts.save({ pressed: false }, viewer);
+      over();
+      switch (result) {
+        case 'ready':
+          return state ? await reveal(mine, state) : fail(0);
+        case 'unclear':
+          askedOnce.current = true;
+          setAsked([]);
+          return reset('write');
+        case 'limited':
+          return setMaking({ phase: 'limited', twice: false, areas: [] });
+        case 'care':
+          setCare(true);
+          return reset('write');
+        case 'no_consent':
+          setAgreeFor('line');
+          return reset('write');
+        case 'too_many_boards':
+          setNote('planLimit');
+          return reset('write');
+        default:
+          return fail(state?.fails ?? 0);
+      }
+    } catch (cause) {
+      over();
+      if (!current()) return;
+      const { code } = toAppError(cause);
+      if (code === 'offline') setMaking({ phase: 'offline', twice: false, areas: [] });
+      else fail(rowNow.current?.fails ?? 0);
+    }
+  }
+  const makeNow = useRef(make);
+  useEffect(() => {
+    makeNow.current = make;
+  });
+
+  // Connected or opened again: the plan may be there by now.
+  const waiting = screen === 'making' && making.phase === 'offline';
+  useEffect(() => {
+    if (!waiting) return;
+    const look = () => isOnline() && void makeNow.current(line.trim(), false, true);
+    const stop = onOnlineChange(look);
+    // A request can fail while the phone says it is connected.
+    const timer = setInterval(look, 5_000);
+    return () => {
+      stop();
+      clearInterval(timer);
+    };
+  }, [waiting, line]);
+
+  const stopMaking = () => {
+    run.current += 1;
+  };
+
+  // --- Starting -----------------------------------------------------------------------------
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
+  /** Changes of the AI's plan go to the server, one after the other. */
+  function keepPlan(next: OpenPlan) {
+    if (next.source === 'hand') {
+      setHandPlan(next);
+      setHand({ ...hand, picks: [...next.picks] });
+      return;
+    }
+    setAiPlan(next);
+    saving.current = saving.current.then(async () => {
+      const read = rowNow.current;
+      if (!read || !start) return;
+      try {
+        const edit = { draft: next.draft, picks: [...next.picks] };
+        setRow(await start.savePlanStart(read, edit));
+      } catch (cause) {
+        // Another device changed it: what is on this screen is still what starts.
+        if (toAppError(cause).code === 'plan_changed') await readRow().catch(() => undefined);
+      }
+    });
+  }
+
+  const period = plan ? periodOf(plan, clock, january) : null;
+  const draft = plan && period ? draftFrom(plan, period.start_day) : null;
+
+  const setPicks = (picks: readonly string[]) => {
+    if (!plan) return;
+    setPutBack(false);
+    setStartError(null);
+    keepPlan({ ...plan, picks });
+  };
+  const setDraft = (next: PlanDraft, picks?: readonly string[]) => {
+    if (!plan || !period) return;
+    setStartError(null);
+    keepPlan({
+      ...plan,
+      draft: draftBack(plan, next, period.start_day),
+      picks: picks ?? plan.picks,
+    });
+  };
+  /** Nothing picked cannot start: the first ones come back, and it is said. */
+  const atLeastOne = () => {
+    if (!plan || plan.picks.length > 0) return;
+    keepPlan({ ...plan, picks: plan.starters });
+    setPutBack(plan.source === 'ai');
+    if (plan.source === 'ai') announce(THREE.putBack);
+  };
+
+  async function begin(what: OpenPlan | null = plan) {
+    if (!what || !start || starting) return;
+    const now = localClock();
+    setClock(now);
+    const span = periodOf(what, now, january);
+    setStarting(true);
+    setStartError(null);
+    try {
+      await saving.current;
+      const from = draftFrom(what, span.start_day);
+      const wish = from.wish.trim();
+      const { board_id } = await start.startPlan(
+        startPlanInput({
+          draft: from,
+          picks: what.picks,
+          title: wish === '' ? COPY.newPlan.core : wish,
+          line: what.line,
+          view_type: shape,
+          start_day: span.start_day,
+          end_day: span.end_day,
+        }),
+        what.change_id,
+      );
+      unsaved.current = {};
+      clearTimeout(typing.current);
+      await forgetStart();
+      // A plan of the AI that was not wanted would come back next time.
+      const left = rowNow.current;
+      if (what.source === 'hand' && left) await start.discardPlanStart(left).catch(() => undefined);
+      leave(board_id);
+    } catch (cause) {
+      const { code } = toAppError(cause);
+      setStartError(
+        code === 'too_many_boards' || code === 'limit_reached'
+          ? START_COPY.notPlaced.planLimit
+          : THREE.failed,
+      );
+      setStarting(false);
+    }
+  }
+
+  // --- The buttons of the first screen -----------------------------------------------------
+  /** Whether the AI may read it: said once, and the server asks as well. */
+  const consented = !!profile?.agreed_at;
+
+  function submitLine() {
+    const text = withChips(line, asked ?? []);
+    const found = checkPlanText(text);
+    if (found === 'care') return setCare(true);
+    if (found === 'empty') return setNote('empty');
+    if (found === 'too_long') return setNote('tooLong');
+    if (found === 'too_short') return setNote('tooShort');
+    if (found === 'unclear' && !askedOnce.current) {
+      askedOnce.current = true;
+      return setAsked([]);
+    }
+    if (redo && aiPlan && text === aiPlan.line) return setRedo('same');
+    if (!isOnline()) return setNote('offline');
+    setAsked(null);
+    setKept(null);
+    setLineState(text);
+    mine.current = true;
+    press('line');
+    unsaved.current = { line: text, pressed: true };
+    void flush();
+    if (!member) return go('mailJoin');
+    if (!consented) return setAgreeFor('line');
+    void make(text);
+  }
+
+  /** What was too long for the AI becomes a list. */
+  function moveAsIs() {
+    setHandText(splitPlanText(line).join('\n'));
+    setNote(null);
+    go('manual');
+  }
+
+  const added = aiPlan && hand.items.length > 0 ? withHand(aiPlan, hand.items) : null;
+  /** With an AI plan that still has room: the lines can go into it. */
+  const canAdd =
+    aiPlan !== null && (hand.items.length === 0 ? withHand(aiPlan, SAMPLE) : added) !== null;
+  const adds = canAdd && handMode === 'add';
+
+  function openHand(ids = hand.items) {
+    const choice = startChoice(localClock());
+    const text = line.trim();
+    return planOfHand(
+      { items: ids, picks: hand.picks, change_id: handId.current },
+      text.length <= PLAN_TEXT_MAX_LENGTH ? text : '',
+      choice.start_day,
+    );
+  }
+
+  function submitHand() {
+    if (linesOver(hand.items) > 0) return;
+    if (adds && aiPlan) {
+      const next = withHand(aiPlan, hand.items);
+      if (!next) return;
+      setHandPlan(null);
+      keepPlan(next);
+      return reset('write', 'three');
+    }
+    if (hand.items.length === 0) return;
+    mine.current = true;
+    press('hand');
+    unsaved.current = { ...unsaved.current, hand, pressed: true };
+    void flush();
+    if (!isOnline()) return setStartError(START_COPY.common.offline);
+    if (!member) return go('mailJoin');
+    if (!consented) return setAgreeFor('hand');
+    startHand();
+  }
+  function startHand(from: OpenPlan = openHand()) {
+    setHandPlan(from);
+    setClock(localClock());
+    setStartError(null);
+    if (from.draft.areas.flatMap((area) => area.items).length > 5) go('pick');
+    else void begin(from);
+  }
+
+  // --- After signing in ----------------------------------------------------------------------
+  /** Reads what there is for this person and goes on where they were. */
+  async function resume() {
+    if (!start || !boardsApi) return;
+    const who = userId ?? null;
+    await flush();
+    const [found, server, all, pressedFor] = await Promise.all([
+      startDrafts.read(viewer),
+      member ? start.getPlanStart().catch(() => null) : null,
+      member ? boardsApi.listBoards().catch(() => []) : [],
+      readWay(),
+    ]);
+    // Someone was quicker than the device.
+    if (!member && mine.current) return;
+    setBoards(all);
+    setRow(server);
+    const left = found.state === 'own' || found.state === 'unclaimed' ? found.draft : null;
+    const pressed = found.state === 'own' && !!found.draft.pressed;
+    if (left?.hand) {
+      handId.current = left.hand.change_id;
+      setHandState(left.hand);
+    }
+    if (!member && left?.email) {
+      owner.current = left.email;
+      setEmail((now) => now || left.email!);
+    }
+    const later = laterLine(left, server);
+    const text = later === 'server' ? (server?.line ?? '') : (left?.line ?? '');
+    setLineState(text);
+    const opened = server ? planOfRow(server) : null;
+    setAiPlan(opened);
+    if (!member) return;
+    const signedInHere = cameAsGuest.current;
+    cameAsGuest.current = false;
+    // Said on the sign-up screen: written down before anything is asked.
+    const agreed = await agreedAlready();
+    setReadyFor(who);
+
+    const wanted = intent.current ?? (pressed ? pressedFor : null);
+    intent.current = null;
+    if (wanted === 'hand' && left?.hand) {
+      if (!agreed) {
+        reset('write', 'manual');
+        return setAgreeFor('hand');
+      }
+      reset('write', 'manual');
+      return startHand(planOfHand(left.hand, left.line, startChoice(localClock()).start_day));
+    }
+    if (wanted === 'line' && checkPlanText(text) !== 'too_long' && text !== '') {
+      if (checkPlanText(text) === 'care') {
+        reset('write');
+        return setCare(true);
+      }
+      if (!agreed) {
+        reset('write');
+        return setAgreeFor('line');
+      }
+      return void make(text);
+    }
+    if (server?.making === 'making') return void make(server.line, true);
+    if (opened && later !== 'device') return reset('write', 'three');
+    // Someone who only came back sees what they left.
+    if (signedInHere && later !== 'device') {
+      if (next && next !== '/') return router.replace(next as '/');
+      if (all.some(({ board }) => !board.is_archived)) return leave();
+    }
+    if (server?.making === 'limited' && later === 'server') {
+      const day = localClock(new Date(server.making_since)).date;
+      setKept(day < localClock().date ? 'nextDay' : 'limit');
+    }
+    reset('write');
+  }
+
+  /**
+   * Agreed on this account. Who signed up by e-mail agreed on that screen; the
+   * login itself remembers it, and here it is written down.
+   */
+  async function agreedAlready(): Promise<boolean> {
+    if (!client || !start) return false;
+    const known = profile ?? (await accountApi?.getProfile().catch(() => null)) ?? null;
+    if (known?.agreed_at) return true;
+    const { data } = await client.auth.getSession();
+    // An older account agreed to older words: it is asked once more.
+    const when = String(data.session?.user.user_metadata?.terms_agreed_at ?? '');
+    if (when < TERMS_VERSION) return false;
+    try {
+      setProfile(await start.agreeToTerms(TERMS_VERSION));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  const resumeNow = useRef(resume);
+  useEffect(() => {
+    resumeNow.current = resume;
+  });
+  const userId = user?.id;
+  const settled = status === 'guest' || (member && (profileLoaded || !!account.profileError));
+  const cameAsGuest = useRef(false);
+  const resumedFor = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!settled) return;
+    const who = userId ?? null;
+    if (resumedFor.current === who) return;
+    resumedFor.current = who;
+    if (who === null) cameAsGuest.current = true;
+    void resumeNow.current();
+  }, [settled, userId]);
+
+  async function agree() {
+    if (!start || busy) return;
+    const next = agreeFor;
+    setBusy(true);
+    setErrors({});
+    try {
+      setProfile(await start.agreeToTerms(TERMS_VERSION));
+      setAgreeFor(null);
+      setBusy(false);
+      if (next === 'hand') startHand();
+      else if (next === 'line') void make(line.trim());
+    } catch {
+      setBusy(false);
+      setErrors({ form: START_COPY.common.offline });
+    }
+  }
+
+  // --- E-mail --------------------------------------------------------------------------------
+  const formError = ({ code, message }: AppError) =>
+    code === 'offline' ? START_COPY.common.offline : message;
+
+  function editEmail(value: string) {
+    setEmail(value);
+    setErrors({});
+    setForgot(false);
+  }
+  function editPassword(value: string) {
+    setPassword(value);
+    setErrors({});
+    setForgot(false);
+  }
+
+  /** Words go on by themselves only for the one who wrote them. */
+  async function beforeSignIn() {
+    await flush();
+    if (line.trim() === '' && hand.items.length === 0) return;
+    const address = email.trim();
+    const theirs = mine.current || owner.current?.toLowerCase() === address.toLowerCase();
+    if (!theirs) intent.current = null;
+    await startDrafts.save({ email: address, ...(theirs ? {} : { pressed: false }) }, null);
+  }
+
+  async function join() {
+    if (!accountApi || busy) return;
+    const wrong = {
+      ...(!isValidEmail(email) ? { email: JOIN.emailWrong } : {}),
+      ...(!isValidPassword(password) ? { password: JOIN.passwordShort } : {}),
+      ...(agreed.terms && agreed.privacy ? {} : { agree: JOIN.agreeMissing }),
+    };
+    setErrors(wrong);
+    if (Object.keys(wrong).length > 0) return;
+    if (!isOnline()) return setErrors({ form: START_COPY.common.offline });
+    setBusy(true);
+    await beforeSignIn();
+    const waitForMail = () => {
+      setMailNote(MAIL.notSeen);
+      setResends(0);
+      setResendIn(RESEND_S);
+      go('mail');
+    };
+    try {
+      const { status: result } = await accountApi.signUp({
+        email,
+        // Asked for nowhere (D-59).
+        name: '',
+        password,
+        consents: { ...agreed, marketing: false },
+        redirectTo: webLink('/auth/confirm'),
+      });
+      if (result === 'confirm_email') waitForMail();
+    } catch (cause) {
+      const error = toAppError(cause);
+      if (error.code === 'already_registered') {
+        // With the right password it is simply a login. Otherwise nobody is
+        // told that the address is known here.
+        await accountApi.signIn(email, password).catch(waitForMail);
+      } else if (error.code === 'weak_password') setErrors({ password: error.message });
+      else setErrors({ form: formError(error) });
+    }
+    setBusy(false);
+  }
+
+  async function login() {
+    if (!accountApi || busy) return;
+    if (!isValidEmail(email)) return setErrors({ email: LOGIN.emailWrong });
+    if (password === '') return setErrors({ password: LOGIN.noMatch });
+    if (!isOnline()) return setErrors({ form: START_COPY.common.offline });
+    setBusy(true);
+    setErrors({});
+    await beforeSignIn();
+    try {
+      await accountApi.signIn(email, password);
+    } catch (cause) {
+      const error = toAppError(cause);
+      if (error.code === 'invalid_credentials') setErrors({ password: LOGIN.noMatch });
+      else if (error.code === 'email_not_confirmed') {
+        setMailNote(MAIL.notConfirmed);
+        setResendIn(0);
+        go('mail');
+      } else setErrors({ form: formError(error) });
+    }
+    setBusy(false);
+  }
+
+  async function forgotPassword() {
+    if (!accountApi || busy) return;
+    if (email.trim() === '') return setErrors({ email: LOGIN.forgotNoEmail });
+    if (!isValidEmail(email)) return setErrors({ email: LOGIN.emailWrong });
+    setErrors({});
+    try {
+      await accountApi.requestPasswordReset(email, webLink('/auth/confirm?mode=recovery'));
+      setForgot(true);
+    } catch (cause) {
+      setErrors({ form: formError(toAppError(cause)) });
+    }
+  }
+
+  /** `asked`: the person says it was pressed, so an answer is due. */
+  async function checkMail(asked: boolean) {
+    if (!accountApi || password === '') {
+      // The app was closed meanwhile and passwords are never kept.
+      if (asked) go('mailLogin');
+      return;
+    }
+    if (asked) setBusy(true);
+    try {
+      await accountApi.signIn(email, password);
+    } catch (cause) {
+      const { code } = toAppError(cause);
+      if (asked) {
+        setMailNote(code === 'offline' ? START_COPY.common.offline : MAIL.notConfirmed);
+        announce(code === 'offline' ? START_COPY.common.offline : MAIL.notConfirmed);
+      }
+    }
+    if (asked) setBusy(false);
+  }
+  const checkNow = useRef(checkMail);
+  useEffect(() => {
+    checkNow.current = checkMail;
+  });
+  const onMail = screen === 'mail' && !member;
+  useEffect(() => {
+    if (!onMail) return;
+    let left = MAIL_CHECKS;
+    const timer = setInterval(() => {
+      if (AppState.currentState !== 'active' || left <= 0) return;
+      left -= 1;
+      void checkNow.current(false);
+    }, MAIL_CHECK_MS);
+    const app = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void checkNow.current(false);
+    });
+    return () => {
+      clearInterval(timer);
+      app.remove();
+    };
+  }, [onMail]);
+  const counting = onMail && resendIn > 0;
+  useEffect(() => {
+    if (!counting) return;
+    const timer = setInterval(() => setResendIn((now) => Math.max(0, now - 1)), 1000);
+    return () => clearInterval(timer);
+  }, [counting]);
+
+  async function resend() {
+    if (!accountApi || resendIn > 0) return;
+    setResendIn(RESEND_S);
+    let said: string;
+    try {
+      await accountApi.resendConfirmation(email, webLink('/auth/confirm'));
+      said = resends === 0 ? MAIL.sentAgain : MAIL.sentOften;
+      setResends(resends + 1);
+    } catch (cause) {
+      const { code } = toAppError(cause);
+      said = code === 'offline' ? START_COPY.common.offline : MAIL.cannotSend;
+      if (code === 'offline') setResendIn(0);
+    }
+    setMailNote(said);
+    announce(said);
+  }
+  function fixMail() {
+    setPassword('');
+    setErrors({});
+    setStack((now) => [
+      ...now.filter((one) => one !== 'mail' && one !== 'mailLogin' && one !== 'mailJoin'),
+      'mailJoin',
+    ]);
+  }
+
+  /** Who wrote something and then says they are a member wants a plan of it. */
+  function toLogin() {
+    if (!intent.current && mine.current && checkPlanText(line) === 'ok') {
+      press('line');
+      unsaved.current = { ...unsaved.current, line, pressed: true };
+    }
+    setErrors({});
+    setPassword('');
+    setForgot(false);
+    setStack((now) => [...now.filter((one) => one !== 'mailLogin'), 'mailLogin']);
+  }
+
+  // --- Going back -------------------------------------------------------------------------------
+  function back() {
+    if (starting) return;
+    setErrors({});
+    setStartError(null);
+    if (screen === 'write') {
+      if (redo && aiPlan) {
+        setRedo(null);
+        setLineState(aiPlan.line ?? '');
+        return reset('write', 'three');
+      }
+      if (hasPlan) leave();
+      return;
+    }
+    if (screen === 'making') return quit();
+    if (screen === 'three') {
+      if (hasPlan) return leave();
+      return startRedo();
+    }
+    if (screen === 'pick') atLeastOne();
+    if (screen === 'manual' || screen === 'pick') setHandPlan(null);
+    if (screen === 'mailJoin' || screen === 'mailLogin') setPassword('');
+    if (member && (screen === 'mail' || screen === 'mailLogin' || screen === 'mailJoin')) {
+      return reset('write');
+    }
+    setStack((now) => (now.length > 1 ? now.slice(0, -1) : now));
+  }
+
+  /** "그만두기" and "내일 할게요": what was written stays. */
+  function quit(tomorrow = false) {
+    stopMaking();
+    if (tomorrow && !hasPlan) setKept('limit');
+    if (hasPlan) return leave();
+    reset('write');
+  }
+  /** After a new try that did not work: the plan from before is still there. */
+  function backToPlan() {
+    stopMaking();
+    setRedo(null);
+    reset('write', 'three');
+  }
+  function startRedo() {
+    setLineState(aiPlan?.line ?? line);
+    setRedo('hint');
+    setAsked(null);
+    askedOnce.current = false;
+    reset('write');
+  }
+
+  const changed = plan ? !samePicks(plan.picks, plan.starters) : false;
+  return {
+    ready: !member || readyFor === userId,
+    screen,
+    member,
+    hasPlan,
+    boards,
+    active,
+    go,
+    back,
+    leave,
+    write: {
+      line,
+      setLine,
+      note,
+      kept,
+      asked,
+      setAsked,
+      redo,
+      submit: submitLine,
+      moveAsIs,
+    },
+    care,
+    closeCare: () => setCare(false),
+    account: {
+      email,
+      editEmail,
+      password,
+      editPassword,
+      agreed,
+      setAgreed(next: { terms: boolean; privacy: boolean }) {
+        setAgreed(next);
+        setErrors((now) => ({ ...now, agree: undefined }));
+      },
+      errors,
+      busy,
+      toLogin,
+      /** What is waiting for the person, for the words over the fields. */
+      has:
+        way === 'hand' && hand.items.length > 0
+          ? ('items' as const)
+          : way && line.trim() !== ''
+            ? ('text' as const)
+            : ('nothing' as const),
+      join,
+      login,
+      forgot,
+      forgotPassword,
+      agreeFor,
+      agree,
+      closeAgree: () => setAgreeFor(null),
+    },
+    mail: { note: mailNote, resendIn, resend, fix: fixMail, pressed: () => checkMail(true) },
+    making: {
+      ...making,
+      again: () => void make(line.trim()),
+      quit,
+      canGoBack: aiPlan !== null,
+      backToPlan,
+      byHand() {
+        stopMaking();
+        setStack((now) => [...now.filter((one) => one !== 'making'), 'manual']);
+      },
+    },
+    plan: {
+      open: plan,
+      draft,
+      period,
+      changed,
+      putBack,
+      clock,
+      january: january && !!period?.january,
+      setJanuary,
+      /** The start without a choice of the person. */
+      usualStart: startChoice(clock).word,
+      setPicks,
+      setDraft,
+      atLeastOne,
+      shape,
+      setShape,
+      starting,
+      error: startError,
+      begin: () => void begin(),
+      redo: startRedo,
+    },
+    hand: {
+      ...hand,
+      setText: setHandText,
+      setItems: (items: HandItem[]) => setHand({ ...hand, items }),
+      /** There is a plan of the AI that is not started yet. */
+      besideAi: aiPlan !== null,
+      canAdd,
+      adds,
+      setMode: setHandMode,
+      submit: submitHand,
+      /** Lines that were added to the plan before. */
+      hasAdded:
+        aiPlan?.draft.areas.some((area) => area.items.some((item) => item.id.startsWith('h'))) ??
+        false,
+    },
+  };
+}
+
+/** One line, to ask whether there would be room. */
+const SAMPLE = readPlanLines('a');
+
+export type Flow = ReturnType<typeof useFlow>;

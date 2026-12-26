@@ -21,6 +21,7 @@ import {
   type ReactNode,
 } from 'react';
 import { AppState, useColorScheme } from 'react-native';
+import { forgetStart } from './flow/drafts';
 import { secureStorage } from './lib/storage';
 import { getSupabase } from './lib/supabase';
 
@@ -205,11 +206,16 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       reloadProfile,
       leaving,
       deleted,
-      signOut: () => leave(async () => api?.signOut()),
+      signOut: () =>
+        leave(async () => {
+          await api?.signOut();
+          await forgetStart();
+        }),
       deleteAccount: () =>
         leave(async () => {
           await api?.deleteAccount(true);
           setDeleted(true);
+          await forgetStart();
         }),
     }),
     [
