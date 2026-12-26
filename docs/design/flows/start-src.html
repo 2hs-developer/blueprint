@@ -1,0 +1,775 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>처음 한 줄부터 다음 날 아침까지</title>
+<style>
+/*FONTS*/
+:root{--canvas:#F6F7F9;--surface:#FFF;--alt:#EEF0F4;--border:#E3E6EB;--text:#14161A;--muted:#5B6270;--small:#454C59;--accent:#2B59FF;--soft:#E9EEFF;--outline:#808999;--ring:#A3ABBA;--input:#D3D8E1;--field:#808999;--err:#B3261E}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#E9ECF1;color:var(--text);font:400 16px/24px P,"Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
+button,input,textarea,select{font:inherit;color:inherit;letter-spacing:inherit}
+button{background:none;border:0;cursor:pointer;text-align:left;word-break:inherit;overflow-wrap:inherit}
+svg{display:block;flex:none}
+i,em{font-style:normal}
+
+main{display:flex;gap:32px;width:max-content;padding:24px 48px;align-items:flex-start}
+#ph{--z:1;position:relative;width:390px;height:844px;background:var(--canvas);display:flex;flex-direction:column;overflow:hidden;border-radius:32px;flex:none;font-size:calc(16px*var(--z));line-height:1.5}
+#ph *{scrollbar-width:none}
+.os{height:44px;flex:none;padding:12px 24px 0;font-size:13px;line-height:20px;color:var(--muted)}
+.hd{min-height:48px;flex:none;padding:0 12px 0 24px;display:flex;align-items:center;justify-content:space-between}
+.tap{min-width:48px;min-height:48px;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.hd .l{margin-left:-20px}
+.hd .txt{padding:0 12px;color:var(--muted)}
+.bd{flex:1;min-height:0;padding:0 24px 24px;overflow-y:auto;overflow-x:hidden}
+.foot{flex:none;padding:12px 24px 24px;background:var(--canvas)}
+.foot.lk{padding-bottom:12px}.foot.more{box-shadow:inset 0 1px var(--border)}
+h1{font-size:calc(24px*var(--z));line-height:calc(32px*var(--z));font-weight:700;outline:none}
+h2{font-size:calc(20px*var(--z));line-height:calc(28px*var(--z));font-weight:700;outline:none}
+.sub{color:var(--muted)}
+h1+.sub,h2+.sub{margin-top:4px}
+.cap{font-size:calc(13px*var(--z));line-height:calc(20px*var(--z));color:var(--small)}
+.acc{color:var(--accent)}
+.err{color:var(--err);margin-top:8px}
+.btn{width:100%;min-height:56px;padding:12px 16px;border-radius:16px;background:var(--accent);color:#fff;font-weight:500;text-align:center;display:block}
+.btn:disabled{background:#DDE1E8;color:var(--small);cursor:default}
+.link{width:100%;min-height:48px;padding:8px;margin-top:4px;text-align:center;color:var(--accent);display:block}
+.link.q{color:var(--small)}
+#ph :focus-visible{outline:3px solid var(--accent);outline-offset:-3px;border-radius:12px}
+#ph .btn:focus-visible,#ph .d7 button:focus-visible{outline:3px solid var(--text);outline-offset:2px;border-radius:16px}#ph .d7 button:focus-visible{border-radius:50%}
+#ph h1:focus-visible,#ph h2:focus-visible,#ph p:focus-visible{outline:none}
+h2.cap{font-size:calc(13px*var(--z));line-height:calc(20px*var(--z));font-weight:400}.link.lt{width:auto;padding:8px 0;text-align:left}
+.gt{margin:24px 0 8px}
+
+.fld{width:100%;display:block;border:1px solid var(--field);background:var(--surface);border-radius:16px;padding:15px;resize:none;outline:none}
+#ph .fld:focus{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);outline:none;border-radius:16px}
+.fld.bad{border-color:var(--err)}
+.fld::placeholder,.ln::placeholder{color:#6B7280;opacity:1}
+textarea.fld{margin-top:16px;min-height:82px;field-sizing:content}
+.one{min-height:56px;margin-top:8px}
+.lb{margin-top:24px;display:block}
+.pw{position:relative}.pw .fld{padding-right:80px}.pw button{position:absolute;right:4px;top:50%;transform:none;margin-top:-24px;height:48px;padding:0 15px;color:var(--muted)}
+.saved{background:var(--alt);border-radius:16px;padding:12px 16px;margin-top:20px}
+.note{display:block;width:100%;min-height:44px;margin-top:8px;text-align:left}
+.note u{text-underline-offset:3px;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{min-height:44px;padding:8px 16px;border-radius:22px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--input);text-align:center}
+.chip.on{background:var(--soft);color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+
+.ex{background:var(--alt);border-radius:24px;padding:16px;margin-top:16px}
+.tag{display:inline-block;font-size:calc(13px*var(--z));line-height:calc(20px*var(--z));background:var(--text);color:#fff;border-radius:8px;padding:2px 8px;margin-right:8px}
+.ex .nine{grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0}
+.ex .nine>*{min-height:44px;background:#DEE2EA;border-radius:8px;font-size:calc(13px*var(--z));line-height:1.4;padding:4px}
+.ex .nine .c{background:#CFD9FB}
+.ex ul{margin-top:4px}.ex li{list-style:none;display:flex;align-items:center;gap:8px;min-height:26px}
+.ex li:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--ring);flex:none}
+
+.sns{display:grid;gap:8px;margin-top:24px}
+.sns button{min-height:56px;padding:8px 16px;border-radius:16px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--input);display:grid;grid-template-columns:32px 1fr 32px;align-items:center;text-align:center;font-weight:500}
+.dot{display:block;width:32px;height:32px;border-radius:50%;text-align:center;font-size:14px;line-height:32px;font-weight:400;background:var(--alt);color:var(--small);flex:none}
+.or{display:flex;align-items:center;gap:12px;margin:16px 0 0}
+.or:before,.or:after{content:"";flex:1;height:1px;background:var(--border)}
+
+.card{background:var(--surface);border-radius:16px}
+.row{width:100%;min-height:64px;display:flex;align-items:center;gap:8px;padding:8px 12px 8px 16px;position:relative}
+.row+.row:before,.h+.h:before{content:"";position:absolute;top:0;right:16px;left:16px;height:1px;background:var(--border)}
+.nm{flex:1;min-width:0}
+.nm small,.tx small{display:block;font-size:calc(13px*var(--z));line-height:calc(20px*var(--z));color:var(--small)}
+.pk .row{min-height:52px}
+.pk .nm small{display:inline;margin-left:8px}
+.sq{width:24px;height:24px;border-radius:7px;box-shadow:inset 0 0 0 2px var(--outline);flex:none;margin-right:4px}
+[aria-checked=true] .sq{background:var(--accent);box-shadow:none}
+.add{position:relative;min-height:56px;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--accent)}.add:before{content:"";position:absolute;top:0;left:16px;right:16px;height:1px;background:var(--border)}
+.sheet .add:before{left:0;right:0}
+.ck{width:48px;height:48px;display:flex;align-items:center;justify-content:center;flex:none;margin-top:-12px}
+.ck i{width:28px;height:28px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--outline);display:flex;align-items:center;justify-content:center}
+.ck.on i{background:var(--accent);box-shadow:none}
+.hd1{display:flex;justify-content:space-between;align-items:center;min-height:48px}
+.hd1 .tap:last-child:not(.shp){margin-right:-12px}.hd1.mk{align-items:flex-start}.hd1.mk h1{padding-top:8px}.hd1.mk.two{min-height:calc(8px + 64px*var(--z))}.hd1 .txt{padding:0 12px;color:var(--muted);white-space:nowrap}
+.bar2{margin:12px 0 4px}
+.wish{display:flex;width:100%;align-items:flex-start;gap:4px;padding:10px 0;margin:-10px 0;color:var(--small)}.wish svg{margin-top:2px}
+.wait{min-height:48px;margin:8px 0;color:var(--muted)}
+.it{padding:14px 16px 16px}.it+.it{border-top:1px solid var(--border)}
+.it .l{display:flex;justify-content:space-between;gap:12px}.it .r{white-space:nowrap;flex:none}.it .l>span:first-child{min-width:0}.it .r .cap{margin-right:8px}.it .r b{font-weight:500}
+.it .bar{height:6px;margin-top:10px;border-radius:99px;background:#E3E6EB}.it .bar i{display:block;height:6px;border-radius:99px;background:var(--accent)}
+
+.nine{display:grid;grid-template-columns:minmax(0,109fr) minmax(0,108fr) minmax(0,109fr);gap:8px}
+.nine{grid-auto-rows:1fr}.nine>*{min-height:88px;padding:8px;border-radius:16px;background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:calc(24px*var(--z))}
+.nine .c{background:var(--soft)}
+.nine b,.mm b{font-weight:500;color:var(--accent)}b.z0{color:var(--small)!important;font-weight:400!important}
+.sk>*{background:#E3E6EB}.sk>*:not(.c){animation:br 1.6s infinite ease-in-out}
+.sk>.in{background:var(--surface);animation:in .3s ease-out}
+@keyframes br{50%{opacity:.55}}@keyframes in{from{opacity:0}}
+.area{padding:16px;margin-bottom:8px;width:100%;display:block}
+.ah{display:flex;justify-content:space-between;gap:12px}.ah b{font-weight:500;color:var(--accent)}
+.area ul{list-style:none;margin-top:4px;color:var(--muted)}.area li{padding:4px 0;display:flex;justify-content:space-between;gap:12px}
+.area li span+span{white-space:nowrap}
+.mm{position:relative;display:grid;grid-template-columns:minmax(0,95fr) minmax(0,96fr) minmax(0,95fr);grid-auto-rows:1fr;gap:12px 28px;align-items:center}
+.mm svg{position:absolute;inset:0;width:100%;height:100%}
+.mm>*:not(svg){position:relative;min-height:44px;padding:8px;border-radius:22px;background:var(--surface);text-align:center;line-height:calc(24px*var(--z));display:flex;flex-direction:column;align-items:center;justify-content:center}
+.mm .c{grid-column:2;grid-row:2/4;background:var(--soft);border-radius:28px}
+
+.h{display:flex;align-items:flex-start;padding:16px 4px 16px 4px;position:relative}
+.h+.h:before{left:56px}
+.h .tx{flex:1;min-width:0;padding-left:4px;line-height:1.5}
+.h .op{display:flex;width:100%;gap:4px;align-items:flex-start;min-height:44px}
+.h .op>span:first-child{flex:1;min-width:0}
+.h .op svg{margin:2px 6px 0 0}
+.w{display:flex;flex-wrap:wrap;gap:4px;margin-top:12px}
+.m{display:block;width:32px;height:32px;border-radius:50%;font-size:14px;line-height:32px;text-align:center;color:var(--small);flex:none;box-shadow:inset 0 0 0 1px var(--ring)}
+.m.on{background:var(--accent);box-shadow:none;color:#fff;font-weight:500}
+.m.off{box-shadow:none}
+.m.now{box-shadow:inset 0 0 0 2px var(--text);color:var(--text);font-weight:700}
+.pop i,.pop.m{animation:pop .28s ease-out}
+@keyframes pop{0%{opacity:.3}100%{opacity:1}}
+.talk{min-height:calc(24px*var(--z));margin:4px 0 20px;display:grid}.talk>*{grid-area:1/1}.talk .gh{visibility:hidden}
+.redo{display:flex;flex-wrap:wrap;gap:0 8px;align-items:center;width:100%;min-height:44px;color:var(--small)}
+.plain{display:block;width:100%;padding:10px 0;margin:-10px 0;color:var(--small)}
+.extra{margin-top:8px;min-height:56px}.extra b{font-weight:500;color:var(--accent)}
+.s-start .nine:not(.x)>*,.s-making .nine>*{min-height:72px;padding:4px 8px}
+.s-start .h2s{margin-top:8px}.s-start .card.first{margin-top:8px}.s-start .card.first .row{min-height:56px;padding-top:6px;padding-bottom:6px}.s-start .card.first .add{min-height:48px}
+/* the drawn edge of an icon, not its box, ends on the margin */
+.tap .ix{margin-right:-10px}.tap .ig{margin-right:-6px}.row>.ir{margin-right:-2px}.sheet .row>.ir{margin-right:-6px}.row>.ib{margin-right:-4px}
+.ask{display:flex;gap:8px;margin:12px 0 20px}
+.under{margin-top:16px;text-align:center;color:var(--muted)}
+.tabs{flex:none;min-height:84px;padding-bottom:20px;border-top:1px solid var(--border);background:var(--surface);display:flex}
+.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:calc(13px*var(--z));line-height:calc(20px*var(--z));color:var(--small)}
+.tabs .on{color:var(--accent)}
+
+.dim{position:absolute;inset:0;background:rgba(15,17,21,.45);width:100%}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:776px;overflow-y:auto;background:var(--surface);border-radius:24px 24px 0 0;padding:0 24px 28px}
+.sheet .top{display:flex;justify-content:space-between;align-items:center;min-height:60px;padding-top:12px;margin-bottom:8px;position:sticky;top:0;background:var(--surface);z-index:2}
+.sheet .top .tap{margin-right:-12px;white-space:nowrap}.mm .c{white-space:nowrap}
+.sheet .row{padding-left:0;padding-right:0}.sheet .row+.row:before{left:0;right:0}
+.sheet .row .sq{margin-right:0}.hd .g{margin-right:0}.cap,.sub,small,.saved,.talk{text-wrap:pretty}
+.sheet .btn{margin-top:20px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.seg.t{grid-template-columns:109fr 108fr 109fr}
+.d7{display:flex;flex-wrap:wrap;margin-top:12px}
+.d7 button+button{margin-left:6px}.d7 button:nth-child(2),.d7 button:nth-child(7){margin-left:5px}
+.d7 span{line-height:44px;margin-left:8px}
+.d7 button{width:44px;height:44px;border-radius:50%;box-shadow:inset 0 0 0 1px var(--input);display:block;text-align:center;padding:0;font-size:calc(14px*min(var(--z),1.5));line-height:44px}
+.d7 button.on{background:var(--accent);color:#fff;box-shadow:none}
+.sel{display:flex;gap:8px;margin-top:8px}.sel label{position:relative;flex:1;min-width:0}.sel select{appearance:none;width:100%;min-height:56px;border:1px solid var(--field);border-radius:16px;background:var(--surface);padding:0 44px 0 15px}.sel svg{position:absolute;right:16px;top:50%;margin-top:-10px;pointer-events:none}
+
+.env{width:72px;height:72px;border-radius:50%;background:var(--soft);display:flex;align-items:center;justify-content:center;margin:32px 0 24px}
+.ad{display:flex;align-items:center;flex-wrap:wrap;gap:0 12px;margin-top:4px}
+.ad .tap{padding:0;justify-content:flex-start}
+#ph.other,.other .foot{background:#fff}
+.other .bar1{margin:0 24px 24px;padding:12px 16px;border-radius:12px;background:var(--alt)}
+
+/* 200% text: the page itself scrolls, only the main button stays */
+#ph.big .seg.t{grid-template-columns:1fr}
+#ph.big .nine{gap:4px}#ph.big .nine>*{padding:4px;border-radius:12px}
+#ph.big .mm{gap:12px 8px}#ph.big .mm>*:not(svg){padding:4px}
+#ph.big .pk .nm small{display:block;margin:0}
+#ph.big.s-write{overflow-y:auto;display:block}#ph.big.s-write .bd{overflow:visible}
+#ph.big .area li{display:block}#ph.big .area li span+span{margin-left:12px}.sheet .top{gap:12px}.sheet .top .tap{flex:none}#ph.big .tap .ix{margin-right:-28px}#ph.big .tap .ig{margin-right:3px}#ph.big .row>.ir{margin-right:-5px}#ph.big .h .op .ir{margin-right:3px}#ph.big .sheet .row>.ir{margin-right:-9px}#ph.big .row>.ib{margin-right:-6px}#ph.big .sheet .top .tap{padding:0!important;margin-right:0}
+#ph.big .s24{width:36px;height:36px}#ph.big .s20{width:30px;height:30px}#ph.big .s36{width:54px;height:54px}#ph.big .env{width:108px;height:108px}#ph.big .sq{width:36px;height:36px;border-radius:10px}#ph.big .ck i{width:42px;height:42px}#ph.big .ck{height:48px}#ph.big .dot{width:48px;height:48px;font-size:21px;line-height:48px}#ph.big .sns button{grid-template-columns:48px 1fr;gap:8px}#ph.big .sns button span:last-child{display:none}
+#ph.big .nine:not(.x)>*{font-size:28px;padding:4px 2px}#ph.big .sel{flex-direction:column}#ph.big .sel svg{margin-top:-15px}#ph.big .it .l{flex-wrap:wrap}
+#ph.big .m{width:56px;height:56px;font-size:26px;line-height:56px}
+#ph.big .hd1.mk.q{flex-direction:column-reverse}#ph.big .hd1.mk .txt{align-self:flex-end}#ph.big .ck{margin-top:0}#ph.big .h .op svg{margin-top:9px}#ph.big .wish svg{margin-top:9px}#ph.big [data-a^=agree] .sq{margin-top:6px!important}#ph.big [data-a^=sheet\:law]{min-height:72px}
+#ph.big .ad .tap{padding:0}
+
+aside{width:348px;padding-top:4px}
+aside h2{font-size:24px;line-height:32px}aside h2 button{font-weight:700;color:var(--accent);min-height:32px;text-align:left}
+aside p{color:#454C59;margin-top:4px}
+#now{background:#fff;border-radius:16px;padding:16px;margin:16px 0 24px}
+#now .at{font-size:20px;line-height:28px;font-weight:700;color:var(--text);margin:0}
+#now button{color:#fff;background:var(--text);border-radius:12px;min-height:44px;padding:8px 16px;margin-top:12px;display:block;width:100%;text-align:center}
+aside h3{font-size:16px;line-height:24px;font-weight:500;margin-bottom:4px}
+#sit{list-style:none;columns:2;column-gap:16px}
+#sit li{break-inside:avoid}
+#sit button{min-height:44px;padding:4px 0;font-size:14px;line-height:20px;width:100%;color:#454C59}
+#sit button.on{color:var(--accent)}
+.opts{display:flex;gap:4px 20px;flex-wrap:wrap;margin-top:12px}
+.opts label{min-height:44px;display:flex;align-items:center;gap:8px;font-size:14px;line-height:20px;color:#454C59}
+aside :focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:8px}
+@media (max-width:899px){main{flex-direction:column;gap:24px;padding:24px}aside{width:390px}}
+@media (max-width:479px){main{width:390px;padding:0}#ph{border-radius:0}aside{padding:0 16px 24px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+</style>
+</head>
+<body>
+<main>
+<div id="ph"></div>
+<aside><h2>처음부터 눌러 보세요</h2><p>휴대폰 안을 누르면 실제처럼 넘어갑니다. 무엇을 적어도 같은 예시 계획이 나옵니다.</p><div id="now" aria-live="polite"></div>
+<h3>다른 경우 골라 보기</h3><ul id="sit"></ul><div class="opts" id="opts"></div></aside>
+</main>
+<div class="sr" aria-live="polite" id="say"></div>
+<script>
+const $=s=>document.querySelector(s),PH=$('#ph'),D7='월화수목금토일';
+const sv=(p,c='#5B6270',s=24,w=2,k='')=>`<svg class="s${s} ${k}" width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const I={x:sv('<path d="m6 6 12 12M18 6 6 18"/>','#14161A',24,1.8,'ix'),left:sv('<path d="M14.5 6 8.5 12l6 6"/>'),right:sv('<path d="m8 5 5 5-5 5"/>','#A3ABBA',20,1.8,'ir'),down:sv('<path d="m5 8 5 5 5-5"/>','#5B6270',20,1.8),
+ tick:sv('<path d="m7 12.5 3.5 3.5L17 9"/>','#fff',24,2.4),faint:sv('<path d="m7 12.5 3.5 3.5L17 9"/>','#A3ABBA',24,2.4),blue:sv('<path d="m5 12.5 4.5 4.5L19 7.5"/>','#2B59FF',24,2.4,'ib'),plus:sv('<path d="M10 4v12M4 10h12"/>','currentColor',20),
+ pen:sv('<path d="m4 16 .8-3.4L13 4.4l2.6 2.6-8.2 8.2z"/>','#808999',20,1.6),
+ gear:sv('<circle cx="12" cy="12" r="3"/><path d="M10.3 3h3.4l.6 2.6 1.7 1 2.6-.8 1.7 3-2 1.8v2.8l2 1.8-1.7 3-2.6-.8-1.7 1-.6 2.6h-3.4l-.6-2.6-1.7-1-2.6.8-1.7-3 2-1.8v-2.8l-2-1.8 1.7-3 2.6.8 1.7-1z"/>','#14161A',24,1.8,'ig'),
+ mail:sv('<rect x="4" y="8" width="28" height="21" rx="4"/><path d="m5 11 13 10 13-10"/>','#2B59FF',36,2.4),
+ today:sv('<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.3 2.5 2.5 4.6-5"/>','currentColor',24,1.8),
+ plan:'<svg class="s24" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'+[4,10,16].flatMap(y=>[4,10,16].map(x=>`<rect x="${x}" y="${y}" width="4.4" height="4.4" rx="1.2"/>`)).join('')+'</svg>',
+ list:sv('<path d="M4 6h16M4 12h16M4 18h16"/>','#454C59',24,1.8),map:sv('<circle cx="12" cy="12" r="3"/><path d="M9.5 10.5 5 7M14.5 10.5 19 7M9.5 13.5 5 17M14.5 13.5 19 17"/>','#454C59',24,1.8)};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* one place for 이에요/예요, 이/가, 을/를, 으로/로. Digits and Google, Apple are read as they sound. */
+const fin=(w,a,b)=>{const e=w.replace(/[^가-힣0-9a-z]+$/i,'').slice(-2),l=e.slice(-1),c=l.charCodeAt(0)-0xAC00;const k=c>=0&&c<11172?c%28:/\d/.test(l)?{0:21,1:8,3:16,6:1,7:8,8:8}[l]||0:/le$/i.test(e)||/l$/i.test(l)?8:/[mn]$/i.test(l)?4:0;return w+(k&&!(a==='으로'&&k===8)?a:b)};
+
+/* dates: plain day numbers, Monday = 0 */
+const day=(y,m,d)=>Date.UTC(y,m-1,d)/864e5,ymd=n=>{const d=new Date(n*864e5);return[d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate()]},wd=n=>(n+3)%7;
+const md=n=>{const[,m,d]=ymd(n);return m+'월 '+d+'일'},full=n=>md(n)+' '+D7[wd(n)]+'요일';
+
+/* the plan: name|how often|when.  d every day, w weekdays, n times a week, o once within N days.  a morning, p evening */
+const POOL={몸:'물 한 잔|d|a;스트레칭|d|a;산책 20분|n3|p;물병 들고 다니기|d;계단으로 올라가기|w월화수목금;점심 먹고 10분 걷기|w월화수목금;근력 운동 10분|w월수금|p;주말에 뒷산 오르기|w토|a',
+여행:'여권 새로 만들기|o7;가고 싶은 곳 세 곳 적기|o14;엄마에게 쉬는 날 묻기|o10;여행 적금 모으기|o30;숙소 예약|o72;비행기표 알아보기|o60;여행 가방 정리하기|o120;사진첩 만들기|o200',
+검진:'건강 검진 날짜 잡기|o20;치과 예약|o30;안경 도수 확인하기|o45;예방 주사 맞기|o50;먹는 약 정리하기|o14;혈압 재기|w일|a;엄마 검진 함께 가기|o90;검진 결과 모아 두기|o100',
+영어:'영어 한 문장|w월화수목금;여행 영어 책 고르기|o20;단어 5개 외우기|d;노래 한 곡 따라 부르기|n1;영어 영상 10분 보기|n2|p;공항에서 쓸 말 적기|o80;길 묻는 연습|n1;식당에서 주문하는 연습|n1',
+식사:'아침밥 먹기|d|a;채소 한 접시|d;커피는 한 잔만|d;저녁 8시 전에 먹기|d|p;도시락 싸기|n2|a;간식 줄이기|d;장보기 목록 쓰기|w토;새 요리 하나 배우기|o60',
+잠:'11시 30분에 눕기|d|p;휴대폰 멀리 두기|d|p;같은 시각에 일어나기|d|a;이불 정리하기|d|a;낮잠 20분만 자기|w토일;침실 불 낮추기|d|p;베개 바꾸기|o30;자기 전에 씻기|d|p',
+돈:'쓴 돈 적기|d|p;안 보는 구독 끊기|o14;비상금 만들기|o150;보험 살펴보기|o60;적금 하나 고르기|o20;한 달 예산 세우기|o10;영수증 모으기|d;중고로 팔기|o40',
+마음:'일기 세 줄 쓰기|d|p;고마운 일 적기|d|p;혼자 걷는 시간 갖기|n1;친구에게 연락하기|n1;책 10쪽 읽기|d|p;하루 5분 쉬기|d;사진 한 장 찍기|d;취미 하나 찾기|o60'};
+const LONG={'물 한 잔':'아침에 일어나자마자 미지근한 물 한 잔 천천히 마시기','산책 20분':'저녁 먹고 엄마와 통화하면서 동네 공원 한 바퀴 걷기','여권 새로 만들기':'엄마 여권과 내 여권이 언제까지인지 확인하고 새로 신청하기'};
+const LAREA={몸:'몸 돌보기와 운동',여행:'엄마와 가는 여행',마음:'혼자만의 쉬는 시간'};
+const LINE='내년엔 몸 좀 챙기고 엄마랑 여행도 가고 싶어';
+let S,timers=[];
+const fresh=o=>({scr:'write',back:[],text:'',email:'',pw:'',agree:[0,0],err:{},time:'20:50',now:day(2026,12,31),night:0,mode:'eve',ai:'ok',user:0,member:0,offline:0,shape:'nine',sel:new Set(),items:[],wish:'',hand:'',hm:'add',consent:o&&o.user?1:0,sent:0,until:0,fails:0,ticks:{},old:0,phone:S?S.phone:'ios',z:S?S.z:1,app:S?S.app:1,...o});
+const later=(ms,f)=>timers.push(setTimeout(f,ms)),stop=()=>{timers.forEach(clearTimeout);timers=[];clearInterval(S.iv);S.iv=0};
+
+function makePlan(){
+ const L=S.long;let id=0;
+ S.items=Object.entries(POOL).flatMap(([a,l])=>l.split(';').map(s=>{const[n,r,t]=s.split('|');const k=r[0],v=r.slice(1);return{id:id++,n:L&&LONG[n]||n,a:L&&LAREA[a]||a,f:k,days:k==='w'?v:'월수금',times:k==='n'?+v:3,off:k==='o'?+v:14,t:t||'',hot:['물 한 잔','산책 20분','여권 새로 만들기'].includes(n)}}));
+ S.items.forEach(i=>setDue(i,S.start+i.off));
+ S.ai3=S.items.filter(i=>i.hot).sort((a,b)=>['a','p',''].indexOf(a.t)-['a','p',''].indexOf(b.t)).map(i=>i.id);
+ S.sel=new Set(S.ai3);S.wish=L?'몸을 챙기고 밤에는 푹 자면서 엄마와 가을에 오래 미뤄 둔 여행 가기':'몸을 챙기고 엄마와 여행 가기';S.planText=S.text;S.manual=0;S.stash=null;
+ if(S.added)addHand();
+}
+/* a date never passes the end of the plan; the wanted one is kept in case the end moves back */
+const setDue=(i,d)=>{i.due0=d;i.due=d?Math.min(d,S.end):null};
+const setStart=()=>{S.start=S.mode==='day'||S.mode==='night'?S.now:S.now+1;S.end=day(ymd(S.now)[1]>=11?ymd(S.now)[0]+1:ymd(S.now)[0],12,31);S.jan=0};
+const word=()=>S.jan?'1월 1일':S.mode==='day'?'오늘':S.mode==='night'?'오늘':'내일';
+const lead=()=>restLine()?D7[wd(firstDay())]+'요일부터':S.jan?'1월 1일부터':S.mode==='day'?'오늘부터':S.mode==='night'?'자고 일어나서':'내일 아침부터';
+const it=id=>id==='old'?OLD:S.items.find(i=>i.id===+id);
+const when=i=>i.f!=='o'&&i.t?(i.t==='a'?', 아침':', 저녁'):'';
+const rule=i=>(i.f==='d'?'매일':i.f==='w'?([...i.days].length===7?'매일':[...i.days].join(', ')):i.f==='n'?`일주일에 ${i.times}번`:i.ask&&S.scr==='manual'?'<span class="acc">얼마나 자주 할까요?</span>':i.due?md(i.due)+'까지':'한 번')+when(i);
+const done=(i,d)=>(S.ticks[i.id]||[]).includes(d);
+const dueOn=(i,d)=>i.f==='o'?true:i.f==='w'?i.days.includes(D7[wd(d)]):true;
+const all=()=>S.items.length?S.items:S.old?[OLD]:[],inArea=a=>all().filter(i=>i.a===a);
+const areas=()=>[...new Set(all().map(i=>i.a))];
+/* progress: an area is the mean of its items, the total the mean of all of them (PRD 4.4) */
+const st=i=>i.from||S.start;
+const wk=d=>d-wd(d);
+/* one source for the circles, "이번 주는 N번" and the percent: a short week asks for no more than its days (packages/core habits/rules.ts) */
+const goal=(i,mon)=>{const t=(S.ticks[i.id]||[]).filter(d=>wk(d)===mon),from=Math.max(mon,Math.min(st(i),...t)),to=Math.min(mon+6,Math.max(S.end,...t));return{c:t.length,n:Math.max(0,Math.min(i.times,to-from+1))}};
+function tally(i){let p=0,d=0;const t=S.ticks[i.id]||[],s=Math.min(st(i),...t);
+ if(i.f==='n')for(let m=wk(s);m<=S.end;m+=7){const g=goal(i,m);if(m+6>=st(i)||g.c){p+=g.n;d+=Math.min(g.c,g.n)}}
+ else{for(let k=st(i);k<=S.end;k++)if(dueOn(i,k)||t.includes(k))p++;p+=t.filter(k=>k<st(i)).length;d=t.length}
+ return[d,p]}
+/* one check shows as at least 1%, and 100% means all of it */
+const pct=i=>{if(i.f==='o')return i.fin?100:0;const[d,p]=tally(i);return p<=0||d<=0?0:d>=p?100:Math.min(99,Math.max(1,Math.round(100*d/p)))};
+const mean=l=>Math.round(l.reduce((s,i)=>s+pct(i),0)/(l.length||1));
+const live=()=>S.started||S.old===2;
+const num=l=>{const p=live()?mean(l):0;return`<b class="${p?'':'z0'}">${live()?p+'%':l.length+'개'}</b>`};
+const whole=()=>'<span>전체</span>'+num(all());
+const title=()=>{const[y,m,d]=ymd(S.end);return m===12&&d===31?y+'년':`${y}년 ${m}월 ${d}일까지`};
+const kinds=()=>'카카오, 네이버, Google'+(S.phone==='ios'?', Apple':'');
+const chosen=()=>[...S.sel].map(it).filter(Boolean);
+const year=()=>ymd(S.end)[0];
+const qYear=()=>S.user&&S.member?'이번엔 뭘 하고 싶으세요?':ymd(S.now)[1]>=11?'내년에 뭘 하고 싶으세요?':'올해 뭘 하고 싶으세요?';
+
+/* pieces */
+const os=t=>`<div class="os">${t||S.time}</div>`;
+const back=(r='')=>`<div class="hd"><button class="tap l" data-a="back" aria-label="뒤로">${I.left}</button>${r}</div>`;
+const H=t=>`<h1 tabindex="-1">${t}</h1>`;
+const gear=()=>`<button class="tap g" data-a="sheet:set" aria-label="설정">${I.gear}</button>`;
+const btn=(t,a,x='')=>`<button class="btn" data-a="${a}" ${x}>${t}</button>`;
+const link=(t,a,q='')=>`<button class="link ${q}" data-a="${a}">${t}</button>`;
+const err=k=>S.err[k]?`<p class="cap err" role="alert" id="e-${k}" tabindex="-1">${S.err[k]}</p>`:'';
+const inv=k=>S.err[k]?`aria-invalid="true" aria-describedby="e-${k}"`:'';
+const tabs=n=>`<div class="tabs"><button class="${n?'':'on'}" data-a="tab:today" ${n?'':'aria-current="page"'}>${I.today}오늘</button><button class="${n?'on':''}" data-a="tab:plan" ${n?'aria-current="page"':''}>${I.plan}계획</button></div>`;
+const nine=(cells,cls='',mid='')=>{const c=cells.slice();while(c.length<8)c.push('<div></div>');c.splice(4,0,`<div class="c">${mid}</div>`);return`<div class="nine ${cls}">${c.join('')}</div>`};
+const pickRow=i=>`<button class="row" data-a="pick:${i.id}" role="checkbox" aria-checked="${S.sel.has(i.id)}"><span class="nm">${esc(i.n)}<small>${rule(i)}</small></span><span class="sq">${S.sel.has(i.id)?I.tick:''}</span></button>`;
+const mark=(t,c)=>`<i class="m ${c}" data-mark>${t}</i>`;
+function week(i,today,start){
+ if(i.f==='o')return'';
+ const mon=wk(Math.max(today,start)),n=[];let c=0;
+ if(i.f==='n'){const g=goal(i,mon);c=g.c;for(let k=0;k<Math.max(g.n,c);k++)n.push(mark(k+1,k<c?'on':''))}
+ else for(let k=0;k<7;k++){const d=mon+k,o=done(i,d);if(o)c++;n.push(mark(D7[k],o?'on':d<start||d>S.end||!dueOn(i,d)?'off':d===today?'now':''))}
+ return`<div class="w" role="img" aria-label="이번 주 ${c?c+'번 했어요':'아직 안 했어요'}">${n.join('')}</div>`}
+
+/* screens */
+const V={};
+const EX=()=>`<div class="ex"><p><span class="tag">예시</span>책을 읽고 돈 모으기</p>${nine(['책','저축','지출','건강','일','가족','집','쉬는 날'].map(a=>`<div>${a}</div>`),'',year()+'년')}<p class="cap">먼저 시작하는 3개</p><ul><li>자기 전에 책 10쪽 읽기</li><li>쓴 돈 적기</li><li>적금 하나 고르기</li></ul></div>`;
+const redoing=()=>S.user&&S.items.length&&!S.manual&&!S.started;
+V.write=()=>{const g=!S.user,n=S.text.length;return os()+`<div class="hd">${redoing()?`<button class="tap l" data-a="toStart" aria-label="보던 계획으로">${I.left}</button>`:'<span></span>'}${g?'<button class="tap txt" data-a="login">로그인</button>':S.member?`<button class="tap" data-a="close" aria-label="닫기">${I.x}</button>`:''}</div>
+<div class="bd">${H(qYear())}${S.kept?`<p class="sub">${S.kept}</p>`:''}<textarea class="fld ${S.err.text||S.over?'bad':''}" data-f="text" aria-label="하고 싶은 것" aria-describedby="te" ${S.err.text||S.over?'aria-invalid="true"':''} placeholder="${LINE.replace('내년엔',ymd(S.now)[1]>=11?'내년엔':'올해는')}">${esc(S.text)}</textarea>
+<p class="cap" id="cnt" style="text-align:right;margin-top:4px" ${n<160?'hidden':''}>${n} / 200</p><div id="te">${S.over?`<p class="cap err" role="alert">200자까지 적을 수 있어요. 적어 둔 계획이 있으면 그대로 옮길&nbsp;수&nbsp;있어요.</p>`:err('text')}</div>${redoing()&&!S.over?`<p style="margin-top:12px" role="status" id="hintline" tabindex="-1">${S.nochange?'글이 그대로예요. ':''}빼거나 더할 것을 이어서 적어 주세요. 예: 여행은 빼고 이직 준비 위주로</p><p class="cap" style="margin-top:8px">새 계획이 나오면 지금 계획과 바뀌어요. 그전까지는 그대로 있어요.</p>`:''}${S.over?'':`${g?'<p class="cap" style="margin-top:8px">적은 글은 가입하면 저장되고, 바로 계획으로 만들어 드려요.</p>':''}<button class="note cap" ${g?'style="margin-top:0;padding:4px 0"':''} data-a="sheet:google">Google AI가 읽으니 병 이름, 통장 금액은 빼&nbsp;주세요. <u>자세히</u></button>`}
+${S.unclear?`<p style="margin-top:16px">조금만 더 알려 주세요. 무엇부터 바꾸고 싶으세요?</p><div class="chips">${['몸','돈','일과 공부','사람','쉬는 시간'].map(c=>`<button class="chip ${S.chips.has(c)?'on':''}" data-a="chip:${c}" aria-pressed="${S.chips.has(c)}">${c}</button>`).join('')}</div>`
+:S.over||redoing()?'':EX()}</div>
+<div class="foot lk">${S.over?btn('그대로 옮기기','move'):btn(S.unclear&&!S.chips.size?'이대로 만들기':g?'가입하고 내 계획 만들기':'내 계획 만들기','make')}${S.over?'<div style="height:12px"></div>':link('AI 없이 직접 적기','manual','q')}</div>`};
+
+const PROV=[['카카오','카'],['네이버','네'],['Google','G'],['Apple','A']];
+const sns=()=>`<div class="sns">${PROV.slice(0,S.phone==='ios'?4:3).map(([n,m])=>`<button data-a="sns:${n}"><i class="dot" data-mark>${m}</i><span>${fin(n,'으로','로')} 계속하기</span><span></span></button>`).join('')}</div>${err('sns')}<p class="or cap">또는</p>`;
+const kept=()=>S.manGo?`<div class="saved">직접 적은 할 일 ${manLines().length}개</div>`:S.text?`<div class="saved">${esc(S.text)}</div>`:'';
+const keepLine=()=>S.manGo?'적어 둔 계획은 잘 가지고 있어요.':S.text?'적어 둔 글은 잘 가지고 있어요.':'가입하면 바로 계획을 적어요.';
+V.join=()=>os()+back('<button class="tap txt" data-a="login">로그인</button>')+`<div class="bd">${H('가입해 주세요')}<p class="sub">${keepLine()}</p>${kept()}${sns()}${link('이메일로 가입하기','go:mailjoin')}</div>`;
+const email=l=>`<label class="cap lb" for="em">이메일 주소</label><input id="em" class="fld one ${S.err.email?'bad':''}" type="email" inputmode="email" autocomplete="email" ${inv('email')} data-f="email" value="${esc(S.email)}">${err('email')||(l?`<p class="cap" style="margin-top:8px">${l}</p>`:'')}`;
+const pass=(l,ac)=>`<label class="cap lb" for="pw">비밀번호</label><div class="pw one" style="min-height:0"><input id="pw" class="fld ${S.err.pw?'bad':''}" style="min-height:56px" type="${S.see?'text':'password'}" autocomplete="${ac}" ${inv('pw')} data-f="pw" value="${esc(S.pw)}"><button data-a="see">${S.see?'가리기':'보이기'}</button></div>${err('pw')||(l?`<p class="cap" style="margin-top:8px">${l}</p>`:'')}`;
+const agree=()=>[['이용약관',''],['개인정보 수집과 이용','이메일과 적은 글을 저장하고, 글은 Google AI로 보내요.']].map(([t,s],i)=>`<div style="display:flex;align-items:flex-start"><button style="flex:1;display:flex;gap:12px;padding:12px 0;min-height:48px" data-a="agree:${i}" role="checkbox" aria-checked="${!!S.agree[i]}"><span class="sq" style="margin:0">${S.agree[i]?I.tick:''}</span><span class="nm">[필수] ${t}${s?`<small>${s}</small>`:''}</span></button><button class="tap sub" style="justify-content:flex-end" data-a="sheet:law${i}" aria-label="${t} 보기">보기</button></div>`).join('');
+const agreeAll=()=>`<button style="display:flex;gap:12px;padding:12px 0;min-height:48px;width:100%;box-shadow:inset 0 -1px var(--border)" data-a="agree:all" role="checkbox" aria-checked="${S.agree.every(Boolean)}"><span class="sq" style="margin:0">${S.agree.every(Boolean)?I.tick:''}</span><span class="nm">모두 동의해요</span></button>`;
+V.mailjoin=()=>os()+back('<button class="tap txt" data-a="login">로그인</button>')+`<div class="bd">${H('이메일로 가입해 주세요')}${email('이 주소로 확인 메일을 보내요.')}${pass('8자 이상','new-password')}<div style="margin-top:16px">${agreeAll()}${agree()}${err('agree')}</div></div><div class="foot">${err('net')?err('net')+'<div style="height:12px"></div>':''}${btn(S.busy?'가입하는 중':'가입하기','signup',S.busy?'disabled':'')}</div>`;
+V.login=()=>os()+back()+`<div class="bd">${H('다시 오셨네요')}<p class="sub">${S.manGo?'로그인하면 적어 둔 할 일로 바로 시작해요.':S.text.trim()?'로그인하면 적은 글로 바로 계획을 만들어요.':'쓰던 방법으로 로그인해 주세요.'}</p>${sns()}${link('이메일로 로그인하기','go:maillogin')}</div>`;
+V.maillogin=()=>os()+back()+`<div class="bd">${H('이메일로 로그인해 주세요')}${email('')}${pass('','current-password')}${link('비밀번호를 잊었어요','forgot','lt')}${S.tried?`<p class="sub" role="status" id="tried" tabindex="-1" style="margin-top:8px">${S.tried}</p>${link('다른 방법으로 로그인하기','login','lt')}`:''}</div><div class="foot">${err('net')?err('net')+'<div style="height:12px"></div>':''}${btn(S.busy?'로그인하는 중':'로그인하기','dologin',S.busy?'disabled':'')}</div>`;
+V.prov=()=>`<div class="os">${S.time}</div><div class="bd" style="padding-top:48px"><p class="cap">${S.prov} 화면</p><h1 tabindex="-1" style="margin-top:4px">${S.prov} 로그인</h1><p class="sub">이 화면은 ${fin(S.prov,'이','가')} 보여 줘요. 여기서는 자리만 잡았어요.</p></div><div class="foot lk">${btn('로그인했어요','provOk')}${link('취소','provNo','q')}</div>`;
+
+const left=()=>Math.max(0,Math.ceil((S.until-Date.now())/1000));
+V.mail=()=>{const n=S.sent,l=left();return os()+back()+`<div class="bd"><div class="env">${I.mail}</div>${H('메일을 확인해 주세요')}<div class="ad"><span style="padding:10px 0">${esc(S.email).replace('@','<wbr>@')}</span><button class="tap acc" data-a="fixmail">고치기</button></div><p class="sub">메일에 있는 버튼을 누르면 가입이 끝나요.</p><p class="cap" style="margin-top:24px" role="status" id="ms" tabindex="-1">${S.err.mail||(n>1?'주소가 맞는지 봐 주세요. 다른 이메일로도 가입할 수 있어요.':n?'다시 보냈어요. 맨 위에 있는 새 메일을 눌러 주세요.':'메일이 안 보이면 스팸함도 봐 주세요.')}</p><button class="note cap" data-a="login">이미 가입한 주소라면 메일이 오지 않아요. <u>로그인해 보세요.</u></button>${n>1?`<p class="cap" style="margin-top:8px">${fin(kinds(),'으로','로')} 가입했다면 그 방법으로 로그인해 주세요.</p>`:''}</div><div class="foot lk">${btn('메일함 열기','inbox')}${l?`<p class="link q" id="cd">${l}초 뒤에 다시 보낼 수 있어요</p>`:link('메일 다시 보내기','resend')}${link('메일에서 눌렀어요','pressed')}</div>`};
+V.inbox=()=>`<div class="os">${S.time}</div>${back()}<div class="bd"><p class="cap">휴대폰의 메일 앱</p>${S.nomail?`<h1 tabindex="-1" style="margin-top:4px">새 메일이 없어요</h1>`:`<h1 tabindex="-1" style="margin-top:4px">가입을 마치려면 눌러 주세요</h1><p class="sub">받는 사람 ${esc(S.email)}</p><p style="margin:24px 0">아래 버튼을 누르면 가입이 끝나요.</p>${btn('가입 마치기','confirm')}<p class="cap" style="margin-top:24px">가입한 적이 없으면 누르지 말고 지워 주세요.</p>`}</div>`;
+V.pressed=()=>`<div class="os">${S.time}</div><div class="hd"></div><div class="bd"><div class="env">${sv('<path d="m8 19 7 7 13-14"/>','#2B59FF',36,3)}</div>${H('가입이 끝났어요')}<p style="margin-top:12px">처음에 쓰던 앱이나 인터넷 창을 다시 열면 바로 계획을 만들어요.</p></div><div class="foot">${btn('여기서 계속하기','go:maillogin')}<p class="cap" style="text-align:center;margin-top:12px">비밀번호를 한 번 더 적어요.</p></div>`;
+
+const mkTop=(t,q)=>os()+`<div class="bd"><div class="hd1 mk ${q?'q':''} ${q===2?'two':''}">${H(t)}${q?'<button class="tap txt" data-a="quit">그만두기</button>':''}</div>`;
+V.making=()=>{const st=S.mk,w=S.text?`<div class="saved">${esc(S.text)}</div>`:'',prev=redoing()?link('보던 계획으로 돌아가기','toStart','q'):'';
+ if(st==='fail')return mkTop('계획을 만들지 못했어요')+`<p class="sub">${S.fails>1?'지금은 AI가 바쁜가 봐요. 직접 적어 시작하고, AI는 나중에 다시 부를 수 있어요.':'적은 글은 그대로 있어요.'}</p>${w}</div><div class="foot lk">${S.fails>1?btn('직접 적기','manual')+link('다시 만들기','remake'):btn('다시 만들기','remake')+link('직접 적기','manual','q')}${prev}</div>`;
+ if(st==='limit')return mkTop('오늘은 AI가 더 만들 수 없어요')+`<p class="sub">적은 글은 저장해 뒀어요. 내일 다시 만들거나 지금 직접 적을 수 있어요.</p>${w}</div><div class="foot lk">${btn('직접 적기','manual')}${prev||link('내일 할게요','tomorrow','q')}</div>`;
+ const A=S.drop?areas().slice(0,S.drop):[],n=A.flatMap(inArea).length;
+ /* title and boxes sit exactly where the next screen has them, so the boxes fill in place */
+ return mkTop(st==='off'?'연결이 끊겼어요':'적어 둔 글로<br>계획을 만들고 있어요',st==='off'?1:2)+`<p class="wait" role="status">${st==='off'?'다시 연결되면 이어서 보여 드려요.':st==='slow'?'조금 더 걸리고 있어요. 나갔다 와도 이어서 만들어요.':'10초쯤 걸려요.'}</p>${nine(Array(8).fill(0).map((_,i)=>A[i]?`<div class="in">${esc(A[i])}${num(inArea(A[i]))}</div>`:'<div></div>'),'sk',n?`<span>전체</span><b class="z0">${n}개</b>`:'')}${w}${S.member?'<p class="sub" style="margin-top:16px">지금 쓰는 계획은 그대로 있어요.</p>':''}</div>${st==='slow'?`<div class="foot lk">${link('직접 적기','manual','q')}</div>`:''}`};
+
+const SH={nine:['9칸 표',I.plan],list:['할 일 목록',I.list],map:['마인드맵',I.map]};
+const curve=(x1,y1,x2,y2)=>`<path d="M${x1} ${y1}C${(x1+x2)/2} ${y1} ${(x1+x2)/2} ${y2} ${x2} ${y2}" vector-effect="non-scaling-stroke"/>`;
+const label=a=>`aria-label="${esc(a)}, ${live()?mean(inArea(a))+'%':'할 일 '+inArea(a).length+'개'}"`;
+/* at large text a mind map has no room for its words, and neither have boxes with long ones */
+const eff=()=>S.z>1.3&&(S.shape==='map'||S.shape==='nine'&&areas().some(a=>a.split(' ').some(w=>w.length>4)))?'list':S.shape;
+/* only eight fit around the centre: what was added by hand sits right under them */
+const extra=A=>A.slice(8).map(a=>`<button class="card row extra" data-a="area:${esc(a)}"><span class="nm">${esc(a)}</span>${num(inArea(a))}${I.right}</button>`).join('');
+function shape(){const A=areas(),B=A.slice(0,8);
+ if(eff()==='list')return A.map(a=>`<button class="card area" data-a="area:${esc(a)}"><span class="ah">${esc(a)}${num(inArea(a))}</span><ul>${inArea(a).map(i=>`<li><span>${esc(i.n)}</span>${live()?(S.sel.has(i.id)||i.old?`<span class="${pct(i)?'acc':''}">${pct(i)}%</span>`:''):S.sel.has(i.id)?`<span class="acc">${word()}부터</span>`:''}</li>`).join('')}</ul></button>`).join('');
+ if(eff()==='map'){const pos=k=>k<4?[1,k+1]:[3,k-3];return`<div class="mm"><svg viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" stroke="#A3ABBA" stroke-width="1.5" aria-hidden="true">${B.map((_,k)=>{const[c,r]=pos(k),y=11+(r-1)*26;return c===1?curve(28,y,50,50):curve(72,y,50,50)}).join('')}</svg><div class="c">${whole()}</div>${B.map((a,k)=>{const[c,r]=pos(k);return`<button data-a="area:${esc(a)}" style="grid-column:${c};grid-row:${r}" ${label(a)}>${esc(a)}${num(inArea(a))}</button>`}).join('')}</div>`+extra(A)}
+ return nine(B.map(a=>`<button data-a="area:${esc(a)}" ${label(a)}>${esc(a)}${num(inArea(a))}</button>`),'',whole())+extra(A)}
+const shapeBtn=()=>`<button class="tap shp" data-a="sheet:shape" aria-haspopup="dialog">${SH[eff()][0]}${I.down}</button>`;
+const firstDay=()=>{let d=S.start;const c=chosen();if(!c.length)return d;while(!c.some(i=>dueOn(i,d))&&d<S.start+7)d++;return d};
+const dueN=()=>chosen().filter(i=>dueOn(i,S.start)).length;
+const restLine=()=>{const f=firstDay();return f>S.start?`${word()}은 쉬는 날이에요. 첫날은 ${D7[wd(f)]}요일이에요.`:''};
+const same=()=>S.sel.size===S.ai3.length&&S.ai3.every(i=>S.sel.has(i));
+V.start=()=>{const n=S.sel.size,ai=same();
+ const st=`<h2 class="${eff()==='list'?'':'h2s'}">${lead()} 이 ${n}개로 시작해요</h2><p class="sub">${S.told?'하나는 있어야 해서 처음 3개로 되돌렸어요.':restLine()||(ai?'AI가 먼저 하기 좋은 것으로 골랐어요.':`나머지 ${S.items.length-n}개는 계획에 그대로 있어요.`)}</p><div class="card first">${chosen().map(i=>`<button class="row" data-a="edit:${i.id}"><span class="nm">${esc(i.n)}<small>${rule(i)}</small></span>${I.right}</button>`).join('')}<button class="add" data-a="go:pick">${I.plus}더 고르기</button></div>`;
+ const per=`<div class="card" style="margin-top:16px"><button class="row" data-a="sheet:period"><span class="nm">${S.jan?'1월 1일부터':S.mode==='day'?'오늘부터':S.mode==='night'?md(S.start)+'부터':'내일부터'} ${year()>ymd(S.now)[0]?year()+'년 ':''}${md(S.end)}까지</span>${I.right}</button></div>`;
+ const redo=`<button class="redo" data-a="rewrite"><span>원하던 계획이 아닌가요?</span><span class="acc">다시 만들기</span></button>`,re=S.old?`<p class="under">지금 쓰는 ‘집 정리하기’와 함께 오늘 화면에 나와요.</p>`:'';
+ return os()+`<div class="bd"><div class="hd1">${H(title())}</div><button class="wish" data-a="sheet:wish" aria-label="바라는 것 고치기"><span>${esc(S.wish)}</span>${I.pen}</button><div class="hd1 bar2">${shapeBtn()}</div>${eff()==='list'?st+per+redo+'<h2 style="margin:32px 0 12px">계획 전체</h2>'+shape():shape()+redo+st+per}${re}</div><div class="foot">${S.err.start?`<p class="cap err" style="margin:0 0 12px" role="alert" id="e-start" tabindex="-1">${S.err.start}</p>`:''}${btn(S.starting?'시작하는 중':`이 ${n}개로 시작하기`,'begin',S.starting?'disabled':'')}</div>`};
+const pickFoot=()=>{const n=S.sel.size,d=dueN();return`${d>=20?`<p style="margin-bottom:12px;text-align:center">${word()} 할 일이 ${d}개예요. 다 못 해도 괜찮아요.</p>`:n&&!restLine()&&d>5?`<p style="margin-bottom:12px;text-align:center">${word()} 할 일은 ${d}개예요. 나중에 빼도 돼요.</p>`:n&&restLine()?`<p style="margin-bottom:12px;text-align:center">${restLine()}</p>`:''}${S.err.start?`<p class="cap err" style="margin:0 0 12px" role="alert" id="e-start" tabindex="-1">${S.err.start}</p>`:''}${btn(S.starting?'시작하는 중':n?n+'개로 시작하기':'하나 이상 골라 주세요','begin',n&&!S.starting?'':'disabled')}${!S.manual&&!same()?link('AI가 고른 3개로 되돌리기','reset'):''}`};
+V.pick=()=>{const top=S.manual?[]:S.ai3;return os()+back()+`<div class="bd pk">${H(S.manual?'먼저 할 것을 골라요':'더 하고 싶은 걸 골라요')}<p class="sub">고르지 않은 것은 계획에 그대로 있어요.</p>${top.length?`<h2 class="cap gt">AI가 고른 3개</h2><div class="card">${top.map(i=>pickRow(it(i))).join('')}</div>`:''}${areas().map(a=>{const l=S.items.filter(i=>i.a===a&&!top.includes(i.id));return l.length?`<h2 class="cap gt">${esc(a)}</h2><div class="card">${l.map(pickRow).join('')}</div>`:''}).join('')}</div><div class="foot" id="pf">${pickFoot()}</div>`};
+
+/* writing by hand: one box, a line is an item. How often is read from the words and shown back. */
+const QUICK=['물 한 잔 매일','산책 20분 주 3번','책 10쪽 읽기 매일','스트레칭 월수금','쓴 돈 적기 매일'];
+/* packages/core/src/habits/title.ts, types removed. It refuses whatever is unclear (D-50); then the line asks. */
+const TITLE=(()=>{
+const NATIVE = ['한', '두', '세', '네', '다섯', '여섯', '일곱'];
+const SINO = ['일', '이', '삼', '사', '오', '육', '칠'];
+const DAYS = '월화수목금토일';
+const NUM = String.raw `(?:\d+(?:[.,]\d+)*|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|스무|[일이삼사오육칠팔구십백천]+)`;
+const PER_DAY_UNIT = '(?:시간|분|회|번|쪽|페이지|장|잔|컵|리터|ml|l|개|끼|만\\s?보|천\\s?보|보|걸음|킬로|km|문제|단어|줄|문장|곡|편|챕터|세트|알|권|바퀴|가지|식|커밋|팩|글|포스팅)';
+const REFUSED = [
+    /이하|이내|미만|최대|넘지|넘기지|안에|까지만|하루\s?만에/,
+    new RegExp(`${NUM}\\s?[가-힣a-z]{1,3}만(?=\\s|$)`, 'i'),
+    new RegExp(`${NUM}\\s?[가-힣a-z]{1,3}?(?:으로|로)(?=\\s|$)`, 'i'),
+    /줄이|줄여|늘리|늘려|끊|참기|금지|금연|금주|제한|자제|피하|않|말기|(?:^|\s)[안덜못]\s/,
+    /매월|매달|달마다|매년|해마다|분기|격주|격일|격월|이틀|사흘|나흘|열흘|보름|매시간|(?:^|\s)월\s?\d+\s?[회번]/,
+    new RegExp(`${NUM}\\s?(?:달|개월)`),
+    new RegExp(`${NUM}\\s?(?:일|주|주일|시간|분)\\s?(?:에|마다)(?=\\s|$)`),
+    new RegExp(`(?:[02-9]|\\d{2,}|두|세|네)\\s?주(?:일)?(?=\\s|$|차)`),
+    new RegExp(`${NUM}\\s?(?:일|주|주일|년)\\s?(?:동안|간|연속|내내|채우|챌린지)`),
+    /챌린지|이번\s?달|(?:이번|다음|지난|첫|마지막)\s?주|[첫둘셋넷]째|\d월|요일(?:까지|부터)/,
+    new RegExp(`[${DAYS}](?:요일)?\\s?[~–-]\\s?[${DAYS}]`),
+    new RegExp(`${NUM}\\s?[~–,-]\\s?${NUM}\\s?[회번일]`),
+    /한두|두세|두어|서너|너댓|대여섯|몇\s?[번회일]|여러\s?번/,
+    /대회|참가|출전|여행|완주|휴가|연차|이직|입사|취업|합격|달성|성공|완성|다녀오|결혼식|걸리는/,
+    /(?:정하|고르|세우|짜|찾|알아보|구하|따|끝내|마치|바꾸|옮기|맞추|시작하)기$/,
+    /(?:^|\s)사기$|(?:등록|예약|신청|가입|구매|구입|결제|설치)(?:하기)?$/,
+    /(?<!습관\s?)만들기$/,
+];
+const VICES = /커피|카페인|(?:^|\s)술(?=\s|$|[을은])|음주|맥주|소주|와인|담배|야식|배달|외식|간식|군것질|디저트|치킨|라면|탄산|콜라|과자|밀가루|게임|유튜브|SNS|인스타|넷플릭스|휴대폰|핸드폰|스마트폰|쇼핑|택시|낮잠/i;
+const VICE_AS_WORK = /올리|업로드|촬영|편집|개발|공부|강의|운영/;
+const DESCRIBES_A_THING = /매일\s(?:\S+\s)?\S*(?:(?<!에)는|던|먹을|입을|읽을|쓸|할(?!\s일))\s/;
+const DAY_LIST = `[${DAYS}](?:요일)?(?:(?:\\s?[·/,]\\s?|\\s|[과와]\\s)?[${DAYS}](?:요일)?)*`;
+const END = '(?=\\s|$|마다|에\\s|에는\\s|엔\\s|은\\s)';
+const TIME = '(?:아침|점심|저녁|밤|새벽|오전|오후)';
+const PER_WEEK = new RegExp(`(?:^|\\s)(?:매\\s?)?주(?:에|당|간)?\\s?(?:` +
+    `(\\d+)\\s?[회번일]|(${NATIVE.join('|')})\\s?[번회]|([${SINO.join('')}])\\s?[회일]|(하루))` +
+    `(?![제차째정간])`);
+const COUNT = new RegExp(`(?:^|\\s)(?:(\\d+)\\s?[회번]|(${NATIVE.join('|')})\\s?[번회]|([${SINO.join('')}])\\s?회)(?=\\s|$|씩)`);
+function timesOf([, digits, native, sino]) {
+    if (digits)
+        return Number(digits);
+    if (native)
+        return NATIVE.indexOf(native) + 1;
+    return sino ? SINO.indexOf(sino) + 1 : 1;
+}
+function weekly(times, most) {
+    return times >= 1 && times <= most ? { kind: 'weekly_count', times_per_week: times } : null;
+}
+const EVERY_WEEK = /(?:^|\s)(?:매\s?주(?=\s|$|마다)|주마다)/;
+const EVERY_DAY = new RegExp(`(?:^|\\s)(?:매일(?=\\s|$|매일|같이|${TIME})|날마다|${TIME}마다|매\\s?끼(?=\\s|$|니|마다)|끼니마다)`);
+const PER_DAY = new RegExp(`(?:^|\\s)(?:하루(?:에)?|1일)\\s?(?:(?:물|책|영어|단어|운동|명상|스트레칭)\\s)?` +
+    `(?:${NUM}\\s?${PER_DAY_UNIT}|만\\s?보|하나(?=\\s|씩|$))`, 'i');
+function daySet(title) {
+    const named = /(?:^|\s)(?:매\s?주\s?)?(?:매\s?)?(평일|주중|주말)(?=\s|$|마다|에\s|에는\s|엔\s)/.exec(title);
+    if (named) {
+        const weekend = named[1] === '주말';
+        const rest = title.slice(named.index + named[0].length);
+        const before = title.slice(0, named.index);
+        return { days: weekend ? [6, 7] : [1, 2, 3, 4, 5], weekend, before, rest };
+    }
+    const listed = new RegExp(`(?:^|\\s)(매\\s?주\\s?)?(${DAY_LIST})(?:\\s?${TIME})?(마다)?${END}`).exec(title);
+    if (!listed)
+        return null;
+    const [all, everyWeek, list = '', every] = listed;
+    const names = list.replaceAll('요일', '');
+    const days = [...new Set([...names].map((name) => DAYS.indexOf(name) + 1))]
+        .filter((day) => day > 0)
+        .sort((a, b) => a - b);
+    if (list.length === 1)
+        return everyWeek || every ? 'unclear' : null;
+    const obvious = days.length >= 3 || (days.length === 2 && /[·/,]|요일/.test(list));
+    if (!everyWeek && !every && !obvious)
+        return null;
+    return {
+        days,
+        weekend: false,
+        before: title.slice(0, listed.index),
+        rest: title.slice(listed.index + all.length),
+    };
+}
+function repeatFromTitle(title) {
+    let text = title.normalize('NFC').trim().replace(/\s+/g, ' ');
+    if (/(?:일주일|1주일|한\s?주)\s?(?:동안|간|내내)/.test(text))
+        return null;
+    text = text.replace(/(^|\s)(?:일주일|1주일|한\s?주|1주)(?:에|당)?(?=\s|$)/g, '$1주');
+    if (REFUSED.some((pattern) => pattern.test(text)))
+        return null;
+    if (VICES.test(text) && !VICE_AS_WORK.test(text))
+        return null;
+    if (DESCRIBES_A_THING.test(text) && !/습관/.test(text))
+        return null;
+    const set = daySet(text);
+    const week = PER_WEEK.exec(text);
+    if (set === 'unclear')
+        return null;
+    const others = set ? `${set.before} ${set.rest}` : text;
+    const everyDay = EVERY_DAY.test(others);
+    const perDay = PER_DAY.test(others);
+    if (set) {
+        const count = COUNT.exec(others);
+        if (!set.weekend && (week || count))
+            return null;
+        if (everyDay || perDay) {
+            const next = set.rest.replace(/^(?:마다|에는|에|엔|은)?/, '');
+            const start = [EVERY_DAY, PER_DAY].some((pattern) => pattern.exec(next)?.index === 0);
+            if (!start)
+                return null;
+        }
+        if (!set.weekend)
+            return { kind: 'weekdays', weekdays: set.days };
+        const said = week ?? count;
+        return weekly(said ? timesOf(said) : 1, 2);
+    }
+    if (week) {
+        if (everyDay)
+            return null;
+        return weekly(timesOf(week), 7);
+    }
+    if (EVERY_WEEK.test(text)) {
+        if (everyDay || perDay || new RegExp(`${NUM}\\s?[회번](?=\\s|$|씩)`).test(text))
+            return null;
+        return weekly(1, 7);
+    }
+    return everyDay || perDay ? { kind: 'daily' } : null;
+}
+return{repeatFromTitle,PER_WEEK,DAY_LIST,END,TIME};
+})();
+const MARK=/^(?:[-–—•·*□☐○●✓]|\[[ xX]?\]|\d+[.)]|[①-⑳])(?:\s+|$)/;
+function readLine(n){
+ const q=TITLE.repeatFromTitle(n),t=n.replace(/(^|\s)(?:일주일|1주일|한\s?주|1주)(?:에|당)?(?=\s|$)/g,'$1주');
+ const r=!q?{f:'o',ask:1}:q.kind==='daily'||q.times_per_week===7||q.weekdays&&q.weekdays.length===7?{f:'d'}:q.kind==='weekly_count'?{f:'n',times:q.times_per_week}:{f:'w',days:q.weekdays.map(d=>D7[d-1]).join('')};
+ /* the words that now stand under the name leave the name */
+ const cut=!q||/주말/.test(n)?null:r.f==='d'?/(^|\s)(?:매일|날마다)(?=\s|$)/:r.f==='n'?new RegExp('(?:'+TITLE.PER_WEEK.source+'|(?:^|\\s)매\\s?주)(?:씩)?(?=\\s|$)'):new RegExp('(?:^|\\s)(?:매\\s?주\\s?)?(?:평일|주중|'+TITLE.DAY_LIST+')(?:마다|에)?(?=\\s|$)');
+ const name=(cut?t.replace(cut,' ').replace(/\s+/g,' ').replace(/^[\s,]+|[\s,]+$/g,''):'')||n;
+ return{id:mid++,n:name,r0:JSON.stringify(q),a:'할 일',days:'월수금',times:3,due:null,t:/아침/.test(n)?'a':/저녁|밤|자기 전/.test(n)?'p':'',...r}}
+let mid=1000;
+/* a line that did not change keeps what was set on it; one being corrected keeps it too, unless its own words now say something else */
+const manLines=()=>{const seen={},memo=S.memo||(S.memo={}),prev=S.prev||[],rows=(S.hand||'').split(/\r?\n/).map(s=>s.trim().replace(MARK,'').trim()).filter(Boolean);
+ return S.prev=rows.map((s,i)=>{const k=s+'#'+(seen[s]=(seen[s]||0)+1);if(!memo[k]){const l=memo[k]=readLine(s),p=prev[i];if(p&&p.set&&rows.length===prev.length&&p.r0===l.r0)Object.assign(l,{f:p.f,days:p.days,times:p.times,due:p.due,due0:p.due0,t:p.t,ask:0,set:1})}return memo[k]})};
+/* the plan written by hand is its own draft: the AI plan waits in S.stash until this one has started */
+function useHand(){const L=manLines(),had=S.hsel;S.stash=redoing()?{items:S.items,sel:S.sel,ai3:S.ai3,wish:S.wish}:null;
+ L.forEach((l,i)=>l.a=i<8?'할 일':'할 일 '+(Math.floor(i/8)+1));S.items=L;S.manual=1;S.ai3=[];S.wish=S.moved===S.text||S.text.length>200?'':S.text.trim();
+ let p=L.length<=5?L:had?L.filter(l=>had.has(l.id)):[];if(!p.length)p=L.slice(0,3);S.sel=new Set(p.map(l=>l.id))}
+function dropHand(){S.hsel=S.sel;const b=S.stash||{items:[],sel:new Set(),ai3:[],wish:''};Object.assign(S,b,{stash:null,manual:0})}
+function addHand(sel){const L=manLines(),seen=S.placed||new Set(),was=sel||S.sel;L.forEach(l=>{l.a='직접 적은 일';l.hand=1});
+ const p=L.filter((l,i)=>seen.has(l.id)?was.has(l.id):L.length<=5||i<3);S.items=[...S.items.filter(i=>!i.hand),...L];
+ S.sel=new Set([...[...S.sel].filter(x=>S.items.some(i=>i.id===x&&!i.hand)),...p.map(l=>l.id)]);S.placed=new Set(L.map(l=>l.id));S.added=L.length>0}
+function handOver(){S.manGo=0;const add=redoing()&&S.hm==='add';
+ if(add){addHand();S.back=[];go('start',1);return}
+ useHand();if(S.items.length>5){if(S.scr!=='manual')S.back=['write','manual'];else S.back.push('manual');go('pick',1);return}
+ if(S.scr!=='manual'){S.back=['write'];go('manual',1)}commit('man')}
+const readBack=()=>{const L=manLines(),q=QUICK.filter(x=>!L.some(l=>l.n===readLine(x).n));
+ return(L.length>64?`<p class="err" role="alert">${L.length-64}줄이 남았어요. 지우거나 합쳐 주세요.</p>`:'')+(L.length<8&&q.length?`<p class="cap" style="margin-top:16px">눌러서 더할 수 있어요</p><div class="chips" style="margin-top:8px">${q.map(x=>`<button class="chip" data-a="quick:${x}">${x}</button>`).join('')}</div>`:'')
+ +(L.length?`<h2 style="margin:32px 0 12px">이렇게 할게요</h2><div class="card">${L.map(l=>`<button class="row" data-a="edit:${l.id}"><span class="nm">${esc(l.n)}<small>${rule(l)}</small></span>${I.right}</button>`).join('')}</div>`:'')};
+const manFoot=()=>{const n=manLines().length,add=redoing()&&S.hm==='add';return(S.err.man?`<p class="cap err" style="margin:0 0 12px" role="alert" id="e-man" tabindex="-1">${S.err.man}</p>`:'')+btn(S.starting?'시작하는 중':add&&(n||S.added)?n?n+'개를 계획에 더하기':'더했던 것 빼기':!n?'하나만 적어도 시작할 수 있어요':(S.user?'':'가입하고 ')+(n>5?'먼저 할 것 고르기':n+'개로 시작하기'),'manGo',!S.starting&&(n&&n<=64||add&&!n&&S.added)?'':'disabled')};
+V.manual=()=>os()+back()+`<div class="bd">${H('할 일을 한 줄에 하나씩 적어 주세요')}${S.text&&S.moved!==S.text?`<p class="sub">${esc(S.text)}</p>`:''}${S.stash||redoing()?`<div class="seg" role="group" aria-label="AI가 만든 계획과 함께 쓸지" style="margin-top:16px">${[['add','AI 계획에 더하기'],['only','내가 적은 것만 쓰기']].map(([k,n])=>`<button class="chip ${S.hm===k?'on':''}" style="padding:8px" data-a="hm:${k}" aria-pressed="${S.hm===k}">${n}</button>`).join('')}</div><p class="cap" style="margin-top:8px">${S.hm==='add'?'AI가 만든 계획과 고른 것은 그대로 있어요.':'시작하기 전까지 AI가 만든 계획은 그대로 있어요.'}</p>`:''}<textarea class="fld" style="min-height:130px" data-f="hand" aria-label="할 일, 한 줄에 하나씩" placeholder="물 한 잔 매일&#10;산책 20분 주 3번&#10;스트레칭 월수금&#10;여권 새로 만들기">${esc(S.hand||'')}</textarea><p class="cap" style="margin-top:8px">여기에 적은 글은 AI로 보내지 않아요.</p><div id="rd">${readBack()}</div></div><div class="foot" id="mf">${manFoot()}</div>`;
+
+/* today */
+const OLD={id:'old',n:'설거지 바로 하기',f:'d',t:'p',a:'집',old:1};
+function todayList(){
+ const d=S.now<S.start?firstDay():S.now;let l=chosen().filter(i=>S.now<S.start?dueOn(i,d):dueOn(i,S.now));
+ if(S.now>=S.start)l=l.filter(i=>i.f!=='o'||!i.fin||i.fin===S.now);
+ if(S.old)l=[OLD,...l];
+ const k=i=>i.f==='o'&&i.due&&i.due-Math.max(S.now,S.start)<=2?0:i.t==='a'?1:i.t==='p'?3:2;return l.map((i,x)=>[k(i),x,i]).sort((a,b)=>a[0]-b[0]||(b[2].f==='d')-(a[2].f==='d')||a[1]-b[1])}
+const tickDay=()=>S.now;
+const ticked=i=>i.f==='o'?!!i.fin:done(i,tickDay());
+V.today=()=>{
+ if(S.old===2)return os()+`<div class="bd"><div class="hd1" style="margin-bottom:16px">${H(full(S.now))}${gear()}</div><div class="card">${habit(OLD)}</div></div>`+tabs(0);
+ const L=todayList(),pre=S.now<S.start&&!S.old,all=L.length&&L.every(x=>ticked(x[2])),any=L.some(x=>ticked(x[2]));const f=L.find(x=>x[2].f==='d')||L[0],open=chosen().filter(i=>!i.fin),DONE1='첫날을 시작했어요. 나머지는 천천히 해도 돼요.';
+ const marks=S.items.flatMap(i=>i.fin?[i.fin]:S.ticks[i.id]||[]),first=marks.length>0&&marks.every(d=>d===S.now);
+ let talk='',ask='',gh='';
+ if(pre||S.mode==='night'&&!S.woke){
+  const w=S.jan?'1월 1일부터 시작해요. 그 전에 해도 돼요.':S.mode==='night'?'자고 일어나서 시작해요. 지금 해도 돼요.':'내일부터예요. 오늘 미리 해도 돼요.';
+  if(!S.app)talk=w+'<br>내일 아침에 이 주소로 다시 오면 돼요.';
+  else if(!S.asked){talk=(S.jan?'1월 1일부터예요.':S.mode==='night'?'자고 일어나서 시작해요.':'내일부터예요.')+' 아침 8시에 알려 드릴까요?';ask=`<div class="ask"><button class="chip acc" data-a="alarm:1">알려 주세요</button><button class="chip" data-a="alarm:0">괜찮아요</button></div>`}
+  else talk=S.asked===1?'아침 8시에 알려 드릴게요.':w}
+ else if(all)talk='오늘 할 일을 다 했어요.';
+ else if(!chosen().length)talk='지금 하고 있는 일이 없어요. 계획에서 골라 시작할 수 있어요.';
+ else if(!open.length)talk='고른 일을 다 끝냈어요. 계획에서 다음 할 일을 골라 보세요.';
+ else if(!L.length)talk=(()=>{let d=S.now+1;while(!open.some(i=>dueOn(i,d))&&d<S.now+8)d++;const x=open.find(i=>dueOn(i,d));return x?`오늘은 쉬는 날이에요. 다음은 ${D7[wd(d)]}요일, ${esc(fin(x.n,'이에요','예요'))}.`:''})();
+ else if(S.old&&S.now<S.start)talk='새 계획은 내일부터예요. 오늘 미리 해도 돼요.';
+ else if(any&&first)talk=DONE1;
+ else if(!marks.length){talk=`하나만 해도 돼요. ${esc(f[2].n)}부터 해 볼까요?`;gh=DONE1}
+ const G=L.length>9?['기한이 가까운 것','아침','아무 때나','저녁'].map((h,k)=>[h,L.filter(x=>x[0]===k)]).filter(g=>g[1].length):[['',L]];
+ const hid=open.filter(i=>!L.some(x=>x[2]===i)).length,rest=S.items.filter(i=>!S.sel.has(i.id)&&!i.fin).length;
+ return os()+`<div class="bd"><div class="hd1">${H(full(S.now))}${gear()}</div><div class="talk" role="status" ${S.th?`style="min-height:${S.th}px"`:''}><span>${talk}</span>${gh?`<span class="gh" aria-hidden="true">${gh}</span>`:''}</div>${ask}${G.map(([h,l])=>l.length?`${h?`<p class="cap gt">${h}</p>`:''}<div class="card">${l.map(x=>habit(x[2])).join('')}</div>`:'').join('')}<p class="under">${hid?`고른 것 중 ${hid}개는 하는 날에 나와요.<br>`:''}${rest?`나머지 ${rest}개는 계획에 있어요.`:''}</p></div>`+tabs(0)};
+function habit(i){const t=ticked(i),from=i.old?S.now-3:st(i);let s=rule(i);
+ if(i.f==='n'){const g=goal(i,wk(Math.max(S.now,S.start)));if(g.n<i.times)s+=`<br>이번 주는 ${g.n}번만 하면 돼요`}
+ if(S.old===1)s+=`<br>${i.old?'집 정리하기':esc(S.wish||title())}`;
+ return`<div class="h"><button class="ck ${t?'on':''} ${S.pop===i.id?'pop':''}" data-a="tick:${i.id}" aria-pressed="${t}" aria-label="${esc(i.n)}${t?', 했어요':', 아직 안 했어요'}"><i>${t?I.tick:I.faint}</i></button><div class="tx"><button class="op" data-a="${i.old?'':'edit:'+i.id}"><span>${esc(i.n)}<small>${s}</small></span>${I.right}</button>${week(i,S.now,from)}</div></div>`}
+V.plan=()=>{const D=[...(S.old?[OLD]:[]),...chosen()],fin=D.filter(i=>i.fin),on=D.filter(i=>!i.fin);
+ return os()+`<div class="bd"><div class="hd1">${H(title())}${gear()}</div>${S.wish||S.old===2?(S.old===2?'<p style="color:var(--small)">집 정리하기</p>':`<button class="plain" data-a="sheet:wish"><span>${esc(S.wish)}</span></button>`):''}<div class="hd1 bar2">${shapeBtn()}<button class="tap" style="margin:0;justify-content:flex-end" data-a="sheet:print">인쇄</button></div>${shape()}<p class="cap" style="margin-top:12px;text-align:center">아직 시작하지 않은 일도 함께 셌어요.</p>${on.length?`<h2 style="margin:32px 0 12px">하고 있는 일</h2><div class="card">${on.map(i=>{const p=pct(i),c=(S.ticks[i.id]||[]).length;return`<div class="it"><p class="cap">${esc(i.a)}</p><div class="l"><span>${esc(i.n)}</span><span class="r">${c?`<span class="cap">${c}${i.f==='d'?'일':'번'}</span>`:''}<b class="${p?'acc':'sub'}">${p}%</b></span></div><div class="bar"><i style="width:${p}%"></i></div></div>`}).join('')}</div>`:''}${fin.length?`<h2 style="margin:32px 0 12px">끝낸 일</h2><div class="card">${fin.map(i=>`<div class="it"><p class="cap">${esc(i.a)}</p><div class="l"><span>${esc(i.n)}</span><b class="acc" style="font-weight:500">끝냄</b></div></div>`).join('')}</div>`:''}</div>`+tabs(1)};
+
+/* sheets */
+const hdr=(t,x)=>`<div class="top"><h2 tabindex="-1" id="sh">${t}</h2>${x||`<button class="tap" data-a="shut" aria-label="닫기">${I.x}</button>`}</div>`;
+const ok='<button class="tap acc" data-a="shut" style="padding:0 12px">완료</button>';
+const T={
+ google:()=>hdr('AI가 글을 읽어요')+'<p>계획을 만들 때 적은 글을 Google AI로 보내요. 이메일은 보내지 않아요.</p><p style="margin-top:12px">Google이 이 글을 서비스를 고치는 데 쓸 수 있어요. 병 이름이나 통장 금액 같은 것은 빼고 적어 주세요.</p><p style="margin-top:12px">보내고 싶지 않으면 AI 없이 직접 적을 수 있어요.</p>',
+ print:()=>hdr('인쇄')+'<p class="sub">이 자리에 인쇄가 나와요.</p>',
+ set:()=>hdr('설정')+'<p class="sub">이 자리에 설정이 나와요.</p>',
+ law0:()=>hdr('이용약관')+'<p class="sub">이 자리에 이용약관 전체가 나와요.</p>',law1:()=>hdr('개인정보 수집과 이용')+'<p class="sub">이 자리에 전체 글이 나와요.</p>',
+ agree:()=>hdr('이것만 확인해 주세요')+agreeAll()+agree()+(S.agree.every(Boolean)?'':'<p class="cap" id="why" style="margin-top:16px">두 가지에 모두 동의하면 누를 수 있어요.</p>')+btn(S.manGo?'동의하고 시작하기':'동의하고 계획 만들기','snsAgree',S.agree.every(Boolean)?'':'disabled aria-describedby="why"'),
+ shape:()=>hdr('어떤 모양으로 볼까요?')+Object.entries(SH).filter(([k])=>k!=='map'||S.z<=1.3).map(([k,[n,i]])=>`<button class="row" data-a="shape:${k}" aria-pressed="${eff()===k}" style="min-height:56px"><span style="color:#454C59;margin-right:4px">${i}</span><span class="nm">${n}</span>${eff()===k?I.blue:''}</button>`).join('')+'<p class="cap" style="margin-top:12px">모양을 바꿔도 내용은 같아요.</p>',
+ wish:()=>hdr('바라는 것',ok)+`<textarea class="fld" data-f="wish" aria-label="바라는 것" style="margin-top:0" ${inv('wish')}>${esc(S.wish)}</textarea>${err('wish')}<p class="cap" style="margin-top:8px">이 문장만 바뀌어요. 할 일은 그대로예요.</p>`,
+ period:()=>hdr('언제부터 언제까지 할까요?',ok)+(ymd(S.now)[1]>=11&&base()<day(ymd(S.now)[0]+1,1,1)?`<div class="seg"><button class="chip ${S.jan?'':'on'}" data-a="jan:0">${S.mode==='eve'?'내일부터':'오늘부터'}</button><button class="chip ${S.jan?'on':''}" data-a="jan:1">1월 1일부터</button></div>`:'')+`<p class="cap lb">끝나는 날</p>${dates('end',S.end)}${(n=>n&&title()!==year()+'년'?`<p class="cap" role="status" style="margin-top:8px">기한이 더 뒤였던 ${n}개는 끝나는 날에 맞췄어요. 끝나는 날을 미루면 돌아와요.</p>`:'')(S.items.filter(i=>i.f==='o'&&i.due0>S.end).length)}`,
+ hard:()=>hdr('많이 힘드신가 봐요')+'<p>지금 이야기할 곳이 있어요.</p><p style="margin-top:12px">자살예방상담전화 109, 24시간</p>'+btn('전화하기','call')+link('글 고치기','shut','q'),
+ area:a=>hdr(esc(a))+`<div class="pk">${inArea(a).map(live()?i=>`<button class="row" data-a="edit:${i.id}"><span class="nm">${esc(i.n)}<small>${rule(i)}</small></span>${S.sel.has(i.id)||i.old?`<span class="acc" style="white-space:nowrap">하는 중</span>`:''}${I.right}</button>`:pickRow).join('')}${live()&&S.old!==2?`<button class="add" data-a="addItem:${esc(a)}">${I.plus}할 일 더하기</button>`:''}</div>`,
+ edit:id=>{const i=cur();
+  return hdr(i.fresh?'할 일 더하기':'할 일 고치기',ok)+(S.scr==='manual'?`<p>${esc(i.n)}</p>`:`<textarea class="fld one" rows="1" style="margin:0;min-height:56px" data-f="iname" aria-label="이름" ${i.fresh?'placeholder="할 일"':''} ${inv('iname')}>${esc(i.n)}</textarea>${err('iname')}`)+`<div id="er">${editRest(i)}</div>`}};
+function editRest(i){const seg=(l,k,c)=>l.map(([v,n])=>`<button class="chip ${c===v?'on':''}" data-a="${k}:${v}" aria-pressed="${c===v}">${n}</button>`).join('');
+ return`<p style="margin:20px 0 8px">얼마나 자주 할까요?</p><div class="seg">${seg([['d','매일'],['w','요일 정하기'],['n','일주일에 몇 번'],['o','한 번만']],'freq',i.ask?null:i.f)}</div>
+  ${i.f==='w'?`<div class="d7">${[...D7].map(d=>`<button class="${i.days.includes(d)?'on':''}" data-a="wday:${d}" data-mark aria-pressed="${i.days.includes(d)}">${d}</button>`).join('')}</div>${err('wday')}`:''}
+  ${i.f==='n'?`<div class="d7">${[1,2,3,4,5,6].map(d=>`<button class="${i.times===d?'on':''}" data-a="times:${d}" data-mark aria-pressed="${i.times===d}" aria-label="${d}번">${d}</button>`).join('')}<span aria-hidden="true">번</span></div>`:''}
+  ${i.ask?'':i.f==='o'?`<p style="margin:20px 0 8px">언제까지 할까요?</p><div class="seg">${seg([['1','날짜 정하기'],['','정하지 않기']],'dued',i.due?'1':'')}</div>${i.due?dates('due',i.due):''}`:`<p style="margin:20px 0 8px">언제 할까요?</p><div class="seg t">${seg([['a','아침'],['','아무 때나'],['p','저녁']],'tod',i.t)}</div>`}
+  ${S.scr==='start'&&inArea(i.a).some(x=>!S.sel.has(x.id))?`<div style="height:8px"></div>${link('다른 것으로 바꾸기','swap:'+i.id,'lt')}`:''}
+  ${!live()||i.old||i.fin||S.scr==='manual'?'':S.sel.has(i.id)?`<div style="height:8px"></div>${link('그만하기','stopItem:'+i.id,'q lt')}<p class="cap">계획에는 그대로 남아요. 지금까지 한 것도 지워지지 않아요.</p>`:btn((S.now<S.start?word():'오늘')+'부터 하기','startItem:'+i.id)}`}
+const dates=(k,n)=>{const[,m,d]=ymd(n),y=ymd(n)[0],last=ymd(day(m===12?y+1:y,m===12?1:m+1,1)-1)[2];return`<div class="sel">${[['m','월',12,m],['d','일',last,d]].map(([p,u,c,v])=>`<label><select data-s="${k}:${p}" aria-label="${u}">${Array(c).fill(0).map((_,i)=>`<option value="${i+1}" ${i+1===v?'selected':''}>${i+1}${u}</option>`).join('')}</select>${I.down}</label>`).join('')}</div>`};
+
+/* draw */
+let lastKey='',lastF='';
+/* the line over a fixed button shows only while something is still below it */
+const edge=()=>{const b=PH.querySelector('.bd'),f=PH.querySelector('.foot');if(b&&f)f.classList.toggle('more',!PH.matches('.big.s-write')&&b.scrollTop+b.clientHeight<b.scrollHeight-1)};
+function draw(focus){
+ const ae=document.activeElement,af=ae&&PH.contains(ae)&&ae.dataset.f,at0=af&&[ae.selectionStart,ae.selectionEnd];
+ const key=S.scr,old=PH.querySelector('.bd'),y=old&&lastKey===key?old.scrollTop:(S.pos||{})[key]&&S.popback?S.pos[key]:0,sh=PH.querySelector('.sheet'),sy=sh?sh.scrollTop:0;
+ PH.className=`s-${S.scr} ${S.z>1.3?'big':''} ${['prov','inbox','pressed'].includes(S.scr)?'other':''}`;PH.style.setProperty('--z',S.z);
+ PH.innerHTML=V[S.scr]()+(S.sheet?`<button class="dim" data-a="shut" aria-label="닫기" tabindex="-1"></button><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh">${T[S.sheet[0]](S.sheet[1])}</div>`:'');
+ const b=PH.querySelector('.bd');if(b)b.scrollTop=y;const s2=PH.querySelector('.sheet');if(s2)s2.scrollTop=sy;
+ if(S.sheet)[...PH.children].forEach(c=>{if(!c.matches('.sheet,.dim'))c.inert=true});
+ if(lastKey!==key){PH.scrollTop=0;const h=PH.querySelector('h1');if(h&&!focus)h.focus({preventScroll:true})}
+ lastKey=key;S.popback=0;S.pop=null;
+ if(focus){const e=PH.querySelector(focus);if(e)e.focus({preventScroll:true})}
+ else if(af&&lastF===key){const e=PH.querySelector(`[data-f="${af}"]`);if(e)e.focus({preventScroll:true})}
+ lastF=key;const ne=document.activeElement;if(af&&ne.dataset&&ne.dataset.f===af&&at0[0]!=null)try{ne.setSelectionRange(...at0)}catch{}
+ else if(ne.matches('textarea')&&PH.contains(ne))ne.setSelectionRange(ne.value.length,ne.value.length);
+ if(S.scr==='mail'&&left()&&!S.iv)S.iv=setInterval(()=>{const c=$('#cd'),l=left();if(!l||!c){clearInterval(S.iv);S.iv=0;draw()}else c.textContent=l+'초 뒤에 다시 보낼 수 있어요'},500);
+ edge();panel()}
+PH.addEventListener('scroll',edge,true);
+const go=(s,keep)=>{stop();const b=PH.querySelector('.bd');S.pos={...(S.pos||{}),[S.scr]:b?b.scrollTop:0};if(!keep)S.back.push(S.scr);S.err={};S.sheet=null;S.busy=0;S.th=0;if(s!=='start')S.told=0;S.scr=s;draw()};
+const say=t=>{$('#say').textContent=t};
+const net=k=>{if(!S.offline)return 0;S.err={[k]:'인터넷에 연결되면 이어서 할 수 있어요. 적은 글은 그대로 있어요.'};draw();return 1};
+
+/* The one gate before the AI, whichever way someone came in: consent, crisis words, length, then blank, short or meaningless.
+   When something stops it, the person is on 한 줄 적기 and sees why. */
+function blocked(){const t=S.text.trim();let e='',k='';
+ if(/죽고 ?싶|자살|사라지고 ?싶|죽을래/.test(t))k='hard';else if(t.length>200)k='over';
+ else if(!t)e='한두 줄만 적어 주세요.';else if(t.length<4)e='조금만 더 적어 주세요. 예: 엄마랑 여행 가기';
+ else if(!S.asked1&&/^[ㄱ-ㅎㅏ-ㅣ\s~!.?]+$/.test(t))k='unclear';
+ if(!k&&!e)return 0;
+ if(S.scr!=='write')go('write',1);S.kept='';S.err=e?{text:e}:{};S.over=k==='over';
+ if(k==='hard')S.sheet=['hard',null,'textarea'];
+ if(k==='unclear'){S.unclear=1;S.asked1=1;S.chips=new Set()}
+ draw(k==='hard'?'.sheet h2':k==='unclear'?'.chip':'textarea');return 1}
+function askAI(){if(!S.consent){consent();return}if(blocked())return;S.back=[];S.mk='';S.drop=0;go('making',1);run()}
+const consent=()=>{S.agree=[0,0];S.sheet=['agree'];draw('.sheet h2')};
+/* someone is signed in: an account we know has agreed before, a new one is asked now */
+function signed(){S.busy=0;if(S.exists){S.member=1;S.old=2;S.consent=1}S.consent?enter():consent()}
+function enter(){S.user=1;S.sheet=null;S.known='';if(S.manGo){handOver();return}
+ S.back=[];if(!S.text.trim()){S.kept='';go(S.old?'today':'write',1);return}askAI()}
+/* starting: nothing of the draft is let go before the answer is in */
+function commit(k){if(S.offline||S.saveFail){S.saveFail=0;if(k==='man')dropHand();S.err={[k]:'시작하지 못했어요. 다시 눌러 주세요. 고른 것은 그대로 있어요.'};draw('#e-'+k);return}
+ S.starting=1;S.err={};draw();later(500,()=>{S.starting=0;S.stash=null;if(S.old)S.old=1;S.back=[];S.started=1;S.time=S.mode==='eve'?'21:03':S.clock;go('today',1)})}
+function run(){
+ if(S.ai==='slow'){later(1500,()=>{S.mk='slow';draw()});return}
+ if(S.ai==='fail'){later(1800,()=>{S.fails++;S.mk='fail';draw('h1')});return}
+ if(S.ai==='limit'){later(1200,()=>{S.mk='limit';draw('h1')});return}
+ if(S.ai==='cut'){later(1200,()=>{S.mk='off';draw('h1')});return}
+ if(S.ai==='unclear'){later(1800,()=>{S.ai='ok';S.unclear=1;S.asked1=1;S.chips=new Set();go('write',1)});return}
+ later(2600,finish)}
+function finish(){stop();makePlan();S.drop=0;S.mk='';const step=()=>{S.drop++;draw();if(S.drop<8)later(90,step);else later(700,()=>{S.time='21:00';if(S.mode!=='eve')S.time=S.clock;go('start',1)})};step()}
+const none=()=>{if((S.scr==='start'||S.scr==='pick')&&!S.manual&&!S.sel.size){S.sel=new Set(S.ai3);S.told=1}};
+const shut=()=>{const e=S.sheet;if(!e)return;const i=e[0]==='edit'?cur():null;
+ if(i&&i.fresh&&!i.n.trim())S.items=S.items.filter(x=>x!==i);else if(i&&S.err.iname)return;
+ if(e[0]==='wish'&&!S.wish.trim()){S.err={wish:'비워 두면 저장할 수 없어요. 한 글자라도 적어 주세요.'};draw('[data-f=wish]');return}
+ if(i)i.fresh=0;none();S.err={};S.sheet=e[3]||null;draw((e[3]?'.sheet ':'')+(e[2]||'h2'))};
+const touch=()=>{const i=cur();i.ask=0;i.set=1;return i};
+const cur=()=>S.scr==='manual'?manLines().find(l=>l.id===+S.sheet[1]):it(S.sheet[1]);
+const openManual=()=>{S.unclear=0;go('manual')};
+const base=()=>S.mode==='eve'?S.now+1:S.now;
+
+const A={
+ back(){stop();S.busy=0;none();if(S.scr==='pick'&&S.manual)dropHand();if(S.scr==='manual')S.manGo=0;if(S.scr==='maillogin'||S.scr==='login')S.tried='';
+  S.scr=S.back.pop()||'write';S.err={};S.sheet=null;S.popback=1;draw()},
+ go:a=>go(a),shut,login(){S.tried='';go('login')},close(){go('today',1)},toStart(){S.unclear=0;S.back=[];go('start',1)},
+ sheet(a){S.err={};S.sheet=[a,null,`[data-a="sheet:${a}"]`,S.sheet];draw('.sheet h2')},
+ make(){S.err={};S.nochange=0;
+  if(S.unclear){if(S.chips.size)S.text=S.text.trim()+'. '+[...S.chips].join(', ');S.unclear=0}
+  if(blocked())return;
+  if(S.offline){S.err.text='인터넷에 연결되면 이어서 할 수 있어요. 적은 글은 그대로 있어요.';draw('#e-text');return}
+  if(redoing()&&S.text.trim()===S.planText.trim()){S.nochange=1;draw('textarea');return}
+  S.manGo=0;S.user?askAI():go('join')},
+ chip(c){S.chips.has(c)?S.chips.delete(c):S.chips.add(c);draw(`[data-a="chip:${c}"]`)},
+ manual(){openManual()},move(){const t=S.text;if(S.moved!==t){const l=(/\n/.test(t)?t.split(/\r?\n/):t.split(/(?<=[.!?])\s+|,\s*/)).map(s=>s.trim()).filter(Boolean),have=(S.hand||'').split('\n').map(s=>s.trim()).filter(Boolean);S.hand=[...have,...l.filter(x=>!have.includes(x))].join('\n');S.moved=t}openManual()},
+ hm(k){S.hm=k;draw(`[data-a="hm:${k}"]`)},
+ quick(x){const h=(S.hand||'').replace(/\s+$/,'');S.hand=(h?h+'\n':'')+x+'\n';draw('[data-f=hand]');const e=document.activeElement;if(e.setSelectionRange)e.setSelectionRange(S.hand.length,S.hand.length);say(x+', 더했어요')},
+ sns(p){if(net('sns'))return;S.prov=p;go('prov')},provNo(){S.back.pop();const f=S.pfrom||'join';S.scr=f;S.err={sns:`${S.prov} 로그인을 그만뒀어요. 다른 방법으로도 할 수 있어요.`};draw()},
+ provOk(){S.back.pop();S.scr=S.pfrom||'join';S.err={};signed()},
+ snsAgree(){if(!S.agree.every(Boolean))return;S.consent=1;S.time='20:52';enter()},
+ agree(i){if(i==='all')S.agree=S.agree.every(Boolean)?[0,0]:[1,1];else S.agree[i]=S.agree[i]?0:1;delete S.err.agree;draw(`[data-a="agree:${i}"]`)},see(){S.see=!S.see;draw('[data-a=see]')},
+ signup(){S.err={};if(!/^\S+@\S+\.\S+$/.test(S.email))S.err.email='이메일 주소를 다시 확인해 주세요.';if(S.pw.length<8)S.err.pw='8자 이상으로 정해 주세요.';if(!S.agree.every(Boolean))S.err.agree='필수 항목에 동의하면 가입할 수 있어요.';
+  if(Object.keys(S.err).length){draw(S.err.email?'#em':S.err.pw?'#pw':'#e-agree');const e=document.activeElement;e.scrollIntoView({block:'nearest'});return}
+  if(net('net'))return;S.busy=1;draw();later(700,()=>{S.busy=0;S.consent=1;if(S.exists&&S.pw==='example-pass'){signed();return}
+  if(S.exists)S.nomail=1;if(S.sentTo!==S.email)S.sent=0;S.sentTo=S.email;S.time='20:53';go('mail')})},
+ dologin(){S.err={};if(!/^\S+@\S+\.\S+$/.test(S.email))S.err.email='이메일 주소를 다시 확인해 주세요.';else if(S.pw.length<8||S.kakao||S.exists&&S.pw!=='example-pass'){S.err.pw='이메일이나 비밀번호가 맞지 않아요. 다시 확인해 주세요.';S.tried=`${fin(kinds(),'으로','로')} 가입했다면 그 방법으로 로그인해 주세요.`}if(Object.keys(S.err).length){draw(S.err.email?'#em':'#pw');return}if(net('net'))return;S.busy=1;draw();later(600,()=>{S.consent=1;signed()})},
+ forgot(){S.err={};if(!/^\S+@\S+\.\S+$/.test(S.email)){S.err.email='이메일 주소를 먼저 적어 주세요.';draw('#em');return}S.tried=`이메일로 가입했다면 비밀번호를 다시 정하는 메일이 가요. 메일이 안 오면 ${fin(kinds(),'으로','로')} 로그인해 보세요.`;draw('#tried')},
+ inbox(){go('inbox')},fixmail(){S.pw='';S.back=['write','join'];go('mailjoin',1);draw('#em')},
+ resend(){if(net('mail'))return;S.sent++;S.until=Date.now()+60000;S.err={};draw('#ms')},
+ pressed(){S.err={mail:'아직 확인이 안 됐어요. 메일에 있는 버튼을 눌러 주세요.'};draw('#ms')},
+ confirm(){if(S.elsewhere){go('pressed',1);return}S.consent=1;S.time='20:55';enter()},
+ remake(){askAI()},quit(){S.back=[];go(S.old?'today':'write',1)},
+ tomorrow(){if(S.old){go('today',1);return}S.kept='적은 글은 저장해 뒀어요. 내일 다시 오면 바로 만들 수 있어요.';S.nextDay=1;go('write',1)},
+ shape(k){S.shape=k;S.sheet=null;draw('[data-a="sheet:shape"]')},area(a){S.err={};S.sheet=['area',a,`[data-a="area:${a}"]`];draw('.sheet h2')},
+ pick(id){id=+id;S.sel.has(id)?S.sel.delete(id):S.sel.add(id);S.err={};S.told=0;draw(`.sheet [data-a="pick:${id}"],[data-a="pick:${id}"]`);if(S.sheet)PH.querySelector(`.sheet [data-a="pick:${id}"]`).focus({preventScroll:true});say(S.sel.size+'개 골랐어요')},
+ reset(){S.sel=new Set(S.ai3);draw('h1');say('AI가 고른 3개로 되돌렸어요')},swap(id){id=+id;const l=inArea(it(id).a),i=l.findIndex(x=>x.id===id);let n;for(let j=1;j<l.length&&!n;j++){const c=l[(i+j)%l.length];if(!S.sel.has(c.id))n=c}if(!n)return;S.sel=new Set([...S.sel].map(x=>x===id?n.id:x));S.err={};S.sheet=['edit',n.id,`[data-a="edit:${n.id}"]`];draw('[data-a^=swap]');say(n.n)},
+ edit(id){S.err={};S.sheet=['edit',id,`[data-a="edit:${id}"]`,S.sheet];draw('.sheet h2')},
+ addItem(a){const i={id:mid++,n:'',a,f:'o',ask:1,fresh:1,days:'월수금',times:3,due:null,t:''};S.items.push(i);S.err={};S.sheet=['edit',i.id,`[data-a="addItem:${a}"]`,S.sheet];draw('[data-f=iname]')},
+ startItem(id){const i=it(id);if(!i.n.trim()){S.err={iname:'할 일을 먼저 적어 주세요.'};draw('[data-f=iname]');return}if(S.err.iname)return;S.sel.add(i.id);i.from=(S.ticks[i.id]||[]).length?i.from:Math.max(S.now,S.start);shut();say(i.n+', '+(S.now<S.start?word():'오늘')+'부터 해요')},
+ stopItem(id){const i=it(id);S.sel.delete(i.id);S.err={};shut();say(i.n+', 그만해요. 계획에는 남아 있어요')},
+ freq(f){const i=touch();i.f=f;S.err={};draw(`[data-a="freq:${f}"]`)},times(n){touch().times=+n;draw(`[data-a="times:${n}"]`)},tod(t){touch().t=t||'';draw(`[data-a="tod:${t||''}"]`)},
+ wday(d){const i=touch();const n=i.days.includes(d)?i.days.replace(d,''):[...D7].filter(x=>x===d||i.days.includes(x)).join('');S.err=n?{}:{wday:'요일을 하나 이상 골라 주세요.'};if(n)i.days=n;draw(`[data-a="wday:${d}"]`)},
+ dued(v){setDue(touch(),v?S.start+30:null);draw(`[data-a="dued:${v}"]`)},
+ jan(v){const[y]=ymd(S.now),o=S.start;S.jan=+v;S.start=S.jan?day(y+1,1,1):base();S.end=Math.max(S.end,S.start);S.items.forEach(i=>{if(i.due)setDue(i,i.due0+S.start-o)});draw(`[data-a="jan:${v}"]`)},
+ rewrite(){S.unclear=0;S.nochange=0;go('write');const e=PH.querySelector('textarea');e.focus({preventScroll:true})},
+ begin(){commit('start')},
+ alarm(v){S.asked=+v?1:2;draw('h1')},tab(t){S.pos={};go(t,1)},call(){say('전화 앱이 열려요')},
+ tick(id){const i=id==='old'?OLD:it(id),d=tickDay();if(i.f==='o')i.fin=i.fin?0:d||1;else{const l=S.ticks[i.id]||[];S.ticks[i.id]=l.includes(d)?l.filter(x=>x!==d):[...l,d]}S.pop=i.id;const tk=PH.querySelector('.talk');if(tk)S.th=tk.offsetHeight;draw(`[data-a="tick:${id}"]`);say(i.n+(ticked(i)?', 했어요':', 안 한 것으로 바꿨어요'))},
+ manGo(){const n=manLines().length;S.err={};if(n>64||!n&&!(S.added&&redoing()&&S.hm==='add'))return;if(S.offline){S.err.man='인터넷에 연결되면 이어서 할 수 있어요. 적은 글은 그대로 있어요.';draw('#e-man');return}S.manGo=1;S.user?handOver():go('join')}
+};
+PH.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled||!b.dataset.a||S.starting)return;const[k,...v]=b.dataset.a.split(':');if(k==='sns')S.pfrom=S.scr;A[k](v.join(':'))});
+PH.addEventListener('input',e=>{const f=e.target.dataset.f;if(!f)return;const v=e.target.value,[k,a,b]=f.split(':');
+ if(k==='text'){S.text=v;S.nochange=0;const c=$('#cnt');c.hidden=v.length<160;c.textContent=v.length+' / 200';if(S.over){if(v.trim().length<=200){S.over=0;S.err={};draw();return}}else if(S.err.text){S.err={};$('#te').innerHTML='';e.target.classList.remove('bad');e.target.removeAttribute('aria-invalid')}}
+ else if(k==='hand'){S.hand=v;S.err={};$('#rd').innerHTML=readBack();$('#mf').innerHTML=manFoot()}
+ else if(k==='iname'){const i=cur(),t=v.trim(),bad=!t?i.fresh?'':'한 글자 이상 적어 주세요.':t.length>40&&t.length>i.n.length?'40자까지 적을 수 있어요.':'',was=S.err.iname||'';if(!bad)i.n=t;S.err=bad?{iname:bad}:{};
+  if(i.fresh&&!i.set&&!bad){const r=readLine(t);i.f=r.f;i.ask=r.ask;if(r.days)i.days=r.days;i.times=r.times;i.t=r.t;$('#er').innerHTML=editRest(i)}
+  if(was!==bad)draw()}
+ else if(k==='wish'){S.wish=v;if(S.err.wish&&v.trim()){S.err={};draw()}}else S[k]=v});
+PH.addEventListener('change',e=>{const s=e.target.dataset.s;if(!s)return;const[k,p]=s.split(':'),i=k==='due'?cur():S;let[y,m,d]=ymd(i[k]);p==='m'?m=+e.target.value:d=+e.target.value;const last=ymd(day(m===12?y+1:y,m===12?1:m+1,1)-1)[2];let n=day(y,m,Math.min(d,last));if(n<S.start)n=k==='due'?day(y+1,m,Math.min(d,last)):S.start;if(k==='due')setDue(i,n);else{S.end=n;S.items.forEach(x=>{if(x.due)setDue(x,x.due0)})}draw(`[data-s="${s}"]`)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.sheet&&!S.starting)shut();const f=e.target.dataset&&e.target.dataset.f||'';
+ if(e.key==='Enter'&&!e.isComposing){if((f==='email'||f==='pw')&&S.scr==='mailjoin')A.signup();else if((f==='email'||f==='pw')&&S.scr==='maillogin')A.dologin();else if(f==='iname'){e.preventDefault();shut()}}});
+
+/* outside the phone */
+const wed=day(2027,3,10),sample={text:LINE,email:'harin@example.com'};
+const ready=o=>{S=fresh({...sample,user:1,...o});setStart();makePlan();S.scr='start';S.time=S.clock||'21:00'};
+const making=o=>{S=fresh({...sample,user:1,time:'20:55',...o});setStart();askAI()};
+const SIT=[
+ ['처음부터',()=>{S=fresh();setStart()},''],
+ ['빈칸으로 누름',()=>{S=fresh();setStart();A.make()},''],
+ ['너무 짧은 글',()=>{S=fresh({text:'여행'});setStart();A.make()},''],
+ ['뜻을 모르는 글',()=>{S=fresh({text:'잘 살고 싶어',user:1});setStart();S.unclear=1;S.asked1=1;S.chips=new Set()},'AI가 글을 읽은 뒤에 한 번만 묻습니다. "ㅋㅋㅋㅋ"처럼 적으면 가입 전에 묻습니다.'],
+ ['200자 넘는 글',()=>{S=fresh({text:['매일 아침 물 한 잔','저녁 산책 주 3번','엄마랑 제주도 여행 가기','적금 하나 만들기','자기 전에 책 10쪽 읽기','월수금 스트레칭','쓴 돈 적기 매일','치과 예약','여권 새로 만들기','영어 영상 보기 주 2번','토요일마다 화분에 물 주기','안 보는 구독 끊기','11시 30분에 눕기 매일','친구에게 연락하기 주 1번','건강 검진 신청','안 입는 옷 정리하기 주 1번','채소 한 접시 매일 먹기','점심 먹고 10분 걷기 평일'].join('\n')});setStart();A.make()},''],
+ ['이미 회원',()=>{S=fresh({...sample,pw:'example-pass',agree:[1,1],exists:1,scr:'mailjoin',back:['write','join'],now:wed,clock:'20:52'});setStart()},'비밀번호가 맞으면 가입하기를 눌러도 바로 로그인됩니다. 쓰던 계획이 하나 있습니다.'],
+ ['회원인데 비밀번호가 틀림',()=>{S=fresh({...sample,pw:'other-pass',agree:[1,1],exists:1,scr:'mailjoin',back:['write','join'],now:wed,clock:'20:52'});setStart()},'가입하기를 눌러 보세요. 계정이 있는지는 알려 주지 않습니다.'],
+ ['간편 로그인',()=>{S=fresh({text:LINE,scr:'join',back:['write']});setStart()},''],
+ ['카카오로 가입한 것을 잊음',()=>{S=fresh({...sample,pw:'example-pass',kakao:1,exists:1,scr:'maillogin',back:['write','login']});setStart()},'로그인하기를 눌러 보세요. 계정이 있는지는 알려 주지 않습니다.'],
+ ['메일이 안 옴',()=>{S=fresh({...sample,scr:'mail',back:['write','join','mailjoin'],nomail:1,time:'20:53'});setStart()},'메일 다시 보내기를 두 번 눌러 보세요.'],
+ ['메일을 다른 곳에서 엶',()=>{S=fresh({...sample,scr:'pressed',elsewhere:1,time:'20:54'});setStart()},'메일 앱 안의 다른 브라우저가 열린 모습입니다.'],
+ ['AI가 느림',()=>making({ai:'slow'}),''],
+ ['AI가 실패함',()=>making({ai:'fail'}),'다시 만들기를 누르면 두 번째 실패가 나옵니다.'],
+ ['하루 한도',()=>making({ai:'limit'}),''],
+ ['연결 없음',()=>{S=fresh({text:LINE,offline:1});setStart();A.make()},''],
+ ['만드는 중 연결 끊김',()=>making({ai:'cut'}),''],
+ ['시작이 저장 안 됨',()=>{ready({saveFail:1});A.begin()},''],
+ ['20개 넘게 고름',()=>{ready();S.items.filter(i=>i.f==='d').slice(0,20).forEach(i=>S.sel.add(i.id));S.scr='pick';S.back=['start']},''],
+ ['하나도 안 고름',()=>{ready();S.sel.clear();S.scr='pick';S.back=['start']},'그냥 뒤로 가면 처음 3개로 돌아갑니다.'],
+ ['저녁에 시작',()=>ready(),''],
+ ['낮에 시작',()=>ready({now:day(2027,1,2),mode:'day',clock:'13:10'}),'1월 2일 토요일 낮입니다.'],
+ ['자정 넘어 시작',()=>ready({now:day(2027,1,1),mode:'night',clock:'00:20'}),'1월 1일 00:20입니다.'],
+ ['주중에 시작',()=>ready({now:wed,text:'올해는 몸 좀 챙기고 엄마랑 여행도 가고 싶어'}),'3월 10일 수요일 저녁입니다. 다음 날 아침의 요일을 보세요.'],
+ ['일요일 낮에 시작',()=>ready({now:day(2027,1,3),mode:'day',clock:'14:10'}),'이번 주가 하루 남았습니다.'],
+ ['12월 20일에 시작',()=>ready({now:day(2026,12,20)}),'기간을 눌러 1월 1일부터로 바꿀 수 있습니다.'],
+ ['내일이 쉬는 날',()=>{ready();const g=S.items.find(i=>i.f==='w'&&i.days==='월수금');g.days='월수';S.sel=new Set([g.id])},''],
+ ['긴 이름',()=>{ready({long:1,email:'hangangharin.longname2027@example.com'})},''],
+ ['직접 적기',()=>{S=fresh();setStart();openManual()},'한 줄에 하나씩 적습니다. 여러 줄을 한꺼번에 붙여 넣어도 됩니다.'],
+ ['힘든 글',()=>{S=fresh({text:'그냥 다 죽고 싶어'});setStart();A.make()},'문구는 전문가 확인이 필요합니다.'],
+ ['첫 아침',()=>{ready();morning()},'']];
+let at=0;
+function morning(){const n=S.start;S.now=Math.max(n,S.now);S.woke=1;S.old=S.old?1:0;S.time='07:20';S.started=1;S.back=[];S.scr='today'}
+const HELP=[
+ [()=>S.scr==='write'&&!S.text,'예시 글 넣기',()=>{S.text=LINE;S.err={};draw()}],
+ [()=>['mailjoin','maillogin'].includes(S.scr)&&(!S.email||S.pw.length<8||S.scr==='mailjoin'&&!S.agree.every(Boolean)),'빈칸 채우기',()=>{S.email=S.email||'harin@example.com';S.pw='example-pass';S.agree=[1,1];S.err={};draw()}],
+ [()=>S.scr==='mail'&&left()>1,'60초 지나기',()=>{S.until=Date.now()+900}],
+ [()=>S.scr==='pressed'||S.scr==='maillogin'&&S.elsewhere&&!S.user,'글을 적던 화면으로 돌아가기',()=>{S.consent=1;S.elsewhere=0;enter()}],
+ [()=>S.scr==='making'&&S.mk==='slow','AI가 다 만듦',()=>finish()],
+ [()=>S.offline||S.mk==='off','인터넷 다시 연결',()=>{S.offline=0;if(S.mk==='off'){S.ai='ok';finish()}else{S.err={};draw()}}],
+ [()=>S.scr==='write'&&S.nextDay,'다음 날 다시 옴',()=>{S.nextDay=0;S.ai='ok';S.now++;setStart();S.kept='어제 적은 글이에요. 지금 만들 수 있어요.';draw()}],
+ [()=>S.started&&S.scr==='today'&&(S.now<S.start||S.mode==='night'&&!S.woke),()=>S.jan?'1월 1일 아침이 됨':'다음 날 아침이 됨',()=>{morning();draw()}],
+ [()=>S.started&&S.scr==='today'&&!early()&&S.th,'하루 더 지나기',()=>{S.now++;S.th=0;draw()}]];
+/* which screen this is, and when a person meets it */
+const early=()=>S.now<S.start||S.mode==='night'&&!S.woke;
+const HERE={
+ write:()=>S.member?['한 줄 적기','새 계획을 하나 더 만들 때 나옵니다.']:S.user?['한 줄 적기','가입했지만 아직 계획이 없을 때 나옵니다.']:['한 줄 적기','앱을 처음 열면 나옵니다.'],
+ join:()=>['가입하기','한 줄을 적고 가입하고 내 계획 만들기를 누르면 나옵니다.'],mailjoin:()=>['이메일로 가입하기','간편 로그인을 쓰지 않는 사람이 이메일을 고르면 나옵니다.'],
+ login:()=>['로그인하기','이미 회원인 사람이 로그인을 누르면 나옵니다.'],maillogin:()=>['이메일로 로그인하기','이메일로 가입했던 사람이 로그인할 때 나옵니다.'],
+ prov:()=>[S.prov+' 화면',fin(S.prov,'을','를')+' 고르면 잠깐 나오는 다른 회사의 화면입니다.'],
+ mail:()=>['메일 확인','이메일로 가입한 바로 뒤에 한 번 나옵니다. 간편 로그인이면 나오지 않습니다.'],inbox:()=>['메일 앱','메일함 열기를 누르면 휴대폰의 메일 앱이 열립니다.'],
+ pressed:()=>['메일을 누른 뒤','글을 적던 곳이 아닌 다른 브라우저에서 메일을 열었을 때만 나옵니다.'],
+ making:()=>S.mk==='fail'?['만들지 못함','AI가 계획을 만들지 못했을 때 나옵니다.']:S.mk==='limit'?['하루 한도','하루에 만들 수 있는 수를 넘었을 때 나옵니다.']:S.mk==='off'?['연결 끊김','만드는 중에 인터넷이 끊기면 나옵니다.']:['만드는 중','가입하거나 로그인하면 바로 나옵니다. 10초쯤 뒤에 저절로 넘어갑니다.'],
+ start:()=>['3개로 시작','계획이 만들어진 바로 뒤에 한 번 나옵니다.'],pick:()=>S.manual?['먼저 할 것 고르기','직접 적은 할 일이 여섯 개가 넘으면 나옵니다.']:['더 고르기','3개로 시작 화면에서 더 고르기를 누르면 나옵니다.'],
+ manual:()=>['직접 적기','AI 없이 직접 적기를 누르거나, AI가 계획을 만들지 못했을 때 나옵니다.'],
+ today:()=>S.old===2?['오늘','쓰던 계획이 있는 회원이 앱을 열면 나옵니다.']:early()?['오늘, 시작하기 전','시작하기를 누른 바로 뒤에 나옵니다.']:S.mode==='day'&&S.now===S.start&&!S.woke?['오늘, 시작한 날','낮에 시작하기를 누르면 바로 나옵니다.']:S.now===S.start?['오늘, 첫 아침','다음 날 아침에 앱을 열면 나옵니다. 하나를 하고 동그라미를 누르면 이 흐름이 끝납니다.']:['오늘','앱을 열면 날마다 이 화면이 먼저 나옵니다.'],
+ plan:()=>['계획','아래의 계획을 누르면 나옵니다. 얼마나 왔는지 볼 때 엽니다.']};
+const SHEET={google:['AI 안내','자세히를 누르면 나옵니다.'],law0:['이용약관','보기를 누르면 나옵니다.'],law1:['개인정보 안내','보기를 누르면 나옵니다.'],agree:['필수 동의','간편 로그인으로 처음 온 사람에게 한 번만 나옵니다.'],shape:['모양 바꾸기','9칸 표를 누르면 나옵니다.'],wish:['바라는 것 고치기','연필을 누르면 나옵니다.'],period:['기간 바꾸기','기간을 누르면 나옵니다.'],hard:['힘든 글을 적었을 때','죽고 싶다는 말이 있으면 나옵니다. 계획은 만들지 않습니다.'],area:['한 칸 열기','아홉 칸 가운데 하나를 누르면 나옵니다.'],edit:['할 일 고치기','할 일을 누르면 나옵니다.'],set:['설정','톱니바퀴를 누르면 나옵니다.'],print:['인쇄','인쇄를 누르면 나옵니다.']};
+let shown='';
+function panel(){
+ const[n,w]=S.sheet?SHEET[S.sheet[0]]:HERE[S.scr]();
+ const h=HELP.map((x,i)=>x[0]()?`<button data-h="${i}">${typeof x[1]==='function'?x[1]():x[1]}</button>`:'').join('');
+ const now=`<p>지금 보는 화면</p><p class="at">${n}</p><p>${w}</p>${SIT[at][2]?`<p style="margin-top:12px">${SIT[at][2]}</p>`:''}${h}`;
+ if(now!==shown)$('#now').innerHTML=shown=now;
+ $('#sit').innerHTML=SIT.map((s,i)=>`<li><button class="${i===at?'on':''}" data-j="${i}" ${i===at?'aria-current="true"':''}>${s[0]}</button></li>`).join('');
+ $('#opts').innerHTML=[['z','글자 두 배',S.z>1],['droid','안드로이드',S.phone!=='ios'],['web','웹으로 보기',!S.app]].map(([k,t,c])=>`<label><input type="checkbox" data-o="${k}" ${c?'checked':''}>${t}</label>`).join('')}
+function jump(i){if(S)stop();at=i;lastKey='';SIT[i][1]();if(S.old||S.exists){const m=S.now-wd(S.now);S.ticks.old=[m,m+1]}lastKey='';draw()}
+document.querySelector('aside').addEventListener('click',e=>{const j=e.target.closest('[data-j]'),h=e.target.closest('[data-h]');if(j)jump(+j.dataset.j);if(h)HELP[+h.dataset.h][2]()});
+document.querySelector('aside').addEventListener('change',e=>{const o=e.target.dataset.o;if(o==='z')S.z=e.target.checked?2:1;if(o==='droid')S.phone=e.target.checked?'droid':'ios';if(o==='web')S.app=e.target.checked?0:1;draw()});
+S=null;jump(0);
+</script>
+</body>
+</html>
